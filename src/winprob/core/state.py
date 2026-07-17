@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 class RoundSnapshot(BaseModel):
     id_match: int = Field(gt=0)
-    id_round: int = Field(gt=0)
+    id_round: int = Field(ge=0)
     r_sec: int = Field(ge=0)
 
     players_alive_att: int = Field(ge=0, le=5)

@@ -1,0 +1,19 @@
+demo_file;match_id;event;team_a;team_b;map
+falcons-vs-vitality-m1-anubis-p1.dem;1;IEM Cologne Major 2026;falcons;vitality;anubis
+falcons-vs-vitality-m1-anubis-p2.dem;1;IEM Cologne Major 2026;falcons;vitality;anubis
+falcons-vs-vitality-m2-inferno.dem;1;IEM Cologne Major 2026;falcons;vitality;inferno
+falcons-vs-vitality-m3-dust2.dem;1;IEM Cologne Major 2026;falcons;vitality;dust2
+furia-vs-vitality-m1-mirage.dem;2;IEM Krak�w 2026;furia;vitality;mirage
+furia-vs-vitality-m2-inferno.dem;2;IEM Krak�w 2026;furia;vitality;inferno
+furia-vs-vitality-m3-nuke.dem;2;IEM Krak�w 2026;furia;vitality;nuke
+furia-vs-vitality-m4-overpass.dem;2;IEM Krak�w 2026;furia;vitality;overpass
+los-kogutos-vs-honved-m1-mirage.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;mirage
+los-kogutos-vs-honved-m2-nuke.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;nuke
+los-kogutos-vs-honved-m3-dust2.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;dust2
+ninjas-in-pyjamas-vs-k27-m1-ancient.dem;4;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;ancient
+ninjas-in-pyjamas-vs-k27-m2-nuke.dem;4;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;nuke
+quazar-vs-brute-m1-dust2.dem;5;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;dust2
+quazar-vs-brute-m2-cache.dem;5;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;cache
+tyloo-vs-9z-m1-nuke.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;nuke
+tyloo-vs-9z-m2-mirage.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;mirage
+tyloo-vs-9z-m3-inferno.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;inferno
