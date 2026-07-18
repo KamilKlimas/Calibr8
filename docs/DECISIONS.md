@@ -4,6 +4,7 @@
 
 - **`r_sec` includes freeze time** — counted from `round_start`, so it contains the ~15–20 s buy/freeze phase. Consequence: `pre_plant_time_left` is slightly offset. Conscious, non-blocking for the baseline.
 - **`id_round` is shifted** — warmup and knife rounds add extra `round_start` events, so numbering starts at 2, not 1. It's metadata, not a model feature → no impact on training.
+- **`bounds.append` in parser might be incorect** due to restarted rounds (technical timeout) 
 
 ## Decisions
 

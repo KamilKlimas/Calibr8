@@ -36,14 +36,13 @@ def parse_demo(demo_path, match_id: int):
     df_round_end = events_dict.get("round_end", pd.DataFrame())
     df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
     df_death = events_dict.get("player_death", pd.DataFrame())
+    df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
 
     TICKRATE = 64
     ROUND_TIME = 115
     BOMB_TIME_SEC = 40
     team_mapping = {2: "T", 3: "CT"}
     ticks["side"] = ticks["team_num"].map(team_mapping)
-
-    df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
 
     bounds = []
 
@@ -79,11 +78,11 @@ def parse_demo(demo_path, match_id: int):
 
     snapshots = []
 
-    for round in bounds:
-        start_tick = round["start_tick"]
-        end_tick = round["end_tick"]
-        id_round = round["id_round"]
-        attackers_won = round["winner"] == "T"
+    for rnd in bounds:
+        start_tick = rnd["start_tick"]
+        end_tick = rnd["end_tick"]
+        id_round = rnd["id_round"]
+        attackers_won = rnd["winner"] == "T"
 
         bomb_plants = df_bomb[
             (df_bomb["tick"] >= start_tick) & (df_bomb["tick"] <= end_tick)
