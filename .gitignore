@@ -20,3 +20,7 @@ dist/
 
 data/dataset.parquet
 
+
+# generated plots / scratch
+scratch_*.png
+*reliability*.png

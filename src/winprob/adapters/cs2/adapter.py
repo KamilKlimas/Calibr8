@@ -18,6 +18,7 @@ def parse_demo(demo_path, match_id: int):
             "is_bomb_planted",
             "time_until_next_phase_start",
             "game_phase",
+            "is_coach_team",
         ]
     )
 
@@ -37,6 +38,10 @@ def parse_demo(demo_path, match_id: int):
     df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
     df_death = events_dict.get("player_death", pd.DataFrame())
     df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
+
+    df_players = set(
+        pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
+    )
 
     TICKRATE = 64
     ROUND_TIME = 115
@@ -112,16 +117,44 @@ def parse_demo(demo_path, match_id: int):
             if current_players.empty:
                 continue
 
+            coach_present = current_players["is_coach_team"].astype(bool).any()
+
             t_alive = current_players[
-                (current_players["side"] == "T") & (current_players["is_alive"])
+                (current_players["side"] == "T")
+                & (current_players["is_alive"])
+                & (current_players["is_coach_team"] == 0)
+                & (current_players["steamid"].astype(str).isin(df_players))
             ]
 
             ct_alive = current_players[
-                (current_players["side"] == "CT") & (current_players["is_alive"])
+                (current_players["side"] == "CT")
+                & (current_players["is_alive"])
+                & (current_players["is_coach_team"] == 0)
+                & (current_players["steamid"].astype(str).isin(df_players))
             ]
 
             players_alive_att = len(t_alive)
             players_alive_def = len(ct_alive)
+
+            players_alive = players_alive_att + players_alive_def
+
+            if players_alive > 10:
+                ttmp = current_players[current_players["side"] == "T"]
+                raise ValueError(
+                    ttmp[
+                        ["steamid", "team_num", "is_coach_team", "is_alive"]
+                    ].to_string(),
+                    "in df_players:",
+                    ttmp["steamid"].astype(str).isin(df_players).tolist(),
+                    "players alive:",
+                    players_alive,
+                    "att:",
+                    players_alive_att,
+                    "def:",
+                    players_alive_def,
+                    "coach_present:",
+                    int(coach_present),
+                )
 
             eq_value_att = int(t_alive["current_equip_value"].sum())
             eq_value_def = int(ct_alive["current_equip_value"].sum())
