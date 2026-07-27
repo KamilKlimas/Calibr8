@@ -1,6 +1,7 @@
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+ROADMAP.md
 
 .venv/
 .env
@@ -13,6 +14,9 @@ __pycache__/
 
 build/
 dist/
+
+docs/
+notebooks/
 
 *.egg-info/
 
