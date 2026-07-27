@@ -1,6 +1,7 @@
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+ROADMAP.md
 
 .venv/
 .env
@@ -15,6 +16,7 @@ build/
 dist/
 
 docs/
+notebooks/
 
 *.egg-info/
 
