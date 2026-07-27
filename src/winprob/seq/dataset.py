@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import Dataset
 
 FEATURE_COLUMNS = [
@@ -18,9 +19,9 @@ class SequenceDataset(Dataset):
     def __init__(self, df):
         self.samples = []
 
-        df_sorted = df.sort_values(by=["id_match", "id_round", "r_sec"])
+        df_sorted = df.sort_values(by=["id_game", "id_round", "r_sec"])
 
-        df_grouped = df_sorted.groupby(["id_match", "id_round"])
+        df_grouped = df_sorted.groupby(["id_game", "id_round"])
 
         for _, group in df_grouped:
             features = group[FEATURE_COLUMNS].astype(np.float32)
@@ -40,3 +41,22 @@ class SequenceDataset(Dataset):
         y_tensor = torch.tensor(attackers_won, dtype=torch.float32)
 
         return x_tensor, y_tensor, len(x_tensor)
+
+
+def collate_fn(batch):
+    x_list, y_list, t_list = zip(*batch)  # noqa: B905
+
+    t_list_tensor = torch.tensor(t_list, dtype=torch.long)
+
+    max_size = torch.max(t_list_tensor).item()
+
+    x_padded = pad_sequence(x_list, batch_first=True)
+    y_padded = pad_sequence(y_list, batch_first=True)
+
+    horizontal_positions = torch.arange(max_size, device=t_list_tensor.device)
+
+    lenght_cols = t_list_tensor.unsqueeze(1)
+
+    mask = horizontal_positions < lenght_cols
+
+    return x_padded, y_padded, mask, t_list_tensor

@@ -9,6 +9,7 @@ def valid_snapshot_data():
     return {
         "id_match": 1,
         "id_round": 1,
+        "id_game": 1,
         "r_sec": 10,
         "players_alive_att": 5,
         "players_alive_def": 5,

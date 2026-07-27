@@ -4,7 +4,7 @@ from demoparser2 import DemoParser
 from winprob.core.state import RoundSnapshot
 
 
-def parse_demo(demo_path, match_id: int):
+def parse_demo(demo_path, match_id: int, game_id: int):
     parser = DemoParser(demo_path)
 
     ticks = parser.parse_ticks(
@@ -46,6 +46,7 @@ def parse_demo(demo_path, match_id: int):
     TICKRATE = 64
     ROUND_TIME = 115
     BOMB_TIME_SEC = 40
+    FREEZE_BUFOR = 60
     team_mapping = {2: "T", 3: "CT"}
     ticks["side"] = ticks["team_num"].map(team_mapping)
 
@@ -98,6 +99,11 @@ def parse_demo(demo_path, match_id: int):
         round_ticks = ticks[(ticks["tick"] >= start_tick) & (ticks["tick"] <= end_tick)]
 
         if round_ticks.empty:
+            continue
+
+        round_time = (end_tick - start_tick) / TICKRATE
+
+        if round_time > ROUND_TIME + BOMB_TIME_SEC + FREEZE_BUFOR:
             continue
 
         second_moments = list(range(int(start_tick), int(end_tick), TICKRATE))
@@ -174,6 +180,7 @@ def parse_demo(demo_path, match_id: int):
             snap = RoundSnapshot(
                 id_match=match_id,
                 id_round=id_round,
+                id_game=game_id,
                 r_sec=int(r_sec),
                 players_alive_att=players_alive_att,
                 players_alive_def=players_alive_def,
