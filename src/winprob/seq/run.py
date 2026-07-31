@@ -1,0 +1,55 @@
+from pathlib import Path
+
+import pandas as pd
+import torch
+
+from winprob.eval.metrics import brier_decomposition, compute_metrics
+from winprob.eval.plots import plot_reliability
+from winprob.eval.run import evaluate_baseline
+from winprob.eval.splits import group_kfold_split
+from winprob.seq.train import prepare_fold, train_model
+
+
+def evaluate_sequence_model(df, n_splits, epochs, lr):
+    all_true = []
+    all_prob = []
+
+    for train_idx, test_idx in group_kfold_split(df, n_splits):
+        train_loader, val_loader = prepare_fold(df, train_idx, test_idx)
+        model = train_model(train_loader, val_loader, epochs, lr)
+
+        model.eval()
+        with torch.no_grad():
+            for x_val, y_val, mask, lengths in val_loader:
+                logits = model(x_val, lengths)
+                probs = torch.sigmoid(logits)
+                real = mask.bool()
+                all_prob.append(probs[real])
+                all_true.append(y_val[real])
+
+    y_true = torch.cat(all_true).cpu().numpy().astype(int)
+    y_prob = torch.cat(all_prob).cpu().numpy()
+
+    metrics = compute_metrics(y_true, y_prob)
+    brier_decomp = brier_decomposition(y_true, y_prob)
+    plot_reliability(y_true, y_prob, n_bins=10, save_path="seq_reliability_plot.png")
+
+    return metrics, brier_decomp, y_true, y_prob
+
+
+if __name__ == "__main__":
+    snaps = pd.read_parquet(
+        Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
+    )
+
+    model_eval = evaluate_sequence_model(snaps, n_splits=5, epochs=30, lr=1e-3)
+    model_metrics, model_brier_decomp, model_y_true, model_y_prob = model_eval
+    print("LSTM Model Metrics:", model_metrics)
+
+    baseline_eval = evaluate_baseline(snaps, n_splits=5)
+    baseline_metrics = baseline_eval[0]
+    print("Baseline Model Metrics:", baseline_metrics)
+
+
+
+
