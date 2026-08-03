@@ -1,5 +1,7 @@
+import random
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -9,6 +11,12 @@ from torch.utils.data import DataLoader
 from winprob.eval.splits import group_kfold_split
 from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
+
+
+def set_seed(seed=42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
 
 def masked_bce_loss(logits, targets, mask):
@@ -71,6 +79,7 @@ def train_model(train_loader, val_loader, epochs, lr):
 
 
 if __name__ == "__main__":
+    set_seed(42)
     snaps = pd.read_parquet(
         Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
     )

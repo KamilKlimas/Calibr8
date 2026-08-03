@@ -6,6 +6,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
+from winprob.seq.model import SequenceModel
 
 PARQUET = Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
 
@@ -57,3 +58,21 @@ def test_collate_fn():
 
     assert t_list_tensor.max().item() == max_size
     assert mask.sum() == t_list_tensor.sum().item()
+
+
+@pytest.mark.skipif(not PARQUET.exists(), reason="Parquet file not found")
+def test_model():
+    snaps = pd.read_parquet(PARQUET)
+    dataset = SequenceDataset(snaps)
+
+    loader = DataLoader(dataset, batch_size=4, collate_fn=collate_fn)
+    first_batch = next(iter(loader))
+    x_padded, y_padded, mask, t_list_tensor = first_batch
+
+    model = SequenceModel(input_size=len(FEATURE_COLUMNS), hidden_size=64, num_layers=1)
+    logits = model(x_padded, t_list_tensor)
+
+    print(logits)
+
+    assert logits.shape == y_padded.shape
+    assert logits.shape == mask.shape

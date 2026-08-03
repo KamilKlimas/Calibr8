@@ -32,3 +32,22 @@ Dataset: 15 `match_id`, 109 661 snapshots, `attackers_won.mean() ≈ 0.501`. Spl
 | XGBoost calibrated (isotonic) | 0.646 | 0.2015 | **0.752** |
 
 **Finding:** the man-advantage baseline still beats XGBoost on Brier / log_loss even at 15 matches; XGBoost only wins on AUC (ranking). Reason: man-advantage is the dominant signal and the empirical lookup is calibrated by construction; snapshot features add ranking power but not calibrated probability quality (default XGBoost slightly overfits out-of-fold). Honest conclusion: snapshot models do not beat the baseline here — the expected gain lies in **temporal dynamics (Phase 3, sequential model)**, not more snapshot features.
+
+## Phase 3 results (sequential model)
+
+**Setup.** Rebuilt dataset (104 012 snapshots, 15 `match_id`, 42 `id_game`, 861 rounds). Model: unidirectional LSTM (`hidden_size=64`, 1 layer) → per-timestep linear head → logits, **many-to-many** (`attackers_won` broadcast over every timestep). Trained with masked `BCEWithLogitsLoss` (padded steps excluded), Adam `lr=1e-3`, 30 epochs. Features **standardized per fold** (`StandardScaler` fit on the train fold only). Evaluation mirrors the baseline exactly: `GroupKFold` by `match_id` (`n_splits=5`), out-of-fold predictions pooled to snapshot level (`sigmoid(logits)` at real timesteps), same `compute_metrics` harness. **Baseline re-run on the same 104k dataset and split** for an apples-to-apples comparison. **Results are seed-fixed** (`set_seed(42)`: `random` + `numpy` + `torch.manual_seed`, covering weight init and DataLoader shuffle) and reproducible; the baseline is deterministic anyway.
+
+| model (104k, GroupKFold n=5, out-of-fold, seed=42) | log_loss | Brier | AUC |
+|---|---|---|---|
+| **LSTM (sequential)** | **0.507** | **0.173** | **0.813** |
+| baseline (man-advantage lookup) | 0.558 | 0.193 | 0.721 |
+
+**Finding — thesis confirmed.** The sequential model beats the baseline on **all three** metrics, and crucially on **calibration** (log_loss, Brier) — exactly where the Phase 2 snapshot XGBoost failed (it won only AUC). Temporal dynamics (momentum, tempo of a round developing) add genuine, *calibrated* predictive value that a single snapshot cannot capture. This is the whole thesis of Phase 3, measured honestly on the same data, split, and harness as the baseline.
+
+**Calibration / temperature scaling.** Post-hoc temperature scaling (single scalar `T`, fit by minimizing BCE on the pooled out-of-fold logits; `T = exp(log_T)` to keep it positive) gave **`T = 1.07`** — the model was only marginally over-confident. AUC unchanged (0.815 before = after; temperature is monotonic → ranking untouched, a sanity check that passed). log_loss 0.5044 → 0.5040, Brier 0.1725 → 0.1724 (negligible). Brier-decomposition **reliability 0.00035 → 0.00021** — already near-perfect *before* scaling (Phase 2 XGBoost reliability was 0.034, ~100× worse). Conclusion: the small LSTM is **well-calibrated out of the box** (unlike the large, over-confident nets in Guo et al. 2017 — ours is too small / too briefly trained to over-fit into over-confidence). Headroom now lives in **resolution** (0.077, discrimination), not calibration.
+
+**Limitations / honesty.**
+- **Correlation, not causation** — the win-prob curve reflects the historical correlation of game-state with round outcome. Phase 4 (WPA attribution) reads jumps in this curve as "decision value"; that interpretation is correlational, not a causal claim. State this in the README.
+- **Fold variance** — pooled log_loss 0.507 averages uneven folds (folds 1–2 harder, val ≈ 0.53; folds 3–5 easier, val ≈ 0.47). One fold is not a result; the pooled out-of-fold number is the honest figure.
+- **Temperature fit on the same OOF pool** it is then reported on — a mild optimism, but 1 parameter over ~100k points cannot overfit; effect negligible.
+- **XGBoost not re-run on 104k** — the baseline (the model snapshot approaches previously failed to beat) is the key reference and *was* re-run; a full three-model table on 104k is optional polish, not needed for the headline.

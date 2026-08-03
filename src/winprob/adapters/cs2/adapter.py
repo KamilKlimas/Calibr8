@@ -61,7 +61,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
             if abs(measured - TICKRATE) > 3:
                 raise ValueError(
                     f"Tickrate mismatch: measured {measured}, expected {TICKRATE}"
-                )  # noqa: E501
+                )
 
     for _, end_row in df_round_end.iterrows():
         end_tick = end_row["tick"]
