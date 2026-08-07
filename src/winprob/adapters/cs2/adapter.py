@@ -115,8 +115,9 @@ def parse_demo(demo_path, match_id: int, game_id: int):
             event_ticks.append(bomb_plant_tick)
         moments = sorted(set(second_moments + event_ticks))
 
-        for current_tick in moments:
+        for r_step_idx, current_tick in enumerate(moments):
             r_sec = (current_tick - start_tick) // TICKRATE
+            round_time_ms = int(((current_tick - start_tick) * 1000) / TICKRATE)
 
             current_players = round_ticks[round_ticks["tick"] == current_tick]
 
@@ -181,6 +182,8 @@ def parse_demo(demo_path, match_id: int, game_id: int):
                 id_match=match_id,
                 id_round=id_round,
                 id_game=game_id,
+                round_time_ms=round_time_ms,
+                r_step_idx=int(r_step_idx),
                 r_sec=int(r_sec),
                 players_alive_att=players_alive_att,
                 players_alive_def=players_alive_def,
