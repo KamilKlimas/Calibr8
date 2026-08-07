@@ -1,43 +1,43 @@
-demo_file;match_id;event;team_a;team_b;map
-falcons-vs-vitality-m1-anubis-p1.dem;1;IEM Cologne Major 2026;falcons;vitality;anubis
-falcons-vs-vitality-m1-anubis-p2.dem;1;IEM Cologne Major 2026;falcons;vitality;anubis
-falcons-vs-vitality-m2-inferno.dem;1;IEM Cologne Major 2026;falcons;vitality;inferno
-falcons-vs-vitality-m3-dust2.dem;1;IEM Cologne Major 2026;falcons;vitality;dust2
-furia-vs-vitality-m1-mirage.dem;2;IEM Krak�w 2026;furia;vitality;mirage
-furia-vs-vitality-m2-inferno.dem;2;IEM Krak�w 2026;furia;vitality;inferno
-furia-vs-vitality-m3-nuke.dem;2;IEM Krak�w 2026;furia;vitality;nuke
-furia-vs-vitality-m4-overpass.dem;2;IEM Krak�w 2026;furia;vitality;overpass
-los-kogutos-vs-honved-m1-mirage.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;mirage
-los-kogutos-vs-honved-m2-nuke.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;nuke
-los-kogutos-vs-honved-m3-dust2.dem;3;AR3NA Epicbet Open Season 1;los-kogutos;honved;dust2
-ninjas-in-pyjamas-vs-k27-m1-ancient.dem;4;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;ancient
-ninjas-in-pyjamas-vs-k27-m2-nuke.dem;4;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;nuke
-quazar-vs-brute-m1-dust2.dem;5;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;dust2
-quazar-vs-brute-m2-cache.dem;5;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;cache
-tyloo-vs-9z-m1-nuke.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;nuke
-tyloo-vs-9z-m2-mirage.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;mirage
-tyloo-vs-9z-m3-inferno.dem;6;XSE Pro League Guangzhou 2026;tyloo;9z;inferno
-arch-vs-fire-flux-m1-mirage.dem;7;ESEA Advanced Season 57 Europe;arch;fire-flux;mirage
-arch-vs-fire-flux-m2-dust2.dem;7;ESEA Advanced Season 57 Europe;arch;fire-flux;dust2
-arch-vs-fire-flux-m3-anubis.dem;7;ESEA Advanced Season 57 Europe;arch;fire-flux;anubis
-club-333-vs-chicken-coop-m1-inferno.dem;8;ESEA Advanced Season 57 North America;club 333;chicken  coop;inferno
-club-333-vs-chicken-coop-m2-dust2.dem;8;ESEA Advanced Season 57 North America;club 333;chicken coop;dust2
-infurity-vs-vanirquick-m1-nuke.dem;9;Komplett League Spring 2026 Finals;infurity;vanirquick;nuke
-infurity-vs-vanirquick-m2-inferno.dem;9;Komplett League Spring 2026 Finals;infurity;vanirquick;inferno
-marsborne-vs-iowa-stormboar-m1-dust2.dem;10;NSTLGA League Season 1;marsborne;iowa-stormboar;dust2
-marsborne-vs-iowa-stormboar-m2-anubis.dem;10;NSTLGA League Season 1;marsborne;iowa-stormboar;anubis
-masonic-vs-washed-m1-inferno.dem;11;POWER Ligaen Season 32;masonic;washed;inferno
-masonic-vs-washed-m2-nuke.dem;11;POWER Ligaen Season 32;masonic;washed;nuke
-masonic-vs-washed-m3-ancient.dem;11;POWER Ligaen Season 32;masonic;washed;ancient
-metizport-vs-alliance-m1-nuke.dem;12;ROG JOURNEY Summer 2026;metizport;alliance;nuke
-metizport-vs-alliance-m2-anubis.dem;12;ROG JOURNEY Summer 2026;metizport;alliance;anubis
-metizport-vs-alliance-m3-inferno.dem;12;ROG JOURNEY Summer 2026;metizport;alliance;inferno
-nuclear-tigeres-vs-nemesis-m1-nuke.dem;13;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;nuke
-nuclear-tigeres-vs-nemesis-m2-dust2.dem;13;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;dust2
-nuclear-tigeres-vs-nemesis-m3-ancient.dem;13;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;ancient
-rooster-vs-dxa-m1-inferno.dem;14;DFRAG Open Series 5;rooster;dxa;inferno
-rooster-vs-dxa-m2-dust2.dem;14;DFRAG Open Series 5;rooster;dxa;dust2
-the-last-resort-vs-dripmen-m1-ancient.dem;15;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;ancient
-the-last-resort-vs-dripmen-m2-overpass.dem;15;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;overpass
-the-last-resort-vs-dripmen-m3-nuke.dem;15;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;nuke
-the-last-resort-vs-dripmen-m4-inferno.dem;15;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;inferno
+﻿demo_file;match_id;game_id;event;team_a;team_b;map
+falcons-vs-vitality-m1-anubis-p1.dem;1;1;IEM Cologne Major 2026;falcons;vitality;anubis
+falcons-vs-vitality-m1-anubis-p2.dem;1;2;IEM Cologne Major 2026;falcons;vitality;anubis
+falcons-vs-vitality-m2-inferno.dem;1;3;IEM Cologne Major 2026;falcons;vitality;inferno
+falcons-vs-vitality-m3-dust2.dem;1;4;IEM Cologne Major 2026;falcons;vitality;dust2
+furia-vs-vitality-m1-mirage.dem;2;5;IEM Kraków 2026;furia;vitality;mirage
+furia-vs-vitality-m2-inferno.dem;2;6;IEM Kraków 2026;furia;vitality;inferno
+furia-vs-vitality-m3-nuke.dem;2;7;IEM Kraków 2026;furia;vitality;nuke
+furia-vs-vitality-m4-overpass.dem;2;8;IEM Kraków 2026;furia;vitality;overpass
+los-kogutos-vs-honved-m1-mirage.dem;3;9;AR3NA Epicbet Open Season 1;los-kogutos;honved;mirage
+los-kogutos-vs-honved-m2-nuke.dem;3;10;AR3NA Epicbet Open Season 1;los-kogutos;honved;nuke
+los-kogutos-vs-honved-m3-dust2.dem;3;11;AR3NA Epicbet Open Season 1;los-kogutos;honved;dust2
+ninjas-in-pyjamas-vs-k27-m1-ancient.dem;4;12;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;ancient
+ninjas-in-pyjamas-vs-k27-m2-nuke.dem;4;13;Stake Ranked Episode 3;ninjas-in-pyjamas;k27;nuke
+quazar-vs-brute-m1-dust2.dem;5;14;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;dust2
+quazar-vs-brute-m2-cache.dem;5;15;ESL Challenger League Season 52 Europe Cup 1;quazar;brute;cache
+tyloo-vs-9z-m1-nuke.dem;6;16;XSE Pro League Guangzhou 2026;tyloo;9z;nuke
+tyloo-vs-9z-m2-mirage.dem;6;17;XSE Pro League Guangzhou 2026;tyloo;9z;mirage
+tyloo-vs-9z-m3-inferno.dem;6;18;XSE Pro League Guangzhou 2026;tyloo;9z;inferno
+arch-vs-fire-flux-m1-mirage.dem;7;19;ESEA Advanced Season 57 Europe;arch;fire-flux;mirage
+arch-vs-fire-flux-m2-dust2.dem;7;20;ESEA Advanced Season 57 Europe;arch;fire-flux;dust2
+arch-vs-fire-flux-m3-anubis.dem;7;21;ESEA Advanced Season 57 Europe;arch;fire-flux;anubis
+club-333-vs-chicken-coop-m1-inferno.dem;8;22;ESEA Advanced Season 57 North America;club 333;chicken  coop;inferno
+club-333-vs-chicken-coop-m2-dust2.dem;8;23;ESEA Advanced Season 57 North America;club 333;chicken coop;dust2
+infurity-vs-vanirquick-m1-nuke.dem;9;24;Komplett League Spring 2026 Finals;infurity;vanirquick;nuke
+infurity-vs-vanirquick-m2-inferno.dem;9;25;Komplett League Spring 2026 Finals;infurity;vanirquick;inferno
+marsborne-vs-iowa-stormboar-m1-dust2.dem;10;26;NSTLGA League Season 1;marsborne;iowa-stormboar;dust2
+marsborne-vs-iowa-stormboar-m2-anubis.dem;10;27;NSTLGA League Season 1;marsborne;iowa-stormboar;anubis
+masonic-vs-washed-m1-inferno.dem;11;28;POWER Ligaen Season 32;masonic;washed;inferno
+masonic-vs-washed-m2-nuke.dem;11;29;POWER Ligaen Season 32;masonic;washed;nuke
+masonic-vs-washed-m3-ancient.dem;11;30;POWER Ligaen Season 32;masonic;washed;ancient
+metizport-vs-alliance-m1-nuke.dem;12;31;ROG JOURNEY Summer 2026;metizport;alliance;nuke
+metizport-vs-alliance-m2-anubis.dem;12;32;ROG JOURNEY Summer 2026;metizport;alliance;anubis
+metizport-vs-alliance-m3-inferno.dem;12;33;ROG JOURNEY Summer 2026;metizport;alliance;inferno
+nuclear-tigeres-vs-nemesis-m1-nuke.dem;13;34;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;nuke
+nuclear-tigeres-vs-nemesis-m2-dust2.dem;13;35;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;dust2
+nuclear-tigeres-vs-nemesis-m3-ancient.dem;13;36;NODWIN Clutch Series 9;nuclear-tigeres;nemesis;ancient
+rooster-vs-dxa-m1-inferno.dem;14;37;DFRAG Open Series 5;rooster;dxa;inferno
+rooster-vs-dxa-m2-dust2.dem;14;38;DFRAG Open Series 5;rooster;dxa;dust2
+the-last-resort-vs-dripmen-m1-ancient.dem;15;39;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;ancient
+the-last-resort-vs-dripmen-m2-overpass.dem;15;40;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;overpass
+the-last-resort-vs-dripmen-m3-nuke.dem;15;41;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;nuke
+the-last-resort-vs-dripmen-m4-inferno.dem;15;42;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;inferno

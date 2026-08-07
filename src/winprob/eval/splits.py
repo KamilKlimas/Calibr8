@@ -2,11 +2,11 @@ from sklearn.model_selection import GroupKFold
 
 
 def group_kfold_split(df, n_splits):
-    groups = df["id_match"]
+    groups = df["id_match"] #id_game?
 
     splitter = GroupKFold(n_splits)
 
-    for train_idx, test_idx in splitter.split(df, groups=groups):  # noqa: UP028
+    for train_idx, test_idx in splitter.split(df, groups=groups):
         assert len(set(groups.iloc[train_idx]) & set(groups.iloc[test_idx])) == 0, (  # noqa: S101
             "lack of id_match values"
         )

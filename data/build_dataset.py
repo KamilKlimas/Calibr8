@@ -12,7 +12,8 @@ def build_dataset(manifest_path, demos_dir, output_path):
     for row in manifest.iterrows():
         demopath = Path(demos_dir) / row[1]["demo_file"]
         match_id = row[1]["match_id"]
-        snapshots = parse_demo(str(demopath), match_id)
+        game_id = row[1]["game_id"]
+        snapshots = parse_demo(str(demopath), match_id, game_id)
         all_rows.extend(s.model_dump() for s in snapshots)
 
     df = pd.DataFrame(all_rows)
@@ -29,8 +30,6 @@ def main():
 
     df = build_dataset(manifest_path, demos_dir, output_path)
     print(len(df), "snapshots")
-    print("unique match_ids:", sorted(df["id_match"].unique()))
-    print("unique demo_files:", sorted(df["demo_file"].unique()))
 
 
 if __name__ == "__main__":
