@@ -26,6 +26,9 @@ class RoundSnapshot(BaseModel):
     # Derived from round_time_ms for second-level grouping/analysis.
     r_sec: int = Field(ge=0)
 
+    health_att: int = Field(ge=0, le=500)
+    health_def: int = Field(ge=0, le=500)
+
     # Model features.
     players_alive_att: int = Field(ge=0, le=5)
     players_alive_def: int = Field(ge=0, le=5)

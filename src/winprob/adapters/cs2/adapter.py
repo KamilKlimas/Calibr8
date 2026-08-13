@@ -1,7 +1,186 @@
 import pandas as pd
 from demoparser2 import DemoParser
 
+from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
+
+SIDE_BY_TEAM = {2: "T", 3: "CT"}
+CANONICAL_SIDE_BY_TEAM = {
+    "T": Side.ATTACKERS,
+    "CT": Side.DEFENDERS,
+}
+
+TICKRATE = 64
+ROUND_TIME = 115
+BOMB_TIME_SEC = 40
+FREEZE_BUFOR = 60
+
+
+def time_ms(current_tick, start_tick):
+    return int(((current_tick - start_tick) * 1000) / TICKRATE)
+
+
+def filter_by_tick(df, start_tick, end_tick):
+    if df.empty:
+        return df
+    return df[(df["tick"] >= start_tick) & (df["tick"] <= end_tick)]
+
+
+def get_round_bounds(df_round_start, df_round_end):
+    bounds = []
+
+    for _, end_row in df_round_end.iterrows():
+        end_tick = end_row["tick"]
+        starts_before = df_round_start[df_round_start["tick"] < end_tick]
+        winner = end_row["winner"]
+        if starts_before.empty or pd.isna(winner):
+            continue
+        start_tick = starts_before.iloc[-1]["tick"]
+
+        bounds.append(
+            {
+                "id_round": len(starts_before),
+                "start_tick": start_tick,
+                "end_tick": end_tick,
+                "winner": winner,
+            }
+        )
+    return bounds
+
+
+def build_side_map(round_ticks, real_players):
+
+    players = round_ticks[
+        (round_ticks["is_coach_team"] == 0)
+        & (round_ticks["steamid"].astype(str).isin(real_players))
+    ].copy()
+
+    players["steamid"] = players["steamid"].astype(str)
+
+    team_counts_by_player = players.groupby("steamid")["team_num"].nunique()
+    if (team_counts_by_player > 1).any():
+        bad_players = team_counts_by_player[team_counts_by_player > 1]
+        raise ValueError(
+            "Players assigned to multiple teams:",
+            bad_players.to_dict(),
+        )
+
+    player_side = (
+        players.groupby("steamid")["team_num"]
+        .first()
+        .map(SIDE_BY_TEAM)
+        .map(CANONICAL_SIDE_BY_TEAM)
+    )
+
+    if player_side.isna().any():
+        raise ValueError(
+            "Some players have no side mapping:",
+            player_side[player_side.isna()].index.tolist(),
+        )
+    return player_side.to_dict()
+
+
+def _get_steamid(row: pd.Series, col: str) -> str | None:
+    val = row.get(col)
+    if pd.isna(val) or val == "":
+        return None
+    return str(val)
+
+
+def emit_events(
+    match_id: int,
+    game_id: int,
+    id_round: int,
+    round_events: pd.DataFrame,
+    start_tick: int,
+    step_dict_by_tick: dict,
+    player_side_map: dict,
+):
+    events, anomalies = [], []
+
+    for _, row in round_events.iterrows():
+        tick = row["tick"]
+        raw_type = row.get("event_type")
+        round_time_ms = time_ms(tick, start_tick)
+
+        if tick not in step_dict_by_tick:
+            anomalies.append(
+                {
+                    "id_match": match_id,
+                    "id_game": game_id,
+                    "id_round": id_round,
+                    "tick": tick,
+                    "round_time_ms": round_time_ms,
+                    "event_type": raw_type,
+                    "reason": "tick not in step_dict_by_tick",
+                }
+            )
+            continue
+
+        actor, victim, can_type = None, None, None
+
+        match raw_type:
+            case "player_death":
+                actor, victim = (
+                    _get_steamid(row, "attacker_steamid"),
+                    _get_steamid(row, "user_steamid"),
+                )
+                can_type = EventType.KILL if actor else EventType.DEATH_NO_ACTOR
+            case "bomb_planted":
+                actor, can_type = _get_steamid(row, "user_steamid"), EventType.PLANT
+            case "bomb_defused":
+                actor, can_type = _get_steamid(row, "user_steamid"), EventType.DEFUSE
+            case "bomb_exploded":
+                can_type = EventType.EXPLODE
+            case _:
+                anomalies.append(
+                    {
+                        "id_match": match_id,
+                        "id_game": game_id,
+                        "id_round": id_round,
+                        "tick": tick,
+                        "round_time_ms": round_time_ms,
+                        "event_type": raw_type,
+                        "reason": f"unknown event_type: {raw_type}",
+                    }
+                )
+                continue
+
+        actor_side = None
+        if actor:
+            if actor not in player_side_map:
+                anomalies.append(
+                    {
+                        "id_match": match_id,
+                        "id_game": game_id,
+                        "id_round": id_round,
+                        "tick": tick,
+                        "round_time_ms": round_time_ms,
+                        "event_type": raw_type,
+                        "reason": f"actor {actor} missing in player_side_map",
+                    }
+                )
+                continue
+            actor_side = player_side_map[actor]
+
+        events.append(
+            RoundEvent(
+                id_match=match_id,
+                id_round=id_round,
+                id_game=game_id,
+                round_time_ms=round_time_ms,
+                r_step_idx=step_dict_by_tick[tick],
+                event_type=can_type,
+                actor_id=actor,
+                victim_id=victim,
+                actor_side=actor_side,
+            )
+        )
+
+    if anomalies:
+        raise ValueError(f"Anomalies detected ({len(anomalies)}): {anomalies}")
+
+    return events
 
 
 def parse_demo(demo_path, match_id: int, game_id: int):
@@ -19,6 +198,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
             "time_until_next_phase_start",
             "game_phase",
             "is_coach_team",
+            "health",
         ]
     )
 
@@ -26,6 +206,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         [
             "player_death",
             "bomb_planted",
+            "bomb_defused",
             "bomb_exploded",
             "round_start",
             "round_end",
@@ -36,21 +217,26 @@ def parse_demo(demo_path, match_id: int, game_id: int):
     df_round_start = events_dict.get("round_start", pd.DataFrame())
     df_round_end = events_dict.get("round_end", pd.DataFrame())
     df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
+    df_defuse = events_dict.get("bomb_defused", pd.DataFrame())
     df_death = events_dict.get("player_death", pd.DataFrame())
     df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
+
+    if not df_death.empty:
+        missing_victim = df_death["user_steamid"].isna() | (
+            df_death["user_steamid"] == ""
+        )
+        missing_count = missing_victim.sum()
+        if missing_count > 0:
+            print(
+                f"[M:{match_id} G:{game_id}] Dropped {missing_count} deaths (no victim)"
+            )
+            df_death = df_death[~missing_victim].copy()
 
     df_players = set(
         pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
     )
 
-    TICKRATE = 64
-    ROUND_TIME = 115
-    BOMB_TIME_SEC = 40
-    FREEZE_BUFOR = 60
-    team_mapping = {2: "T", 3: "CT"}
-    ticks["side"] = ticks["team_num"].map(team_mapping)
-
-    bounds = []
+    ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
 
     if not df_bomb.empty and not df_explode.empty:
         explode_tick = df_explode.iloc[0]["tick"]
@@ -63,26 +249,20 @@ def parse_demo(demo_path, match_id: int, game_id: int):
                     f"Tickrate mismatch: measured {measured}, expected {TICKRATE}"
                 )
 
-    for _, end_row in df_round_end.iterrows():
-        end_tick = end_row["tick"]
+    bounds = get_round_bounds(df_round_start, df_round_end)
 
-        starts_before = df_round_start[df_round_start["tick"] < end_tick]
-        winner = end_row["winner"]
-        if starts_before.empty or pd.isna(winner):
-            continue
-
-        start_tick = starts_before.iloc[-1]["tick"]
-
-        bounds.append(
-            {
-                "id_round": len(starts_before),
-                "start_tick": start_tick,
-                "end_tick": end_tick,
-                "winner": winner,
-            }
-        )
+    if not df_death.empty and bounds:
+        start_ticks = {b["start_tick"] for b in bounds}
+        on_start = df_death["tick"].isin(start_ticks)
+        on_start_count = on_start.sum()
+        if on_start_count > 0:
+            print(
+                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths on start_tick"  # noqa: E501
+            )
+            df_death = df_death[~on_start].copy()
 
     snapshots = []
+    events = []
 
     for rnd in bounds:
         start_tick = rnd["start_tick"]
@@ -90,34 +270,73 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         id_round = rnd["id_round"]
         attackers_won = rnd["winner"] == "T"
 
-        bomb_plants = df_bomb[
-            (df_bomb["tick"] >= start_tick) & (df_bomb["tick"] <= end_tick)
-        ]
+        bomb_plants = filter_by_tick(df_bomb, start_tick, end_tick)
+        bomb_plant_tick = (
+            int(bomb_plants.iloc[0]["tick"]) if not bomb_plants.empty else None
+        )
 
-        bomb_plant_tick = bomb_plants.iloc[0]["tick"] if not bomb_plants.empty else None
+        bomb_defuses = filter_by_tick(df_defuse, start_tick, end_tick)
+        bomb_defuse_tick = (
+            int(bomb_defuses.iloc[0]["tick"]) if not bomb_defuses.empty else None
+        )
 
-        round_ticks = ticks[(ticks["tick"] >= start_tick) & (ticks["tick"] <= end_tick)]
+        bomb_explodes = filter_by_tick(df_explode, start_tick, end_tick)
+        bomb_explode_tick = (
+            int(bomb_explodes.iloc[0]["tick"]) if not bomb_explodes.empty else None
+        )
+
+        round_ticks = filter_by_tick(ticks, start_tick, end_tick)
+        deaths_in_round = filter_by_tick(df_death, start_tick, end_tick)
 
         if round_ticks.empty:
             continue
 
-        round_time = (end_tick - start_tick) / TICKRATE
+        dfs_to_concat = []
+        for df, ev_type in [
+            (deaths_in_round, "player_death"),
+            (bomb_plants, "bomb_planted"),
+            (bomb_defuses, "bomb_defused"),
+            (bomb_explodes, "bomb_exploded"),
+        ]:
+            if not df.empty:
+                df_copy = df.copy()
+                df_copy["event_type"] = ev_type
+                dfs_to_concat.append(df_copy)
+
+        if dfs_to_concat:
+            round_events_df = pd.concat(dfs_to_concat, ignore_index=True)
+            round_events_df["tick"] = round_events_df["tick"].astype(int)
+        else:
+            round_events_df = pd.DataFrame(
+                columns=["tick", "event_type", "attacker_steamid", "user_steamid"]
+            )
+
+        round_time = time_ms(end_tick, start_tick) // 1000
 
         if round_time > ROUND_TIME + BOMB_TIME_SEC + FREEZE_BUFOR:
             continue
 
+        side_map = build_side_map(round_ticks, df_players)
+
         second_moments = list(range(int(start_tick), int(end_tick), TICKRATE))
-        deaths_in_round = df_death[
-            (df_death["tick"] >= start_tick) & (df_death["tick"] <= end_tick)
-        ]
         event_ticks = deaths_in_round["tick"].tolist()
+
         if bomb_plant_tick is not None:
             event_ticks.append(bomb_plant_tick)
+        if bomb_defuse_tick is not None:
+            event_ticks.append(bomb_defuse_tick)
+        if bomb_explode_tick is not None:
+            event_ticks.append(bomb_explode_tick)
+
         moments = sorted(set(second_moments + event_ticks))
 
-        for r_step_idx, current_tick in enumerate(moments):
-            r_sec = (current_tick - start_tick) // TICKRATE
-            round_time_ms = int(((current_tick - start_tick) * 1000) / TICKRATE)
+        step_idx = 0
+
+        step_dict_by_tick = {}
+
+        for current_tick in moments:
+            r_sec = time_ms(current_tick, start_tick) // 1000
+            round_time_ms = time_ms(current_tick, start_tick)
 
             current_players = round_ticks[round_ticks["tick"] == current_tick]
 
@@ -166,6 +385,9 @@ def parse_demo(demo_path, match_id: int, game_id: int):
             eq_value_att = int(t_alive["current_equip_value"].sum())
             eq_value_def = int(ct_alive["current_equip_value"].sum())
 
+            health_att = int(t_alive["health"].sum())
+            health_def = int(ct_alive["health"].sum())
+
             objective_planted = (bomb_plant_tick is not None) and (
                 current_tick >= bomb_plant_tick
             )
@@ -183,7 +405,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
                 id_round=id_round,
                 id_game=game_id,
                 round_time_ms=round_time_ms,
-                r_step_idx=int(r_step_idx),
+                r_step_idx=step_idx,
                 r_sec=int(r_sec),
                 players_alive_att=players_alive_att,
                 players_alive_def=players_alive_def,
@@ -193,7 +415,22 @@ def parse_demo(demo_path, match_id: int, game_id: int):
                 pre_plant_time_left=int(pre_plant),
                 post_plant_time_left=int(post_plant),
                 attackers_won=attackers_won,
+                health_att=health_att,
+                health_def=health_def,
             )
-
             snapshots.append(snap)
-    return snapshots
+
+            step_dict_by_tick[current_tick] = step_idx
+            step_idx += 1
+        round_new_events = emit_events(
+            match_id=match_id,
+            game_id=game_id,
+            id_round=id_round,
+            round_events=round_events_df,
+            start_tick=start_tick,
+            step_dict_by_tick=step_dict_by_tick,
+            player_side_map=side_map,
+        )
+        events.extend(round_new_events)
+
+    return snapshots, events

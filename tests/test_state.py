@@ -21,6 +21,8 @@ def valid_snapshot_data():
         "pre_plant_time_left": 115,
         "post_plant_time_left": 0,
         "attackers_won": False,
+        "health_att": 100,
+        "health_def": 100,
     }
 
 
@@ -50,5 +52,17 @@ def test_eq_value_negative(valid_snapshot_data):
 def test_r_sec_inconsistent_with_round_time_ms_raises(valid_snapshot_data):
     valid_snapshot_data["round_time_ms"] = 10500
     valid_snapshot_data["r_sec"] = 9
+    with pytest.raises(pydantic.ValidationError):
+        state.RoundSnapshot(**valid_snapshot_data)
+
+
+def test_health_negative(valid_snapshot_data):
+    valid_snapshot_data["health_att"] = -1
+    with pytest.raises(pydantic.ValidationError):
+        state.RoundSnapshot(**valid_snapshot_data)
+
+
+def test_health_too_high(valid_snapshot_data):
+    valid_snapshot_data["health_att"] = 501
     with pytest.raises(pydantic.ValidationError):
         state.RoundSnapshot(**valid_snapshot_data)
