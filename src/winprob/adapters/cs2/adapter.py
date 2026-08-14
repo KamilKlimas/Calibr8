@@ -202,7 +202,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         ]
     )
 
-    events = parser.parse_events(
+    parsed_events = parser.parse_events(
         [
             "player_death",
             "bomb_planted",
@@ -213,7 +213,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         ]
     )
 
-    events_dict = dict(events)
+    events_dict = dict(parsed_events)
     df_round_start = events_dict.get("round_start", pd.DataFrame())
     df_round_end = events_dict.get("round_end", pd.DataFrame())
     df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
@@ -263,6 +263,8 @@ def parse_demo(demo_path, match_id: int, game_id: int):
 
     snapshots = []
     events = []
+    rejected_rounds = []
+    time_rejected_rounds = []
 
     for rnd in bounds:
         start_tick = rnd["start_tick"]
@@ -289,6 +291,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         deaths_in_round = filter_by_tick(df_death, start_tick, end_tick)
 
         if round_ticks.empty:
+            rejected_rounds.append((game_id, id_round))
             continue
 
         dfs_to_concat = []
@@ -314,6 +317,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         round_time = time_ms(end_tick, start_tick) // 1000
 
         if round_time > ROUND_TIME + BOMB_TIME_SEC + FREEZE_BUFOR:
+            time_rejected_rounds.append((game_id, id_round))
             continue
 
         side_map = build_side_map(round_ticks, df_players)
@@ -333,6 +337,7 @@ def parse_demo(demo_path, match_id: int, game_id: int):
         step_idx = 0
 
         step_dict_by_tick = {}
+        snaps_per_round = []
 
         for current_tick in moments:
             r_sec = time_ms(current_tick, start_tick) // 1000
@@ -418,10 +423,28 @@ def parse_demo(demo_path, match_id: int, game_id: int):
                 health_att=health_att,
                 health_def=health_def,
             )
-            snapshots.append(snap)
+            snaps_per_round.append(snap)
 
             step_dict_by_tick[current_tick] = step_idx
             step_idx += 1
+
+        is_monotonic = True
+        for i in range(1, len(snaps_per_round)):
+            prev = snaps_per_round[i - 1]
+            curr = snaps_per_round[i]
+            prev_alive = prev.players_alive_att + prev.players_alive_def
+            curr_alive = curr.players_alive_att + curr.players_alive_def
+
+            if curr_alive > prev_alive:
+                is_monotonic = False
+                break
+
+        if not is_monotonic:
+            rejected_rounds.append((game_id, id_round))
+            continue
+
+        snapshots.extend(snaps_per_round)
+
         round_new_events = emit_events(
             match_id=match_id,
             game_id=game_id,
@@ -432,5 +455,10 @@ def parse_demo(demo_path, match_id: int, game_id: int):
             player_side_map=side_map,
         )
         events.extend(round_new_events)
+
+    if rejected_rounds:
+        print(f"[M:{match_id} G:{game_id}] Rejected: {rejected_rounds}")
+    elif time_rejected_rounds:
+        print(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
 
     return snapshots, events
