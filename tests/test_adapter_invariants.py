@@ -92,7 +92,7 @@ def test_kill_mechanics(parsed_demo_data):
         diff_def = s_curr["players_alive_def"] - s_prev["players_alive_def"]
 
         assert diff_att + diff_def == -1, (
-            f"Total alive did not drop by exactly 1 (game {g_id}, round {r_id}, step {step})"
+            f"Total alive did not drop by 1 (game {g_id}, round {r_id}, step {step})"
         )
 
         is_actor_att = a_side == Side.ATTACKERS
@@ -100,7 +100,7 @@ def test_kill_mechanics(parsed_demo_data):
         expected_diff_def = -1 if is_actor_att else 0
 
         assert diff_att == expected_diff_att and diff_def == expected_diff_def, (
-            f"Wrong victim accounting (actor side: {a_side}, diff_att: {diff_att}, diff_def: {diff_def})"  # noqa: E501
+            f"Wrong victim diff {a_side}, att: {diff_att}, def: {diff_def})"
         )
 
 
@@ -134,4 +134,16 @@ def test_strong_invariant_total_deaths_match_final_alive(parsed_demo_data, death
 
         assert round_deaths == 10 - final_alive, (
             f"Balance mismatch in game {g_id}, round {r_id}: {round_deaths} grouped deaths, but {final_alive} players alive at the end"  # noqa: E501
+        )
+
+
+def test_alive_players_never_increase(parsed_demo_data):
+    df_snap, _ = parsed_demo_data
+
+    for (g_id, r_id), group in df_snap.groupby(["id_game", "id_round"]):
+        group = group.sort_values("r_step_idx")
+        total_alive = group["players_alive_att"] + group["players_alive_def"]
+
+        assert total_alive.is_monotonic_decreasing, (
+            f"Total alive players increased during game {g_id}, round {r_id}"
         )
