@@ -7,14 +7,15 @@ from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
-from winprob.seq.train import prepare_fold, train_model
+from winprob.seq.train import prepare_fold, set_seed, train_model
 
 
-def evaluate_sequence_model(df, n_splits, epochs, lr):
+def evaluate_sequence_model(df, n_splits, epochs, lr, seed=42):
     all_true = []
     all_prob = []
 
-    for train_idx, test_idx in group_kfold_split(df, n_splits):
+    for fold_idx, (train_idx, test_idx) in enumerate(group_kfold_split(df, n_splits)):
+        set_seed(seed + fold_idx)
         train_loader, val_loader = prepare_fold(df, train_idx, test_idx)
         model = train_model(train_loader, val_loader, epochs, lr)
 
@@ -49,7 +50,3 @@ if __name__ == "__main__":
     baseline_eval = evaluate_baseline(snaps, n_splits=5)
     baseline_metrics = baseline_eval[0]
     print("Baseline Model Metrics:", baseline_metrics)
-
-
-
-
