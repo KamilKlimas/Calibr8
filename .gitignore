@@ -23,8 +23,8 @@ notebooks/
 *.dem
 
 data/dataset.parquet
+data/dataset_*.parquet
 
 
-# generated plots / scratch
 scratch_*.png
 *reliability*.png
