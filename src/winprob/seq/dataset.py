@@ -12,6 +12,7 @@ FEATURE_COLUMNS = [
     "post_plant_time_left",
     "objective_planted",
     "r_sec",
+    "r_step_idx",
 ]
 
 
@@ -19,7 +20,7 @@ class SequenceDataset(Dataset):
     def __init__(self, df):
         self.samples = []
 
-        df_sorted = df.sort_values(by=["id_game", "id_round", "r_sec"])
+        df_sorted = df.sort_values(by=["id_game", "id_round", "r_step_idx"])
 
         df_grouped = df_sorted.groupby(["id_game", "id_round"])
 
