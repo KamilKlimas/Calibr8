@@ -36,7 +36,7 @@ def calibrate_sequence_model(
 
     for fold_idx, (train_idx, val_idx) in enumerate(group_kfold_split(df, n_splits)):
         set_seed(seed + fold_idx)
-        train_loader, val_loader = prepare_fold(df, train_idx, val_idx)
+        train_loader, val_loader, scaler = prepare_fold(df, train_idx, val_idx)
         model = train_model(train_loader, val_loader, epochs, lr)
 
         model.eval()

@@ -12,7 +12,6 @@ FEATURE_COLUMNS = [
     "post_plant_time_left",
     "objective_planted",
     "r_sec",
-    "r_step_idx",
 ]
 
 
