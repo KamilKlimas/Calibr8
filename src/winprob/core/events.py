@@ -45,6 +45,17 @@ class Side(StrEnum):
     DEFENDERS = "DEFENDERS"
 
 
+class Role(StrEnum):
+    """Canonical role of a player in a single event.
+
+    ACTOR: the player who caused the event (e.g., killer, planter, defuser)
+    VICTIM: the player who was affected by the event (e.g., victim of a kill)
+    """
+
+    ACTOR = "ACTOR"
+    VICTIM = "VICTIM"
+
+
 class RoundEvent(BaseModel):
     """Single round event on the same timeline as snapshots.
 

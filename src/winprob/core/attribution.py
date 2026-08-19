@@ -1,6 +1,7 @@
 import numpy as np
+import pandas as pd
 
-from winprob.core.events import Side
+from winprob.core.events import EventType, Role, Side
 
 
 def compute_event_wpa(df_snap, df_events, prob_col="win_prob"):
@@ -56,6 +57,7 @@ def compute_event_wpa(df_snap, df_events, prob_col="win_prob"):
     df_events.loc[is_attacker, "wpa"] = df_events.loc[is_attacker, "delta_p"]
     df_events.loc[is_defender, "wpa"] = -df_events.loc[is_defender, "delta_p"]
 
+    df_events["event_id"] = range(len(df_events))
     return df_events
 
 
@@ -141,3 +143,110 @@ def compute_noise_floor(df_snap_deltas, quantile=0.95):
     }
 
     return stats
+
+
+def build_contribution_table(df_wpa):
+    base_cols = [
+        "event_id",
+        "id_match",
+        "id_game",
+        "id_round",
+        "r_step_idx",
+        "round_time_ms",
+        "event_type",
+    ]
+
+    df_actors = df_wpa.dropna(subset=["actor_id", "wpa"]).copy()
+    df_actors = df_actors[base_cols + ["actor_id", "wpa"]]
+    df_actors = df_actors.rename(columns={"actor_id": "player_id", "wpa": "value"})
+    df_actors["role"] = Role.ACTOR
+
+    is_teamkill = (df_wpa["event_type"] == EventType.KILL) & (df_wpa["wpa"] < 0)
+
+    excluded_count = is_teamkill.sum()
+
+    print(
+        f"Contribution Table: Filtered out {excluded_count} victim rows due to teamkills."  # noqa: E501
+    )
+
+    df_valid_victims = (
+        df_wpa[~is_teamkill].dropna(subset=["victim_id", "delta_p"]).copy()
+    )
+
+    df_victims = df_valid_victims[base_cols + ["victim_id", "delta_p"]].copy()
+    df_victims = df_victims.rename(columns={"victim_id": "player_id"})
+
+    df_victims["value"] = -df_victims["delta_p"].abs()
+    df_victims = df_victims.drop(columns=["delta_p"])
+    df_victims["role"] = Role.VICTIM  # (B2)
+
+    contributions = pd.concat([df_actors, df_victims], ignore_index=True)
+    contributions = contributions.sort_values(
+        ["id_game", "id_round", "r_step_idx", "role"]
+    ).reset_index(drop=True)
+
+    return contributions
+
+
+def find_round_highlights(df_wpa, threshold, top_n=3):
+    df = df_wpa.copy()
+
+    df = df.dropna(subset=["delta_p"])
+
+    df["abs_delta"] = df["delta_p"].abs()
+    df = df[df["abs_delta"] >= threshold]
+
+    all_highlights = []
+
+    for _, round_events in df.groupby(["id_game", "id_round"]):
+        top_events = round_events.nlargest(top_n, "abs_delta")
+        all_highlights.append(top_events)
+
+    if not all_highlights:
+        return pd.DataFrame(columns=df_wpa.columns)
+
+    final_highlights = pd.concat(all_highlights, ignore_index=True)
+    final_highlights = final_highlights.drop(columns=["abs_delta"])
+
+    return final_highlights
+
+
+def aggregate_player_totals(contributions):
+    df = contributions.copy()
+    df["round_key"] = list(zip(df["id_game"], df["id_round"], strict=False))
+
+    round_stats = (
+        df.groupby(["player_id", "round_key"])
+        .agg(round_wpa=("value", "sum"), round_events=("event_id", "count"))
+        .reset_index()
+    )
+
+    player_totals = (
+        round_stats.groupby("player_id")
+        .agg(
+            total_wpa=("round_wpa", "sum"),
+            total_events=("round_events", "sum"),
+            rounds_played=("round_key", "count"),
+            wpa_std=("round_wpa", "std"),
+        )
+        .reset_index()
+    )
+
+    player_totals["wpa_sem"] = player_totals["wpa_std"] / np.sqrt(
+        player_totals["rounds_played"]
+    )
+
+    player_totals["wpa_per_round"] = (
+        player_totals["total_wpa"] / player_totals["rounds_played"]
+    )
+    player_totals["wpa_per_event"] = (
+        player_totals["total_wpa"] / player_totals["total_events"]
+    )
+
+    player_totals["wpa_std"] = player_totals["wpa_std"].fillna(0.0)
+    player_totals["wpa_sem"] = player_totals["wpa_sem"].fillna(0.0)
+
+    sorted_totals = player_totals.sort_values("total_wpa", ascending=False).reset_index(
+        drop=True
+    )
+    return sorted_totals
