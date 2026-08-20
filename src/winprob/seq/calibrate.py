@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pandas as pd
@@ -7,7 +6,7 @@ import torch
 from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.splits import group_kfold_split
-from winprob.seq.train import prepare_fold, train_model
+from winprob.seq.train import prepare_fold, set_seed, train_model
 
 
 def fit_temperature(logits, y_true, lr=0.01, steps=100):
@@ -28,13 +27,16 @@ def fit_temperature(logits, y_true, lr=0.01, steps=100):
     return torch.exp(log_temperature).detach()
 
 
-def calibrate_sequence_model(df, n_splits, epochs, lr, temp_lr=0.01, temp_steps=100):
+def calibrate_sequence_model(
+    df, n_splits, epochs, lr, temp_lr=0.01, temp_steps=100, seed=42
+):
     all_true = []
     all_prob = []
     all_logits = []
 
-    for train_idx, val_idx in group_kfold_split(df, n_splits):
-        train_loader, val_loader = prepare_fold(df, train_idx, val_idx)
+    for fold_idx, (train_idx, val_idx) in enumerate(group_kfold_split(df, n_splits)):
+        set_seed(seed + fold_idx)
+        train_loader, val_loader, scaler = prepare_fold(df, train_idx, val_idx)
         model = train_model(train_loader, val_loader, epochs, lr)
 
         model.eval()

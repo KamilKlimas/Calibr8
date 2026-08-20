@@ -43,11 +43,13 @@ def prepare_fold(df, train_idx, val_idx):
     train_loader = DataLoader(
         seq_train, batch_size=4, collate_fn=collate_fn, shuffle=True
     )
-    val_loader = DataLoader(seq_val, batch_size=4, collate_fn=collate_fn, shuffle=False)
-    return train_loader, val_loader
+    eval_loader = DataLoader(
+        seq_val, batch_size=4, collate_fn=collate_fn, shuffle=False
+    )
+    return train_loader, eval_loader, scaler
 
 
-def train_model(train_loader, val_loader, epochs, lr):
+def train_model(train_loader, eval_loader, epochs, lr):
     model = SequenceModel(input_size=len(FEATURE_COLUMNS), hidden_size=64, num_layers=1)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
@@ -64,17 +66,17 @@ def train_model(train_loader, val_loader, epochs, lr):
             train_losses.append(loss.item())
 
         model.eval()
-        val_losses = []
+        eval_losses = []
         with torch.no_grad():
-            for x_val, y_val, mask_val, t_list_val in val_loader:
-                val_logits = model(x_val, t_list_val)
-                val_loss = masked_bce_loss(val_logits, y_val, mask_val)
-                val_losses.append(val_loss.item())
+            for x_eval, y_eval, mask_eval, t_list_eval in eval_loader:
+                eval_logits = model(x_eval, t_list_eval)
+                eval_loss = masked_bce_loss(eval_logits, y_eval, mask_eval)
+                eval_losses.append(eval_loss.item())
 
         avg_train = sum(train_losses) / len(train_losses)
-        avg_val = sum(val_losses) / len(val_losses)
+        avg_eval = sum(eval_losses) / len(eval_losses)
 
-        print(f"Epoch {epoch}: Mean loss = {avg_train}, Mean Val Loss = {avg_val}")
+        print(f"Epoch {epoch}: Mean loss = {avg_train}, Mean Eval Loss = {avg_eval}")
     return model
 
 
@@ -83,55 +85,6 @@ if __name__ == "__main__":
     snaps = pd.read_parquet(
         Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
     )
-
     train_idx, val_idx = next(iter(group_kfold_split(snaps, n_splits=5)))
-
-    df_train = snaps.iloc[train_idx].copy()
-    df_val = snaps.iloc[val_idx].copy()
-
-    scaler = StandardScaler()
-
-    df_train[FEATURE_COLUMNS] = scaler.fit_transform(df_train[FEATURE_COLUMNS])
-    df_val[FEATURE_COLUMNS] = scaler.transform(df_val[FEATURE_COLUMNS])
-
-    train_loader, val_loader = prepare_fold(snaps, train_idx, val_idx)
-    model = train_model(train_loader, val_loader, epochs=30, lr=1e-3)
-
-    """    print("\ntrain mean:")
-    print(df_train[FEATURE_COLUMNS].mean())
-    print("\ntrain std:")
-    print(df_train[FEATURE_COLUMNS].std())
-    print("\nval mean:")
-    print(df_val[FEATURE_COLUMNS].mean())
-    print("\n")
-
-    train_loader, val_loader = prepare_fold(snaps, train_idx, val_idx)
-    x_padded, y_padded, mask, t_list_tensor = next(iter(train_loader))
-    print(f"x_padded shape: {x_padded.shape}")
-    print(f"y_padded shape: {y_padded.shape}")
-    print(f"mask shape: {mask.shape}")
-    print(f"t_list_tensor shape: {t_list_tensor.shape}")
-
-    print(set(df_train["id_match"]) & set(df_val["id_match"]))
-    """
-
-    """dataset = SequenceDataset(snaps)
-    loader = DataLoader(dataset, batch_size=4, collate_fn=collate_fn)
-
-    first_batch = next(iter(loader))
-
-    x_padded, y_padded, mask, t_list_tensor = first_batch
-
-    model = SequenceModel(input_size=len(FEATURE_COLUMNS), hidden_size=64, num_layers=1)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
-
-    model.train()
-    for epoch in range(300):
-        optimizer.zero_grad()
-        logits = model(x_padded, t_list_tensor)
-        loss = masked_bce_loss(logits, y_padded, mask)
-        loss.backward()
-        optimizer.step()
-        if epoch % 20 == 0:
-            print(f"Epoch {epoch}: Loss = {loss.item()}")
-    """
+    train_loader, eval_loader, scaler = prepare_fold(snaps, train_idx, val_idx)
+    model = train_model(train_loader, eval_loader, epochs=30, lr=1e-3)

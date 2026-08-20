@@ -25,6 +25,8 @@ notebooks/
 data/dataset.parquet
 data/dataset_*.parquet
 
+models/
+models_probe/
 
 scratch_*.png
 *reliability*.png
