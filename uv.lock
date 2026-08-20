@@ -2588,6 +2588,8 @@ source = { editable = "." }
 dependencies = [
     { name = "demoparser2" },
     { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "pandas" },
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "scikit-learn" },
@@ -2607,6 +2609,8 @@ dev = [
 requires-dist = [
     { name = "demoparser2", specifier = ">=0.41.4" },
     { name = "matplotlib", specifier = ">=3.11.1" },
+    { name = "numpy", specifier = ">=2.5.1" },
+    { name = "pandas", specifier = ">=3.0.3" },
     { name = "pyarrow", specifier = ">=25.0.0" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "scikit-learn", specifier = ">=1.9.0" },

@@ -1,4 +1,17 @@
+"""Temperature scaling for the sequential model.
+
+Accuracy and calibration are different properties: a model can rank rounds well and
+still be systematically overconfident about them. Temperature scaling fixes the
+second without touching the first, by dividing the logits by one learned scalar
+before the sigmoid. Ranking is unchanged because dividing by a positive number is
+monotone, so AUC stays put while log loss and Brier can improve.
+
+`calibrate_sequence_model` runs the folds, pools the held-out logits, fits the
+temperature and reports the before/after comparison.
+"""
+
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import torch
@@ -9,7 +22,31 @@ from winprob.eval.splits import group_kfold_split
 from winprob.seq.train import prepare_fold, set_seed, train_model
 
 
-def fit_temperature(logits, y_true, lr=0.01, steps=100):
+def fit_temperature(
+    logits: torch.Tensor,
+    y_true: torch.Tensor,
+    lr: float = 0.01,
+    steps: int = 100,
+) -> torch.Tensor:
+    """Fits the single temperature that minimises log loss on the given logits.
+
+    The optimised parameter is `log(T)`, not `T`, so the temperature stays positive
+    without needing a constraint. `T > 1` means the model was overconfident: dividing
+    the logits shrinks them toward zero and pulls probabilities back toward the base
+    rate.
+
+    Runs a fixed number of Adam steps with no convergence check, so `steps` has to be
+    large enough for the optimiser to settle.
+
+    Args:
+        logits: Pre-sigmoid model outputs, any shape.
+        y_true: Labels aligned with `logits`, 0.0 or 1.0.
+        lr: Adam learning rate for the temperature.
+        steps: Number of optimisation steps.
+
+    Returns:
+        A detached scalar tensor holding `T`.
+    """
     logits = logits.detach().float()
     y_true = y_true.detach().float()
 
@@ -28,8 +65,41 @@ def fit_temperature(logits, y_true, lr=0.01, steps=100):
 
 
 def calibrate_sequence_model(
-    df, n_splits, epochs, lr, temp_lr=0.01, temp_steps=100, seed=42
-):
+    df: pd.DataFrame,
+    n_splits: int,
+    epochs: int,
+    lr: float,
+    temp_lr: float = 0.01,
+    temp_steps: int = 100,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Trains every fold, pools the held-out logits and fits one temperature on them.
+
+    The temperature is fitted on the same pooled logits the after-calibration metrics
+    are then computed from. With one parameter and roughly 100 000 points the
+    optimism from that is negligible, but it is fitting and evaluating on the same
+    data, and it is not what `eval/run.py` does for the XGBoost path, which holds out
+    a whole match for its calibrator. See docs/open-questions.md, CA-A.
+
+    Args:
+        df: The whole snapshot dataset.
+        n_splits: Number of `GroupKFold` folds, grouped by `id_match`.
+        epochs: Passed through to `train_model`.
+        lr: Adam learning rate for the model.
+        temp_lr: Adam learning rate for the temperature.
+        temp_steps: Optimisation steps for the temperature.
+        seed: Base seed; fold `i` uses `seed + i`.
+
+    Returns:
+        A dict with `temperature`, `metrics_before` / `metrics_after`,
+        `brier_before` / `brier_after`, and the pooled `y_true`, `y_prob_before` and
+        `y_prob_after` arrays.
+
+    Note:
+        Writes `seq_reliability_before.png` and `seq_reliability_after.png` into the
+        working directory. Unlike `seq/run.py`, this saves no artifacts, so the
+        models it trains are discarded.
+    """
     all_true = []
     all_prob = []
     all_logits = []
@@ -89,7 +159,17 @@ def calibrate_sequence_model(
     }
 
 
-def print_calibration_comparison(results):
+def print_calibration_comparison(results: dict[str, Any]) -> None:
+    """Prints the before/after table for one calibration run.
+
+    Reading it: AUC should be unchanged to six decimal places, since temperature
+    scaling is monotone and cannot reorder anything. Log loss and Brier should fall.
+    In the decomposition, `reliability` should fall while `resolution` and
+    `uncertainty` stay put, because the temperature moves calibration only.
+
+    Args:
+        results: Output of `calibrate_sequence_model`.
+    """
     temperature = results["temperature"]
     metrics_before = results["metrics_before"]
     metrics_after = results["metrics_after"]
@@ -124,13 +204,26 @@ def print_calibration_comparison(results):
 
 
 def run_temperature_scaling_experiment(
-    df,
-    n_splits,
-    epochs,
-    lr,
-    temp_lr=0.01,
-    temp_steps=100,
-):
+    df: pd.DataFrame,
+    n_splits: int,
+    epochs: int,
+    lr: float,
+    temp_lr: float = 0.01,
+    temp_steps: int = 100,
+) -> dict[str, Any]:
+    """Runs the calibration and prints the comparison.
+
+    Args:
+        df: The whole snapshot dataset.
+        n_splits: Number of `GroupKFold` folds.
+        epochs: Passed through to `train_model`.
+        lr: Adam learning rate for the model.
+        temp_lr: Adam learning rate for the temperature.
+        temp_steps: Optimisation steps for the temperature.
+
+    Returns:
+        The dict from `calibrate_sequence_model`, unchanged.
+    """
     results = calibrate_sequence_model(
         df,
         n_splits,

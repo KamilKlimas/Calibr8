@@ -1,3 +1,18 @@
+"""CS2 adapter: turns a parsed demo into canonical snapshots and events.
+
+`parse_demo` is the only entry point; everything else here is a helper called from
+inside it. Its output is `RoundSnapshot` and `RoundEvent` objects, and that is where
+CS2 vocabulary stops. Nothing downstream of this module knows about ticks, steamids,
+T/CT or demoparser2.
+
+Rounds are rejected rather than repaired. A round with no tick data, with a
+physically impossible duration, or with an alive count that goes up is dropped
+whole, because a partly repaired round keeps a label that no longer describes it.
+See docs/INTERNALS.md.
+"""
+
+from typing import Any, cast
+
 import pandas as pd
 from demoparser2 import DemoParser
 
@@ -5,28 +20,68 @@ from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
 
 SIDE_BY_TEAM = {2: "T", 3: "CT"}
+"""Raw `team_num` from the demo to CS2 side names."""
+
 CANONICAL_SIDE_BY_TEAM = {
     "T": Side.ATTACKERS,
     "CT": Side.DEFENDERS,
 }
+"""CS2 side names to the game-agnostic `Side` the core works in."""
 
 TICKRATE = 64
+"""Server ticks per second. Fixed for CS2, and measured per demo in `parse_demo`."""
+
 ROUND_TIME = 115
+"""Seconds on the round clock before the objective is planted."""
+
 BOMB_TIME_SEC = 40
+"""Seconds the bomb ticks down after being planted."""
+
 FREEZE_BUFOR = 60
+"""Tolerance added to the round-length filter. Not a real game value."""
 
 
-def time_ms(current_tick, start_tick):
+def time_ms(current_tick: int, start_tick: int) -> int:
+    """Converts a tick offset from round start into milliseconds at `TICKRATE`."""
     return int(((current_tick - start_tick) * 1000) / TICKRATE)
 
 
-def filter_by_tick(df, start_tick, end_tick):
+def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataFrame:
+    """Keeps the rows of `df` whose tick falls in a closed interval.
+
+    Args:
+        df: Any frame with a `tick` column. An empty frame is returned unchanged,
+            since it may carry no columns at all.
+        start_tick: First tick to keep, inclusive.
+        end_tick: Last tick to keep, inclusive.
+
+    Returns:
+        The matching rows. Callers that mutate the result copy it first.
+    """
     if df.empty:
         return df
     return df[(df["tick"] >= start_tick) & (df["tick"] <= end_tick)]
 
 
-def get_round_bounds(df_round_start, df_round_end):
+def get_round_bounds(
+    df_round_start: pd.DataFrame,
+    df_round_end: pd.DataFrame,
+) -> list[dict[str, Any]]:
+    """Pairs every decided round end with the round start that preceded it.
+
+    A round runs from the last `round_start` before its `round_end`. Ends with no
+    preceding start, or with no winner, are warmup artefacts and are skipped.
+
+    Args:
+        df_round_start: `round_start` events; requires `tick`.
+        df_round_end: `round_end` events; requires `tick` and `winner`.
+
+    Returns:
+        One dict per round, in demo order, with keys `id_round`, `start_tick`,
+        `end_tick` and `winner`. `id_round` counts the `round_start` events seen so
+        far, so it is not contiguous and means nothing outside one game. See
+        docs/INTERNALS.md.
+    """
     bounds = []
 
     for _, end_row in df_round_end.iterrows():
@@ -48,8 +103,30 @@ def get_round_bounds(df_round_start, df_round_end):
     return bounds
 
 
-def build_side_map(round_ticks, real_players):
+def build_side_map(
+    round_ticks: pd.DataFrame,
+    real_players: set[str],
+) -> dict[str, Side]:
+    """Maps every real player to the side they played on in this one round.
 
+    Called per round on purpose: sides swap at halftime, and a per-match mapping
+    would flip the sign of every WPA number for half of a player's rounds.
+
+    Args:
+        round_ticks: Tick rows for one round; requires `is_coach_team`, `steamid`
+            and `team_num`. `steamid` is `uint64` here and is cast to `str` before
+            matching, because `real_players` holds strings.
+        real_players: Steamids, as strings, of everyone who killed or died anywhere
+            in the demo. Filters out observers and stale entities.
+
+    Returns:
+        `{steamid: Side}` for every player who passed both filters.
+
+    Raises:
+        ValueError: If a player appears on two different teams inside one round,
+            which means the round boundaries span a side swap; or if some
+            `team_num` has no side mapping.
+    """
     players = round_ticks[
         (round_ticks["is_coach_team"] == 0)
         & (round_ticks["steamid"].astype(str).isin(real_players))
@@ -77,10 +154,19 @@ def build_side_map(round_ticks, real_players):
             "Some players have no side mapping:",
             player_side[player_side.isna()].index.tolist(),
         )
-    return player_side.to_dict()
+    # Keys are str because the steamid column was cast above; the pandas stubs
+    # only know to promise Hashable.
+    return cast(dict[str, Side], player_side.to_dict())
 
 
 def _get_steamid(row: pd.Series, col: str) -> str | None:
+    """Reads a steamid from a row, returning None for missing, NaN or empty.
+
+    The per-round event frame is several event types concatenated, so it holds the
+    union of their columns and a column that does not apply to this row is either
+    absent or NaN. Collapsing all three cases to None lets callers test the result
+    with a plain `if`.
+    """
     val = row.get(col)
     if pd.isna(val) or val == "":
         return None
@@ -93,9 +179,38 @@ def emit_events(
     id_round: int,
     round_events: pd.DataFrame,
     start_tick: int,
-    step_dict_by_tick: dict,
-    player_side_map: dict,
-):
+    step_dict_by_tick: dict[int, int],
+    player_side_map: dict[str, Side],
+) -> list[RoundEvent]:
+    """Translates one round's raw demo events into canonical `RoundEvent` objects.
+
+    Actor extraction is written out per event type rather than shared, because the
+    raw frames use `user_steamid` for the victim of a kill and for the actor of a
+    plant. Anomalies are collected and raised once at the end, so a single parse
+    reports every problem instead of stopping at the first.
+
+    Args:
+        match_id: Series identifier.
+        game_id: Game identifier within the series.
+        id_round: Round identifier within the game.
+        round_events: This round's raw events concatenated across types, with an
+            `event_type` column holding the raw parser name. Missing columns and
+            NaN are expected, since the types have different schemas.
+        start_tick: Tick the round started on, used to convert ticks to round time.
+        step_dict_by_tick: `tick -> r_step_idx` for every snapshot that was actually
+            emitted. Membership doubles as the test for whether an event has a point
+            on the curve.
+        player_side_map: Output of `build_side_map` for this round.
+
+    Returns:
+        One `RoundEvent` per translated event, in the order they appear in
+        `round_events`.
+
+    Raises:
+        ValueError: If any event has no emitted snapshot on its tick, carries an
+            unknown raw type, or has an actor missing from `player_side_map`. All
+            offending events are collected first and reported together.
+    """
     events, anomalies = [], []
 
     for _, row in round_events.iterrows():
@@ -183,7 +298,36 @@ def emit_events(
     return events
 
 
-def parse_demo(demo_path, match_id: int, game_id: int):
+def parse_demo(
+    demo_path: str,
+    match_id: int,
+    game_id: int,
+) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+    """Parses one CS2 demo into canonical snapshots and events.
+
+    Snapshots are sampled once per second and again on every event tick, so every
+    event has a state immediately before and after it. `r_step_idx` counts emitted
+    snapshots rather than candidate moments, so it never has gaps.
+
+    Rounds are dropped whole, never repaired, when they have no tick data, run
+    longer than a CS2 round physically can, or contain an alive count that rises.
+    Dropped rounds are reported on stdout, as are deaths discarded during cleanup.
+
+    Args:
+        demo_path: Path to the `.dem` file.
+        match_id: Series identifier, shared by every game of one match. The
+            grouping key for leakage-safe splits.
+        game_id: Identifier of this demo within the series.
+
+    Returns:
+        `(snapshots, events)`, covering only the rounds that survived the filters.
+        Events reference snapshots by `(id_round, r_step_idx)`.
+
+    Raises:
+        ValueError: If the tickrate measured from the bomb timer disagrees with
+            `TICKRATE`, if more than ten players are alive at a sampled moment, or
+            if `build_side_map` or `emit_events` reject the round's data.
+    """
     parser = DemoParser(demo_path)
 
     ticks = parser.parse_ticks(

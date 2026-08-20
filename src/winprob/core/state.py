@@ -1,29 +1,77 @@
+"""Canonical round-state schema shared by every adapter and every model.
+
+`RoundSnapshot` is the boundary where raw, game-specific data (CS2 demo ticks,
+Valorant API events) becomes game-agnostic. Adapters translate into it, and
+everything downstream reads only from it. Nothing in this module knows what CS2
+or Valorant is.
+
+The schema is side-aggregated and identity-free: no field names an individual
+player. Per-player and per-event information lives in `winprob.core.events`.
+"""
+
 from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
 
 class RoundSnapshot(BaseModel):
-    """Canonical per-step round state used by the win-probability model.
+    """One observation of round state at a single point in time.
 
-    The timeline key is shared with events:
-    - ``round_time_ms`` is the round time since round start, in milliseconds.
-    - ``r_step_idx`` is the step index on that timeline.
+    A round is a sequence of snapshots sampled once per second and again at every
+    event tick, so two snapshots can share an `r_sec`. `r_step_idx` is the field
+    that orders a round. Sides are attackers/defenders, never T/CT.
 
-    These two fields are timeline coordinates, not model features.
-    ``r_sec`` is a derived second-level view of time, mainly for grouping and
-    diagnostics, and should stay consistent with ``round_time_ms``.
+    Keys:
+
+    - `(id_game, id_round)` identifies a round.
+    - `(id_game, id_round, r_step_idx)` identifies a snapshot and is the join key
+      against `RoundEvent`.
+    - `id_match` is the grouping key for train/test splits. Never split on
+      rounds. See docs/INTERNALS.md.
+
+    Attributes:
+        id_match: Series identifier, shared by every game of one match.
+        id_round: Round number within a game. Not globally unique, and offset by
+            warmup/knife rounds.
+        id_game: One game of a series (one CS2 demo file). An abstract index, not
+            a map name.
+        round_time_ms: Milliseconds since round start. Timeline coordinate, not a
+            model feature. Includes freeze time.
+        r_step_idx: Position within the round, counting emitted snapshots from 0
+            with no gaps. Timeline coordinate, not a model feature. `RoundEvent`
+            relies on the state before an event sitting at `r_step_idx - 1`.
+        r_sec: `round_time_ms // 1000`, enforced by `validate_time_consistency`.
+            Redundant, but it is the model's time feature, so removing the field
+            removes the model's sense of time.
+        health_att: Summed HP of alive attackers. Collected but not a model
+            feature.
+        health_def: Summed HP of alive defenders. Same.
+        players_alive_att: Alive attackers, 0-5. Coaches and non-players are
+            filtered out by the adapter.
+        players_alive_def: Alive defenders, 0-5.
+        eq_value_att: Equipment value of alive attackers only.
+        eq_value_def: Equipment value of alive defenders only.
+        pre_plant_time_left: Seconds left on the round clock, clamped at 0, and
+            always 0 once `objective_planted` is True (CS2: 115 s, Valorant:
+            100 s).
+        post_plant_time_left: Seconds left on the objective timer, clamped at 0,
+            and always 0 while `objective_planted` is False (CS2: 40 s, Valorant:
+            45 s). At most one of the two clocks is non-zero.
+        objective_planted: Whether the bomb/spike is planted at this instant.
+        attackers_won: Supervision target. A round-level outcome, identical on
+            every snapshot of the round. A label, never an input.
     """
 
+    # Identity and grouping keys.
     id_match: int = Field(gt=0)
     id_round: int = Field(ge=0)
     id_game: int = Field(gt=0)
 
-    # Timeline coordinates (not feature columns).
+    # Timeline coordinates.
     round_time_ms: int = Field(ge=0)
     r_step_idx: int = Field(ge=0)
 
-    # Derived from round_time_ms for second-level grouping/analysis.
+    # Model feature, despite being derived from round_time_ms.
     r_sec: int = Field(ge=0)
 
     health_att: int = Field(ge=0, le=500)
@@ -36,8 +84,6 @@ class RoundSnapshot(BaseModel):
     eq_value_att: int = Field(ge=0)
     eq_value_def: int = Field(ge=0)
 
-    # Pre-/post-plant clocks in seconds.
-    # CS2: 115s pre-plant, 40s post-plant. Valorant: 100s pre-plant, 45s post-plant.
     pre_plant_time_left: int = Field(ge=0)
     post_plant_time_left: int = Field(ge=0)
 
@@ -48,6 +94,14 @@ class RoundSnapshot(BaseModel):
 
     @model_validator(mode="after")
     def validate_time_consistency(self) -> Self:
+        """Rejects a snapshot whose `r_sec` disagrees with `round_time_ms`.
+
+        Returns:
+            The validated model, unchanged.
+
+        Raises:
+            ValueError: If `r_sec != round_time_ms // 1000`.
+        """
         if self.r_sec != self.round_time_ms // 1000:
             raise ValueError("r_sec must be equal to floor(round_time_ms / 1000).")
         return self

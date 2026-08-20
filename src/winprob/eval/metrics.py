@@ -1,19 +1,68 @@
+"""Scoring for probabilistic predictions.
+
+Two levels. `compute_metrics` gives the headline numbers; `brier_decomposition`
+splits the Brier score into the parts that say *why* a model scores the way it does.
+Everything here is model-agnostic and takes plain arrays, so the baseline and the
+sequential model are scored by exactly the same code.
+"""
+
+import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 
-def compute_metrics(y_true, y_prob):
-    # y_true are 0/1 table of true
-    # y_prob are predicted probabilities of 1
+def compute_metrics(y_true: npt.ArrayLike, y_prob: npt.ArrayLike) -> dict[str, float]:
+    """Scores a set of probabilistic predictions.
+
+    Args:
+        y_true: Labels, 0 or 1. Both classes have to be present, or
+            `roc_auc_score` raises.
+        y_prob: Predicted probability of class 1, in [0, 1], aligned positionally
+            with `y_true`.
+
+    Returns:
+        `logloss` and `brier`, where lower is better, and `AUC`, where higher is
+        better. AUC only measures ranking, so it can look good on a model that is
+        badly calibrated. Judge calibration by the first two.
+    """
     logloss_value = log_loss(y_true, y_prob)
     brier_value = brier_score_loss(y_true, y_prob)
     AUC_value = roc_auc_score(y_true, y_prob)
 
-    return {"logloss": logloss_value, "brier": brier_value, "AUC": AUC_value}
+    return {
+        "logloss": float(logloss_value),
+        "brier": float(brier_value),
+        "AUC": float(AUC_value),
+    }
 
 
-def brier_decomposition(y_true, y_prob, n_bins=10):
-    d = pd.DataFrame({"true": list(y_true), "prob": list(y_prob)})
+def brier_decomposition(
+    y_true: npt.ArrayLike,
+    y_prob: npt.ArrayLike,
+    n_bins: int = 10,
+) -> dict[str, float]:
+    """Splits the Brier score into reliability, resolution and uncertainty.
+
+    Murphy's decomposition, `BS = reliability - resolution + uncertainty`. Bins are
+    equal width across the *observed* range of `y_prob`, not across [0, 1], and
+    empty bins are dropped. Read docs/INTERNALS.md before comparing these numbers
+    between models.
+
+    Args:
+        y_true: Labels, 0 or 1.
+        y_prob: Predicted probability of class 1. Read positionally rather than by
+            index, so Series carrying unrelated or duplicated indexes are safe.
+        n_bins: Number of equal-width bins.
+
+    Returns:
+        `reliability` (calibration error, lower is better), `resolution` (spread of
+        bin outcomes around the base rate, higher is better), `uncertainty` (fixed
+        by label balance, no model affects it) and `brier_reconstructed`. The last
+        one is approximate; its gap from the true Brier score is what the binning
+        costs.
+    """
+    d = pd.DataFrame({"true": np.asarray(y_true), "prob": np.asarray(y_prob)})
 
     d["bin"] = pd.cut(d["prob"], bins=n_bins)
 
@@ -30,8 +79,8 @@ def brier_decomposition(y_true, y_prob, n_bins=10):
     uncertainty = o_bar * (1 - o_bar)
 
     return {
-        "reliability": reliability.tolist(),
-        "resolution": resolution.tolist(),
-        "uncertainty": uncertainty.tolist(),
-        "brier_reconstructed": (reliability - resolution + uncertainty).tolist(),
+        "reliability": float(reliability),
+        "resolution": float(resolution),
+        "uncertainty": float(uncertainty),
+        "brier_reconstructed": float(reliability - resolution + uncertainty),
     }
