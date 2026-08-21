@@ -407,7 +407,8 @@ def parse_demo(
 
     snapshots = []
     events = []
-    rejected_rounds = []
+    rejected_rounds_tick = []
+    rejected_rounds_monotonic = []
     time_rejected_rounds = []
 
     for rnd in bounds:
@@ -435,7 +436,7 @@ def parse_demo(
         deaths_in_round = filter_by_tick(df_death, start_tick, end_tick)
 
         if round_ticks.empty:
-            rejected_rounds.append((game_id, id_round))
+            rejected_rounds_tick.append((game_id, id_round))
             continue
 
         dfs_to_concat = []
@@ -584,7 +585,7 @@ def parse_demo(
                 break
 
         if not is_monotonic:
-            rejected_rounds.append((game_id, id_round))
+            rejected_rounds_monotonic.append((game_id, id_round))
             continue
 
         snapshots.extend(snaps_per_round)
@@ -600,9 +601,13 @@ def parse_demo(
         )
         events.extend(round_new_events)
 
-    if rejected_rounds:
-        print(f"[M:{match_id} G:{game_id}] Rejected: {rejected_rounds}")
-    elif time_rejected_rounds:
+    if rejected_rounds_tick:
+        print(f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}")
+    if rejected_rounds_monotonic:
+        print(
+            f"[M:{match_id} G:{game_id}] Rejected (monotonic): {rejected_rounds_monotonic}"  # noqa: E501
+        )
+    if time_rejected_rounds:
         print(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
 
     return snapshots, events

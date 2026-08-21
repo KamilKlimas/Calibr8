@@ -120,8 +120,8 @@ def collate_fn(
 
     horizontal_positions = torch.arange(max_size, device=t_list_tensor.device)
 
-    lenght_cols = t_list_tensor.unsqueeze(1)
+    length_cols = t_list_tensor.unsqueeze(1)
 
-    mask = horizontal_positions < lenght_cols
+    mask = horizontal_positions < length_cols
 
     return x_padded, y_padded, mask, t_list_tensor

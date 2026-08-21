@@ -44,6 +44,11 @@ def save_fold_artifact(
     """
     weights = model.state_dict()
 
+    if scaler.mean_ is None or scaler.scale_ is None:
+        raise ValueError(
+            "Scaler is not fitted. It must be fitted on the training fold before "
+            "calling save_fold_artifact."
+        )
     scaler_mean = scaler.mean_.tolist()
     scaler_scale = scaler.scale_.tolist()
 
@@ -57,7 +62,7 @@ def save_fold_artifact(
     out_dir = Path(out_dir)
 
     path = out_dir / f"fold_{fold_idx}.pt"
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True,exist_ok=True)
     torch.save(payload, path)
 
     return path

@@ -304,7 +304,7 @@ def build_contribution_table(df_wpa: pd.DataFrame) -> pd.DataFrame:
 
     df_victims["value"] = -df_victims["delta_p"].abs()
     df_victims = df_victims.drop(columns=["delta_p"])
-    df_victims["role"] = Role.VICTIM  # (B2)
+    df_victims["role"] = Role.VICTIM
 
     contributions = pd.concat([df_actors, df_victims], ignore_index=True)
     contributions = contributions.sort_values(
