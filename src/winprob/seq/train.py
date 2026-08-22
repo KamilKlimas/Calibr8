@@ -9,7 +9,6 @@ Running this module directly trains a single fold as a smoke test.
 """
 
 import random
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -19,6 +18,7 @@ from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
 from winprob.eval.splits import group_kfold_split
+from winprob.paths import DATA_DIR
 from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
@@ -27,8 +27,7 @@ def set_seed(seed: int = 42) -> None:
     """Seeds the Python, NumPy and torch random number generators.
 
     Covers the shuffling done by `DataLoader`, which draws from torch's global
-    generator. Does not touch CUDA seeds or cuDNN determinism flags, so it is enough
-    to make CPU runs repeatable and not enough for GPU ones.
+    generator.
 
     Args:
         seed: Value applied to all three generators.
@@ -50,8 +49,7 @@ def masked_bce_loss(
     and is also the divisor, so the result is a mean over real steps rather than over
     the padded rectangle.
 
-    The average is per timestep, not per round. A 200-step round therefore pulls on
-    the gradient about twice as hard as a 100-step one.
+    The average is per timestep, not per round.
 
     Args:
         logits: `(B, T)` pre-sigmoid outputs from `SequenceModel`.
@@ -82,8 +80,6 @@ def prepare_fold(
     rows. Fitting it on both would leak the validation distribution into training,
     and it would do so quietly: nothing fails, the model just scores better than it
     deserves.
-
-    Both frames are copied first, so the caller's `df` keeps its unscaled values.
 
     Args:
         df: Snapshot rows for the whole dataset.
@@ -175,9 +171,8 @@ def train_model(
 
 if __name__ == "__main__":
     set_seed(42)
-    snaps = pd.read_parquet(
-        Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
-    )
-    train_idx, val_idx = next(iter(group_kfold_split(snaps, n_splits=5)))
+    dataset_path = DATA_DIR / "dataset.parquet"
+    snaps = pd.read_parquet(dataset_path)
+    train_idx, val_idx = next(iter(group_kfold_split(snaps, n_splits=6)))
     train_loader, eval_loader, scaler = prepare_fold(snaps, train_idx, val_idx)
     model = train_model(train_loader, eval_loader, epochs=30, lr=1e-3)

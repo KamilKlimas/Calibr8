@@ -16,6 +16,7 @@ from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
+from winprob.paths import DATA_DIR, MODELS_DIR, REPORTS_DIR
 from winprob.seq.artifacts import save_fold_artifact
 from winprob.seq.dataset import FEATURE_COLUMNS
 from winprob.seq.train import prepare_fold, set_seed, train_model
@@ -27,6 +28,9 @@ def evaluate_sequence_model(
     epochs: int,
     lr: float,
     seed: int = 42,
+    models_dir: Path = MODELS_DIR,
+    reports_dir: Path = REPORTS_DIR,
+    plot_filename: str = "seq_reliability_plot.png",
 ) -> tuple[dict[str, float], dict[str, float], np.ndarray, np.ndarray]:
     """Trains one model per fold, scores the held-out rows, and saves the artifacts.
 
@@ -47,15 +51,18 @@ def evaluate_sequence_model(
         epochs: Passed through to `train_model`.
         lr: Adam learning rate, passed through to `train_model`.
         seed: Base seed; fold `i` uses `seed + i`.
+        models_dir: Dir to save model artifacts. Defaults: winprob.paths.MODELS_DIR
+        reports_dir: Dir to save eval reports/plots. Defaults: winprob.paths.REPORTS_DIR
+        plot_filename: Name of the reliability plot. Allows varying file during ablation
 
     Returns:
         `(metrics, brier_decomp, y_true, y_prob)` over the pooled out-of-fold rows,
         with padding already removed by the batch mask.
 
     Note:
-        Writes `models/fold_{i}.pt` for every fold and
-        `seq_reliability_plot.png` into the working directory. Stale artifacts from
-        earlier runs are not cleaned up first.
+        Writes one `fold_{i}.pt` per fold into `models_dir` and the reliability plot
+        into `reports_dir` using `plot_filename`. Stale artifacts from earlier runs
+        are not cleaned up first.
     """
     all_true = []
     all_prob = []
@@ -86,22 +93,24 @@ def evaluate_sequence_model(
             "n_rows": len(df),
         }
 
-        save_fold_artifact(model, scaler, fold_idx, out_dir="models", meta=meta)
+        save_fold_artifact(model, scaler, fold_idx, out_dir=models_dir, meta=meta)
 
     y_true = torch.cat(all_true).cpu().numpy().astype(int)
     y_prob = torch.cat(all_prob).cpu().numpy()
 
     metrics = compute_metrics(y_true, y_prob)
     brier_decomp = brier_decomposition(y_true, y_prob)
-    plot_reliability(y_true, y_prob, n_bins=10, save_path="seq_reliability_plot.png")
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    plot_path = reports_dir / plot_filename
+    plot_reliability(y_true, y_prob, n_bins=10, save_path=plot_path)
 
     return metrics, brier_decomp, y_true, y_prob
 
 
 if __name__ == "__main__":
-    snaps = pd.read_parquet(
-        Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
-    )
+    dataset_path = DATA_DIR / "dataset.parquet"
+    snaps = pd.read_parquet(dataset_path)
 
     model_eval = evaluate_sequence_model(snaps, n_splits=5, epochs=30, lr=1e-3)
     model_metrics, model_brier_decomp, model_y_true, model_y_prob = model_eval

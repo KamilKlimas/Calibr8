@@ -1,22 +1,14 @@
-from pathlib import Path
-
-import pandas as pd
-import pytest
 import torch
 from torch.utils.data import DataLoader
 
 from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
-PARQUET = Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
 
+def test_seq_dataset(dataset_df):
+    dataset = SequenceDataset(dataset_df)
 
-@pytest.mark.skipif(not PARQUET.exists(), reason="Parquet file not found")
-def test_seq_dataset():
-    snaps = pd.read_parquet(PARQUET)
-    dataset = SequenceDataset(snaps)
-
-    uniqe_pairs = snaps.groupby(["id_game", "id_round"]).ngroups
+    uniqe_pairs = dataset_df.groupby(["id_game", "id_round"]).ngroups
     assert uniqe_pairs == len(dataset)
 
     x, y, t = dataset[0]
@@ -25,17 +17,15 @@ def test_seq_dataset():
     assert x.shape[0] == y.shape[0] == t
 
     total_snaps = sum(item[2] for item in dataset)
-    assert total_snaps == len(snaps)
+    assert total_snaps == len(dataset_df)
 
     for i in range(len(dataset)):
         _, y, _ = dataset[i]
         assert (y == y[0]).all(), f"round {i}: mixed target {y.unique().tolist()}"
 
 
-@pytest.mark.skipif(not PARQUET.exists(), reason="Parquet file not found")
-def test_collate_fn():
-    snaps = pd.read_parquet(PARQUET)
-    dataset = SequenceDataset(snaps)
+def test_collate_fn(dataset_df):
+    dataset = SequenceDataset(dataset_df)
 
     loader = DataLoader(dataset, batch_size=4, collate_fn=collate_fn)
 
@@ -60,10 +50,8 @@ def test_collate_fn():
     assert mask.sum() == t_list_tensor.sum().item()
 
 
-@pytest.mark.skipif(not PARQUET.exists(), reason="Parquet file not found")
-def test_model():
-    snaps = pd.read_parquet(PARQUET)
-    dataset = SequenceDataset(snaps)
+def test_model(dataset_df):
+    dataset = SequenceDataset(dataset_df)
 
     loader = DataLoader(dataset, batch_size=4, collate_fn=collate_fn)
     first_batch = next(iter(loader))

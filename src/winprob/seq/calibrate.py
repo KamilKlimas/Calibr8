@@ -19,6 +19,7 @@ import torch
 from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.splits import group_kfold_split
+from winprob.paths import DATA_DIR, REPORTS_DIR
 from winprob.seq.train import prepare_fold, set_seed, train_model
 
 
@@ -72,6 +73,9 @@ def calibrate_sequence_model(
     temp_lr: float = 0.01,
     temp_steps: int = 100,
     seed: int = 42,
+    reports_dir: Path = REPORTS_DIR,
+    file_plot_before: Path = Path("seq_reliability_before.png"),
+    file_plot_after: Path = Path("seq_reliability_after.png"),
 ) -> dict[str, Any]:
     """Trains every fold, pools the held-out logits and fits one temperature on them.
 
@@ -89,6 +93,9 @@ def calibrate_sequence_model(
         temp_lr: Adam learning rate for the temperature.
         temp_steps: Optimisation steps for the temperature.
         seed: Base seed; fold `i` uses `seed + i`.
+        reports_dir: Directory the two PNGs are written to; created if missing.
+        plot_name_before: Filename for the pre-calibration reliability diagram.
+        plot_name_after: Filename for the post-calibration one.
 
     Returns:
         A dict with `temperature`, `metrics_before` / `metrics_after`,
@@ -96,9 +103,11 @@ def calibrate_sequence_model(
         `y_prob_after` arrays.
 
     Note:
-        Writes `seq_reliability_before.png` and `seq_reliability_after.png` into the
-        working directory. Unlike `seq/run.py`, this saves no artifacts, so the
-        models it trains are discarded.
+        Writes the two reliability diagrams into `reports_dir`, which defaults to
+        `REPORTS_DIR` from `winprob.paths`. Unlike `seq/run.py`, this saves no
+        model artifacts, so the models it trains are discarded, meaning the
+        temperature it reports describes a different training run than the one
+        whose weights are on disk.
     """
     all_true = []
     all_prob = []
@@ -134,17 +143,22 @@ def calibrate_sequence_model(
     brier_before = brier_decomposition(y_true_np, y_prob_before_np)
     brier_after = brier_decomposition(y_true_np, y_prob_after_np)
 
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    plot_path_before = reports_dir / file_plot_before
+    plot_path_after = reports_dir / file_plot_after
+
     plot_reliability(
         y_true_np,
         y_prob_before_np,
         n_bins=10,
-        save_path="seq_reliability_before.png",
+        save_path=plot_path_before,
     )
+
     plot_reliability(
         y_true_np,
         y_prob_after_np,
         n_bins=10,
-        save_path="seq_reliability_after.png",
+        save_path=plot_path_after,
     )
 
     return {
@@ -210,6 +224,10 @@ def run_temperature_scaling_experiment(
     lr: float,
     temp_lr: float = 0.01,
     temp_steps: int = 100,
+    seed: int = 42,
+    reports_dir: Path = REPORTS_DIR,
+    plot_filename_before: str = "seq_reliability_before.png",
+    plot_filename_after: str = "seq_reliability_after.png",
 ) -> dict[str, Any]:
     """Runs the calibration and prints the comparison.
 
@@ -220,6 +238,10 @@ def run_temperature_scaling_experiment(
         lr: Adam learning rate for the model.
         temp_lr: Adam learning rate for the temperature.
         temp_steps: Optimisation steps for the temperature.
+        seed: Forwarded to `Calibrate_sequence_model`.
+        reports_dir: Forwarded to `Calibrate_sequence_model`.
+        plot_filename_before: Forwarded to `Calibrate_sequence_model`.
+        plot_filename_after: Forwarded to `Calibrate_sequence_model`.
 
     Returns:
         The dict from `calibrate_sequence_model`, unchanged.
@@ -237,7 +259,6 @@ def run_temperature_scaling_experiment(
 
 
 if __name__ == "__main__":
-    snaps = pd.read_parquet(
-        Path(r"C:\Users\kamil\Desktop\WakacjeProjekt\data\dataset.parquet")
-    )
+    dataset_path = DATA_DIR / "dataset.parquet"
+    snaps = pd.read_parquet(dataset_path)
     run_temperature_scaling_experiment(snaps, n_splits=5, epochs=30, lr=1e-3)

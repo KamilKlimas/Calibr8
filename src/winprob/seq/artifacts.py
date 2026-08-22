@@ -62,7 +62,7 @@ def save_fold_artifact(
     out_dir = Path(out_dir)
 
     path = out_dir / f"fold_{fold_idx}.pt"
-    out_dir.mkdir(parents=True,exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     torch.save(payload, path)
 
     return path
