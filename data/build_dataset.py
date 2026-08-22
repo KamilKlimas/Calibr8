@@ -1,11 +1,29 @@
+import argparse
 from pathlib import Path
 
 import pandas as pd
 
 from winprob.adapters.cs2.adapter import parse_demo
+from winprob.paths import DATA_DIR, DEMO_DIR
 
 
 def build_dataset(manifest_path, demos_dir, output_path_snaps, output_path_events):
+    """Builds a dataset of snapshots and events from a manifest of demo files.
+
+    Args:
+        manifest_path: Path to the manifest CSV file.
+        demos_dir: Directory containing the demo files.
+        output_path_snaps: Path to save the snapshot dataset.
+        output_path_events: Path to save the event dataset.
+
+    Returns:
+        A tuple of two DataFrames: the snapshot dataset and the event dataset.
+
+    Note:
+        The manifest CSV should have columns: `demo_file`, `match_id`, and `game_id`.
+        The demo files should be in the specified `demos_dir`.
+    """
+
     manifest = pd.read_csv(manifest_path, sep=";")
 
     all_rows_snaps = []
@@ -22,20 +40,40 @@ def build_dataset(manifest_path, demos_dir, output_path_snaps, output_path_event
     df_events = pd.DataFrame(all_rows_events)
 
     Path(output_path_snaps).parent.mkdir(parents=True, exist_ok=True)
+    Path(output_path_events).parent.mkdir(parents=True, exist_ok=True)
     df_snaps.to_parquet(output_path_snaps)
     df_events.to_parquet(output_path_events)
     return df_snaps, df_events
 
 
 def main():
-    manifest_path = "data/manifest.csv"
-    demos_dir = "demo"
-    output_path_snaps = "data/dataset.parquet"
-    output_path_events = "data/dataset_events.parquet"
+    parser = argparse.ArgumentParser(
+        description="Build snapshot and event datasets from demo files."
+    )
+    parser.add_argument(
+        "--manifest",
+        default=DATA_DIR / "manifest.csv",
+        help="Path to the manifest CSV file",
+    )
+    parser.add_argument(
+        "--demos", default=DEMO_DIR, help="Directory containing the demo files"
+    )
+    parser.add_argument(
+        "--output-snaps",
+        default=DATA_DIR / "dataset.parquet",
+        help="Path to save the snapshot dataset",
+    )
+    parser.add_argument(
+        "--output-events",
+        default=DATA_DIR / "dataset_events.parquet",
+        help="Path to save the event dataset",
+    )
+    args = parser.parse_args()
 
     df_snaps, df_events = build_dataset(
-        manifest_path, demos_dir, output_path_snaps, output_path_events
+        args.manifest, args.demos, args.output_snaps, args.output_events
     )
+
     print(len(df_snaps), "snapshots")
     print(len(df_events), "events")
 

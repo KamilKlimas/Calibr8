@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from winprob.seq.dataset import FEATURE_COLUMNS
+from winprob.core.state import FEATURE_COLUMNS
 from winprob.seq.model import SequenceModel
 
 

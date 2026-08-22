@@ -1,7 +1,8 @@
 import torch
 from torch.utils.data import DataLoader
 
-from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
+from winprob.core.state import FEATURE_COLUMNS
+from winprob.seq.dataset import SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
 

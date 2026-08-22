@@ -6,19 +6,20 @@ the same curves later. Running the module directly also scores the baseline on t
 same split, which is the comparison the whole Phase 3 result rests on.
 """
 
+import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
 
+from winprob.core.state import FEATURE_COLUMNS
 from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
 from winprob.paths import DATA_DIR, MODELS_DIR, REPORTS_DIR
 from winprob.seq.artifacts import save_fold_artifact
-from winprob.seq.dataset import FEATURE_COLUMNS
 from winprob.seq.train import prepare_fold, set_seed, train_model
 
 
@@ -109,13 +110,60 @@ def evaluate_sequence_model(
 
 
 if __name__ == "__main__":
-    dataset_path = DATA_DIR / "dataset.parquet"
+    parser = argparse.ArgumentParser(
+        description="Evaluate the seq model and baseline on the same out-of-fold split."
+    )
+    parser.add_argument(
+        "--data_dir", default=DATA_DIR, help="Directory containing the dataset."
+    )
+    parser.add_argument(
+        "--dataset_parquet",
+        default="dataset.parquet",
+        help="Name of the dataset parquet file in data_dir.",
+    )
+    parser.add_argument(
+        "--models_dir", default=MODELS_DIR, help="Directory to save model artifacts."
+    )
+    parser.add_argument(
+        "--reports_dir",
+        default=REPORTS_DIR,
+        help="Directory to save evaluation reports.",
+    )
+    parser.add_argument(
+        "--epochs", type=int, default=30, help="Number of epochs to train each fold."
+    )
+    parser.add_argument(
+        "--lr", type=float, default=1e-3, help="Learning rate for Adam optimizer."
+    )
+    parser.add_argument(
+        "--n_splits", type=int, default=5, help="Number of GroupKFold splits."
+    )
+    parser.add_argument(
+        "--seed", type=int, default=42, help="Base random seed for reproducibility."
+    )
+    parser.add_argument(
+        "--plot_filename",
+        default="seq_reliability_plot.png",
+        help="Filename for the reliability plot.",
+    )
+
+    args = parser.parse_args()
+    dataset_path = args.data_dir / args.dataset_parquet
     snaps = pd.read_parquet(dataset_path)
 
-    model_eval = evaluate_sequence_model(snaps, n_splits=5, epochs=30, lr=1e-3)
+    model_eval = evaluate_sequence_model(
+        snaps,
+        n_splits=args.n_splits,
+        epochs=args.epochs,
+        lr=args.lr,
+        seed=args.seed,
+        models_dir=args.models_dir,
+        reports_dir=args.reports_dir,
+        plot_filename=args.plot_filename,
+    )
     model_metrics, model_brier_decomp, model_y_true, model_y_prob = model_eval
-    print("LSTM Model Metrics:", model_metrics)
 
-    baseline_eval = evaluate_baseline(snaps, n_splits=5)
+    print("LSTM Model Metrics:", model_metrics)
+    baseline_eval = evaluate_baseline(snaps, n_splits=args.n_splits)
     baseline_metrics = baseline_eval[0]
     print("Baseline Model Metrics:", baseline_metrics)

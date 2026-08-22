@@ -10,14 +10,18 @@ XGBoost on the same eight features, and `evaluate_model_calibrated` that XGBoost
 with isotonic calibration fitted on a match held out of training.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import xgboost as xgb
 from sklearn.isotonic import IsotonicRegression
 
+from winprob.core.state import FEATURE_COLUMNS
 from winprob.eval.baseline import fit_baseline, predict_baseline
 from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.splits import group_kfold_split
+from winprob.paths import REPORTS_DIR
 
 
 def evaluate_baseline(
@@ -60,27 +64,31 @@ def evaluate_baseline(
 def evaluate_model(
     df: pd.DataFrame,
     n_splits: int = 6,
+    reports_dir: Path = REPORTS_DIR,
+    plot_filename: str = "XGBoost_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
     """Scores an untuned XGBoost on the eight snapshot features, out of fold.
 
     Nothing is tuned on purpose. The question is what the features are worth, not
     what XGBoost is worth after a hyperparameter search.
 
-    The feature list is written out here and has to stay identical to
-    `winprob.seq.dataset.FEATURE_COLUMNS`, or the comparison against the sequential
-    model stops being a comparison.
+    Both paths import the eight features from `winprob.core.state.FEATURE_COLUMNS`, so
+    if that list changes, the model and the baseline will change in lockstep.
 
     Args:
         df: Snapshot rows. Mutated in place: `objective_planted` is cast from bool
             to int on the caller's own frame.
         n_splits: Number of `GroupKFold` folds.
+        reports_dir: Directory to write the reliability plot. Created if missing.
+        plot_filename: Name of the reliability plot. Allows varying file during ablation
 
     Returns:
         `(metrics, brier_decomp, y_true, y_prob)`, where `brier_decomp` is the
         output of `brier_decomposition`.
 
     Note:
-        Writes `baseline_XGBoost_reliability.png` into the working directory.
+        Writes `XGBoost_reliability.png` into `reports_dir`. Stale files from earlier
+        runs are not cleaned up first.
     """
     all_true = []
     all_prob = []
@@ -90,29 +98,11 @@ def evaluate_model(
         train_df = df.iloc[train_idx]
         test_df = df.iloc[test_idx]
 
-        X_train = train_df[[
-            "r_sec",
-            "players_alive_att",
-            "players_alive_def",
-            "eq_value_att",
-            "eq_value_def",
-            "pre_plant_time_left",
-            "post_plant_time_left",
-            "objective_planted"
-        ]]
+        X_train = train_df[FEATURE_COLUMNS]
 
         Y_train = train_df["attackers_won"].astype(int)
 
-        X_test = test_df[[
-            "r_sec",
-            "players_alive_att",
-            "players_alive_def",
-            "eq_value_att",
-            "eq_value_def",
-            "pre_plant_time_left",
-            "post_plant_time_left",
-            "objective_planted"
-        ]]
+        X_test = test_df[FEATURE_COLUMNS]
 
         model = xgb.XGBClassifier()
         model.fit(X=X_train, y=Y_train)
@@ -129,7 +119,10 @@ def evaluate_model(
 
     metrics = compute_metrics(y_true, y_prob)
     brier_decomp = brier_decomposition(y_true, y_prob)
-    plot_reliability(y_true, y_prob, save_path="baseline_XGBoost_reliability.png")
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    plot_path = reports_dir / plot_filename
+    plot_reliability(y_true, y_prob, save_path=plot_path)
 
     return metrics, brier_decomp, y_true, y_prob
 
@@ -137,6 +130,8 @@ def evaluate_model(
 def evaluate_model_calibrated(
     df: pd.DataFrame,
     n_splits: int = 6,
+    reports_dir: Path = REPORTS_DIR,
+    plot_filename: str = "XGBoost_calibrated_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
     """Scores the same XGBoost with isotonic calibration, out of fold.
 
@@ -149,29 +144,20 @@ def evaluate_model_calibrated(
     Args:
         df: Snapshot rows. Mutated in place, as in `evaluate_model`.
         n_splits: Number of `GroupKFold` folds.
+        reports_dir: Directory to write the reliability plot into.
+        plot_filename: Name of the reliability plot file.
 
     Returns:
         `(metrics, brier_decomp, y_true, y_prob)`, where `brier_decomp` is the
         output of `brier_decomposition`.
 
     Note:
-        Writes `baseline_XGBoost_calibrated_reliability.png` into the working
-        directory.
+        Writes `XGBoost_calibrated_reliability.png` into `reports_dir`. Stale files from
+        earlier runs are not cleaned up first.
     """
     all_true = []
     all_prob = []
     df["objective_planted"] = df["objective_planted"].astype(int)
-
-    feature_cols = [
-        "r_sec",
-        "players_alive_att",
-        "players_alive_def",
-        "eq_value_att",
-        "eq_value_def",
-        "pre_plant_time_left",
-        "post_plant_time_left",
-        "objective_planted"
-    ]
 
     for train_idx, test_idx in group_kfold_split(df, n_splits):
         train_df = df.iloc[train_idx]
@@ -181,20 +167,20 @@ def evaluate_model_calibrated(
         calib_df = train_df[train_df["id_match"] == calib_match]
         model_df = train_df[train_df["id_match"] != calib_match]
 
-        X_model = model_df[feature_cols]
+        X_model = model_df[FEATURE_COLUMNS]
         y_model = model_df["attackers_won"].astype(int)
 
-        X_calib = calib_df[feature_cols]
+        X_calib = calib_df[FEATURE_COLUMNS]
         y_calib = calib_df["attackers_won"].astype(int)
 
-        X_test = test_df[feature_cols]
+        X_test = test_df[FEATURE_COLUMNS]
 
         model = xgb.XGBClassifier()
         model.fit(X=X_model, y=y_model)
 
         raw_calib = model.predict_proba(X_calib)[:, 1]
 
-        calibrator = IsotonicRegression(out_of_bounds='clip')
+        calibrator = IsotonicRegression(out_of_bounds="clip")
         calibrator.fit(raw_calib, y_calib)
 
         raw_test = model.predict_proba(X_test)[:, 1]
@@ -209,8 +195,10 @@ def evaluate_model_calibrated(
 
     metrics = compute_metrics(y_true, y_prob)
     brier_decomp = brier_decomposition(y_true, y_prob)
-    plot_reliability(
-        y_true, y_prob, save_path="baseline_XGBoost_calibrated_reliability.png"
-    )
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    plot_path = reports_dir / plot_filename
+
+    plot_reliability(y_true, y_prob, save_path=plot_path)
 
     return metrics, brier_decomp, y_true, y_prob

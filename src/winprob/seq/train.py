@@ -17,9 +17,10 @@ import torch.nn as nn
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
+from winprob.core.state import FEATURE_COLUMNS
 from winprob.eval.splits import group_kfold_split
 from winprob.paths import DATA_DIR
-from winprob.seq.dataset import FEATURE_COLUMNS, SequenceDataset, collate_fn
+from winprob.seq.dataset import SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
 

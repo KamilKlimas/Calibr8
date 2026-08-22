@@ -13,6 +13,26 @@ from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
+FEATURE_COLUMNS = [
+    "players_alive_att",
+    "players_alive_def",
+    "eq_value_att",
+    "eq_value_def",
+    "pre_plant_time_left",
+    "post_plant_time_left",
+    "objective_planted",
+    "r_sec",
+]
+"""The eight model inputs, in tensor order.
+
+Order matters here in a way it does not for a tree model: this list is the column
+axis of every feature tensor, so a fitted scaler and a saved checkpoint are both tied
+to it. `winprob.seq.inference` refuses to run an artifact whose recorded feature list
+does not match.
+
+'winprob.seval.run' and 'winprob.seq' import this list from here.
+"""
+
 
 class RoundSnapshot(BaseModel):
     """One observation of round state at a single point in time.

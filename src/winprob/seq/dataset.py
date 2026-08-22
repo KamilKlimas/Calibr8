@@ -12,24 +12,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import Dataset
 
-FEATURE_COLUMNS = [
-    "players_alive_att",
-    "players_alive_def",
-    "eq_value_att",
-    "eq_value_def",
-    "pre_plant_time_left",
-    "post_plant_time_left",
-    "objective_planted",
-    "r_sec",
-]
-"""The eight model inputs, in tensor order.
-
-Order matters here in a way it does not for a tree model: this list is the column
-axis of every feature tensor, so a fitted scaler and a saved checkpoint are both tied
-to it. `winprob.seq.inference` refuses to run an artifact whose recorded feature list
-does not match. `winprob.eval.run` keeps its own copy of the same set for the XGBoost
-comparison, and nothing checks that the two agree.
-"""
+from winprob.core.state import FEATURE_COLUMNS
 
 
 class SequenceDataset(Dataset):
