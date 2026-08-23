@@ -18,6 +18,7 @@ dist/
 docs/
 notebooks/
 reports/
+logs/
 
 *.egg-info/
 

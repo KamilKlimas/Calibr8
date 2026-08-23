@@ -61,7 +61,5 @@ def test_model(dataset_df):
     model = SequenceModel(input_size=len(FEATURE_COLUMNS), hidden_size=64, num_layers=1)
     logits = model(x_padded, t_list_tensor)
 
-    print(logits)
-
     assert logits.shape == y_padded.shape
     assert logits.shape == mask.shape

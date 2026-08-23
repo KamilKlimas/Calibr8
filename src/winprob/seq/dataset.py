@@ -92,7 +92,7 @@ def collate_fn(
         `(x_padded, y_padded, mask, lengths)` with shapes `(B, T_max, F)`,
         `(B, T_max)`, `(B, T_max)` and `(B,)`. `mask` is True at real steps.
     """
-    x_list, y_list, t_list = zip(*batch)  # noqa: B905
+    x_list, y_list, t_list = zip(*batch, strict=True)
 
     t_list_tensor = torch.tensor(t_list, dtype=torch.long)
 

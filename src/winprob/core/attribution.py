@@ -12,10 +12,14 @@ an association and not a cause. See docs/INTERNALS.md for the mechanics and for
 the limits of reading these numbers.
 """
 
+import logging
+
 import numpy as np
 import pandas as pd
 
 from winprob.core.events import EventType, Role, Side
+
+logger = logging.getLogger(__name__)
 
 
 def compute_event_wpa(
@@ -290,10 +294,8 @@ def build_contribution_table(df_wpa: pd.DataFrame) -> pd.DataFrame:
     is_teamkill = (df_wpa["event_type"] == EventType.KILL) & (df_wpa["wpa"] < 0)
 
     excluded_count = is_teamkill.sum()
-
-    print(
-        f"Contribution Table: Filtered out {excluded_count} victim rows due to teamkills."  # noqa: E501
-    )
+    if excluded_count > 0:
+        logger.info(f"Filtered out {excluded_count} victim rows due to teamkill")
 
     df_valid_victims = (
         df_wpa[~is_teamkill].dropna(subset=["victim_id", "delta_p"]).copy()
@@ -332,8 +334,9 @@ def find_round_highlights(
         top_n: Maximum events kept per round.
 
     Returns:
-        The qualifying events with the columns of `df_wpa`. If nothing qualifies,
-        an empty frame with the same columns but object dtypes.
+        A copy of `df_wpa` with at most `top_n` events per round, all with
+        |delta_p| >= `threshold`. Sorted by `(id_game, id_round, -|delta_p|)`.
+        Empty if no events pass the threshold.
     """
     df = df_wpa.copy()
 
@@ -348,7 +351,7 @@ def find_round_highlights(
         all_highlights.append(top_events)
 
     if not all_highlights:
-        return pd.DataFrame(columns=df_wpa.columns)
+        return df_wpa.iloc[0:0]
 
     final_highlights = pd.concat(all_highlights, ignore_index=True)
     final_highlights = final_highlights.drop(columns=["abs_delta"])
@@ -404,9 +407,6 @@ def aggregate_player_totals(contributions: pd.DataFrame) -> pd.DataFrame:
     player_totals["wpa_per_event"] = (
         player_totals["total_wpa"] / player_totals["total_events"]
     )
-
-    player_totals["wpa_std"] = player_totals["wpa_std"].fillna(0.0)
-    player_totals["wpa_sem"] = player_totals["wpa_sem"].fillna(0.0)
 
     sorted_totals = player_totals.sort_values("total_wpa", ascending=False).reset_index(
         drop=True

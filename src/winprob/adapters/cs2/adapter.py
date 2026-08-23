@@ -11,6 +11,7 @@ whole, because a partly repaired round keeps a label that no longer describes it
 See docs/INTERNALS.md.
 """
 
+import logging
 from typing import Any, cast
 
 import pandas as pd
@@ -39,6 +40,8 @@ BOMB_TIME_SEC = 40
 
 FREEZE_BUFOR = 60
 """Tolerance added to the round-length filter. Not a real game value."""
+
+logger = logging.getLogger(__name__)
 
 
 def time_ms(current_tick: int, start_tick: int) -> int:
@@ -90,6 +93,10 @@ def get_round_bounds(
         winner = end_row["winner"]
         if starts_before.empty or pd.isna(winner):
             continue
+
+        if winner not in ("T", "CT"):
+            raise ValueError(f"Unexpected winner value: {winner}")
+
         start_tick = starts_before.iloc[-1]["tick"]
 
         bounds.append(
@@ -371,16 +378,30 @@ def parse_demo(
         )
         missing_count = missing_victim.sum()
         if missing_count > 0:
-            print(
+            logger.info(
                 f"[M:{match_id} G:{game_id}] Dropped {missing_count} deaths (no victim)"
             )
             df_death = df_death[~missing_victim].copy()
 
-    df_players = set(
-        pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
-    )
+    if not df_death.empty:
+        df_players = set(
+            pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
+        )
+    else:
+        raise ValueError(f"[M:{match_id} G:{game_id}] No players found in deaths")
 
     ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
+    unique_ticks = ticks.drop_duplicates(subset=["tick"]).sort_values("tick")
+    median_time_diff = unique_ticks["game_time"].diff().median()
+
+    if pd.isna(median_time_diff) or median_time_diff <= 0:
+        raise ValueError(f"[M:{match_id} G:{game_id}] can't measure tickrate.")
+
+    measured_tickrate = 1.0 / median_time_diff
+    if abs(measured_tickrate - TICKRATE) > 3:
+        raise ValueError(
+            f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured_tickrate:.4f}"
+        )
 
     if not df_bomb.empty and not df_explode.empty:
         explode_tick = df_explode.iloc[0]["tick"]
@@ -390,7 +411,7 @@ def parse_demo(
             measured = (explode_tick - plant_tick) / BOMB_TIME_SEC
             if abs(measured - TICKRATE) > 3:
                 raise ValueError(
-                    f"Tickrate mismatch: measured {measured}, expected {TICKRATE}"
+                    f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured}"
                 )
 
     bounds = get_round_bounds(df_round_start, df_round_end)
@@ -400,8 +421,8 @@ def parse_demo(
         on_start = df_death["tick"].isin(start_ticks)
         on_start_count = on_start.sum()
         if on_start_count > 0:
-            print(
-                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths on start_tick"  # noqa: E501
+            logger.info(
+                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths start_tick"
             )
             df_death = df_death[~on_start].copy()
 
@@ -514,6 +535,11 @@ def parse_demo(
 
             players_alive = players_alive_att + players_alive_def
 
+            if players_alive == 0:
+                raise ValueError(
+                    f"[M:{match_id} G:{game_id}]: 0 players alive tick {current_tick}. "
+                )
+
             if players_alive > 10:
                 ttmp = current_players[current_players["side"] == "T"]
                 raise ValueError(
@@ -602,12 +628,14 @@ def parse_demo(
         events.extend(round_new_events)
 
     if rejected_rounds_tick:
-        print(f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}")
+        logger.info(
+            f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}"
+        )
     if rejected_rounds_monotonic:
-        print(
-            f"[M:{match_id} G:{game_id}] Rejected (monotonic): {rejected_rounds_monotonic}"  # noqa: E501
+        logger.info(
+            f"[M:{match_id} G:{game_id}] Rejected (mono): {rejected_rounds_monotonic}"
         )
     if time_rejected_rounds:
-        print(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
+        logger.info(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
 
     return snapshots, events

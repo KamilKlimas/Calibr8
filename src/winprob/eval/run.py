@@ -63,7 +63,7 @@ def evaluate_baseline(
 
 def evaluate_model(
     df: pd.DataFrame,
-    n_splits: int = 6,
+    n_splits: int = 5,
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
@@ -76,8 +76,7 @@ def evaluate_model(
     if that list changes, the model and the baseline will change in lockstep.
 
     Args:
-        df: Snapshot rows. Mutated in place: `objective_planted` is cast from bool
-            to int on the caller's own frame.
+        df: Snapshot rows.
         n_splits: Number of `GroupKFold` folds.
         reports_dir: Directory to write the reliability plot. Created if missing.
         plot_filename: Name of the reliability plot. Allows varying file during ablation
@@ -92,7 +91,6 @@ def evaluate_model(
     """
     all_true = []
     all_prob = []
-    df["objective_planted"] = df["objective_planted"].astype(int)
 
     for train_idx, test_idx in group_kfold_split(df, n_splits):
         train_df = df.iloc[train_idx]
@@ -111,7 +109,7 @@ def evaluate_model(
 
         all_true.append(test_df["attackers_won"].astype(int))
 
-        prob_series = pd.Series(probs, index=test_df.index, name="attackers_won")
+        prob_series = pd.Series(probs, index=test_df.index, name="win_prob")
         all_prob.append(prob_series)
 
     y_true = pd.concat(all_true)
@@ -142,7 +140,7 @@ def evaluate_model_calibrated(
     size varies with the series. See docs/INTERNALS.md.
 
     Args:
-        df: Snapshot rows. Mutated in place, as in `evaluate_model`.
+        df: Snapshot rows.
         n_splits: Number of `GroupKFold` folds.
         reports_dir: Directory to write the reliability plot into.
         plot_filename: Name of the reliability plot file.
@@ -157,7 +155,6 @@ def evaluate_model_calibrated(
     """
     all_true = []
     all_prob = []
-    df["objective_planted"] = df["objective_planted"].astype(int)
 
     for train_idx, test_idx in group_kfold_split(df, n_splits):
         train_df = df.iloc[train_idx]
@@ -187,7 +184,7 @@ def evaluate_model_calibrated(
         cal_test = calibrator.predict(raw_test)
 
         all_true.append(test_df["attackers_won"].astype(int))
-        prob_series = pd.Series(cal_test, index=test_df.index, name="attackers_won")
+        prob_series = pd.Series(cal_test, index=test_df.index, name="win_prob")
         all_prob.append(prob_series)
 
     y_true = pd.concat(all_true)

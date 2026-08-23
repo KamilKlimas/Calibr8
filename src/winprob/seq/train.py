@@ -8,6 +8,7 @@ their own.
 Running this module directly trains a single fold as a smoke test.
 """
 
+import logging
 import random
 
 import numpy as np
@@ -23,6 +24,8 @@ from winprob.paths import DATA_DIR
 from winprob.seq.dataset import SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
+logger = logging.getLogger(__name__)
+
 
 def set_seed(seed: int = 42) -> None:
     """Seeds the Python, NumPy and torch random number generators.
@@ -30,12 +33,18 @@ def set_seed(seed: int = 42) -> None:
     Covers the shuffling done by `DataLoader`, which draws from torch's global
     generator.
 
+    Does not touch CUDA seeds or cuDNN determinism flags, so it is enough
+    to make CPU runs repeatable and not enough for GPU ones.
+
     Args:
-        seed: Value applied to all three generators.
+        seed: Value applied to all four generators.
     """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def masked_bce_loss(
@@ -50,7 +59,8 @@ def masked_bce_loss(
     and is also the divisor, so the result is a mean over real steps rather than over
     the padded rectangle.
 
-    The average is per timestep, not per round.
+    The average is per timestep, not per round. A 200-step round therefore pulls on
+    the gradient about twice as hard as a 100-step one.
 
     Args:
         logits: `(B, T)` pre-sigmoid outputs from `SequenceModel`.
@@ -61,7 +71,9 @@ def masked_bce_loss(
         Scalar loss. Undefined if `mask` is all False, which cannot happen for real
         data since every round has at least one step.
     """
-    loss_tensor = nn.BCEWithLogitsLoss(reduction="none")(logits, targets)
+    loss_tensor = nn.functional.binary_cross_entropy_with_logits(
+        logits, targets, reduction="none"
+    )
     mask = mask.to(dtype=torch.float32)
     masked_loss_tensor = loss_tensor * mask
 
@@ -81,6 +93,8 @@ def prepare_fold(
     rows. Fitting it on both would leak the validation distribution into training,
     and it would do so quietly: nothing fails, the model just scores better than it
     deserves.
+
+    Both frames are copied first, so the caller's `df` keeps its unscaled values.
 
     Args:
         df: Snapshot rows for the whole dataset.
@@ -117,16 +131,14 @@ def train_model(
     eval_loader: DataLoader,
     epochs: int,
     lr: float,
-) -> SequenceModel:
+    hidden_size: int = 64,
+    num_layers: int = 1,
+) -> tuple[SequenceModel, list[dict]]:
     """Trains a `SequenceModel` for a fixed number of epochs.
 
     Runs the full `epochs` and returns whatever the last one produced. There is no
     early stopping and no best-checkpoint tracking, so a run whose validation loss
     turns upward keeps the overfitted weights.
-
-    The architecture is fixed here at `hidden_size=64, num_layers=1`. Only the
-    optimiser settings are parameters, and `seq/run.py` records those same two
-    numbers into artifact metadata separately.
 
     Per-epoch train and validation losses are printed and not returned, so there is
     no learning curve without reading stdout.
@@ -136,12 +148,17 @@ def train_model(
         eval_loader: The same over the validation fold.
         epochs: Number of passes over `train_loader`.
         lr: Adam learning rate.
+        hidden_size: Width of the LSTM hidden state.
+        num_layers: Depth of the LSTM.
 
     Returns:
         The trained model, left in `eval` mode because the validation pass runs last.
     """
-    model = SequenceModel(input_size=len(FEATURE_COLUMNS), hidden_size=64, num_layers=1)
+    model = SequenceModel(
+        input_size=len(FEATURE_COLUMNS), hidden_size=hidden_size, num_layers=num_layers
+    )
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    history = []
 
     for epoch in range(epochs):
         model.train()
@@ -166,8 +183,11 @@ def train_model(
         avg_train = sum(train_losses) / len(train_losses)
         avg_eval = sum(eval_losses) / len(eval_losses)
 
-        print(f"Epoch {epoch}: Mean loss = {avg_train}, Mean Eval Loss = {avg_eval}")
-    return model
+        logger.info(
+            f"Epoch {epoch}: Mean loss = {avg_train}, Mean Eval Loss = {avg_eval}"
+        )
+        history.append({"epoch": epoch, "train_loss": avg_train, "eval_loss": avg_eval})
+    return model, history
 
 
 if __name__ == "__main__":
@@ -176,4 +196,4 @@ if __name__ == "__main__":
     snaps = pd.read_parquet(dataset_path)
     train_idx, val_idx = next(iter(group_kfold_split(snaps, n_splits=6)))
     train_loader, eval_loader, scaler = prepare_fold(snaps, train_idx, val_idx)
-    model = train_model(train_loader, eval_loader, epochs=30, lr=1e-3)
+    model, history = train_model(train_loader, eval_loader, epochs=30, lr=1e-3)

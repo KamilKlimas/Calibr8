@@ -16,8 +16,7 @@ def compute_metrics(y_true: npt.ArrayLike, y_prob: npt.ArrayLike) -> dict[str, f
     """Scores a set of probabilistic predictions.
 
     Args:
-        y_true: Labels, 0 or 1. Both classes have to be present, or
-            `roc_auc_score` raises.
+        y_true: Labels, 0 or 1. Both classes have to be present.
         y_prob: Predicted probability of class 1, in [0, 1], aligned positionally
             with `y_true`.
 
@@ -26,6 +25,23 @@ def compute_metrics(y_true: npt.ArrayLike, y_prob: npt.ArrayLike) -> dict[str, f
         better. AUC only measures ranking, so it can look good on a model that is
         badly calibrated. Judge calibration by the first two.
     """
+    y_true = np.asarray(y_true)
+    y_prob = np.asarray(y_prob)
+
+    if len(y_true) != len(y_prob):
+        raise ValueError(
+            f"Length mismatch: y_true {len(y_true)} elems, y_prob {len(y_prob)} elems"
+        )
+
+    if set(np.unique(y_true)) != {0, 1}:
+        raise ValueError("y_true must contain exactly the values {0, 1}.")
+
+    prob_min, prob_max = y_prob.min(), y_prob.max()
+    if prob_min < 0 or prob_max > 1:
+        raise ValueError(
+            f"y_prob must be in [0, 1], got min {prob_min} and max {prob_max}."
+        )
+
     logloss_value = log_loss(y_true, y_prob)
     brier_value = brier_score_loss(y_true, y_prob)
     AUC_value = roc_auc_score(y_true, y_prob)

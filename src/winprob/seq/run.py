@@ -7,6 +7,7 @@ same split, which is the comparison the whole Phase 3 result rests on.
 """
 
 import argparse
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,7 @@ from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
 from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
-from winprob.paths import DATA_DIR, MODELS_DIR, REPORTS_DIR
+from winprob.paths import DATA_DIR, LOGS_DIR, MODELS_DIR, REPORTS_DIR
 from winprob.seq.artifacts import save_fold_artifact
 from winprob.seq.train import prepare_fold, set_seed, train_model
 
@@ -32,6 +33,8 @@ def evaluate_sequence_model(
     models_dir: Path = MODELS_DIR,
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "seq_reliability_plot.png",
+    hidden_size: int = 64,
+    num_layers: int = 1,
 ) -> tuple[dict[str, float], dict[str, float], np.ndarray, np.ndarray]:
     """Trains one model per fold, scores the held-out rows, and saves the artifacts.
 
@@ -55,6 +58,8 @@ def evaluate_sequence_model(
         models_dir: Dir to save model artifacts. Defaults: winprob.paths.MODELS_DIR
         reports_dir: Dir to save eval reports/plots. Defaults: winprob.paths.REPORTS_DIR
         plot_filename: Name of the reliability plot. Allows varying file during ablation
+        hidden_size: Width of the LSTM hidden state, passed through to `train_model`.
+        num_layers: Depth of the LSTM, passed through to `train_model`.
 
     Returns:
         `(metrics, brier_decomp, y_true, y_prob)` over the pooled out-of-fold rows,
@@ -71,7 +76,14 @@ def evaluate_sequence_model(
     for fold_idx, (train_idx, test_idx) in enumerate(group_kfold_split(df, n_splits)):
         set_seed(seed + fold_idx)
         train_loader, eval_loader, scaler = prepare_fold(df, train_idx, test_idx)
-        model = train_model(train_loader, eval_loader, epochs, lr)
+        model, _ = train_model(
+            train_loader,
+            eval_loader,
+            epochs,
+            lr,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+        )
 
         model.eval()
         with torch.no_grad():
@@ -85,8 +97,8 @@ def evaluate_sequence_model(
         meta = {
             "feature_columns": FEATURE_COLUMNS,
             "test_match_ids": df.iloc[test_idx]["id_match"].unique().tolist(),
-            "hidden_size": 64,
-            "num_layers": 1,
+            "hidden_size": hidden_size,
+            "num_layers": num_layers,
             "epochs": epochs,
             "lr": lr,
             "seed": seed + fold_idx,
@@ -110,11 +122,25 @@ def evaluate_sequence_model(
 
 
 if __name__ == "__main__":
+    log_path = LOGS_DIR / "seq_evaluation.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        handlers=[
+            logging.FileHandler(log_path, encoding="utf-8"),
+            logging.StreamHandler(),
+        ],
+    )
+
     parser = argparse.ArgumentParser(
         description="Evaluate the seq model and baseline on the same out-of-fold split."
     )
     parser.add_argument(
-        "--data_dir", default=DATA_DIR, help="Directory containing the dataset."
+        "--data_dir",
+        default=DATA_DIR,
+        help="Directory containing the dataset.",
+        type=Path,
     )
     parser.add_argument(
         "--dataset_parquet",
@@ -122,12 +148,16 @@ if __name__ == "__main__":
         help="Name of the dataset parquet file in data_dir.",
     )
     parser.add_argument(
-        "--models_dir", default=MODELS_DIR, help="Directory to save model artifacts."
+        "--models_dir",
+        default=MODELS_DIR,
+        help="Directory to save model artifacts.",
+        type=Path,
     )
     parser.add_argument(
         "--reports_dir",
         default=REPORTS_DIR,
         help="Directory to save evaluation reports.",
+        type=Path,
     )
     parser.add_argument(
         "--epochs", type=int, default=30, help="Number of epochs to train each fold."
@@ -146,6 +176,10 @@ if __name__ == "__main__":
         default="seq_reliability_plot.png",
         help="Filename for the reliability plot.",
     )
+    parser.add_argument(
+        "--hidden_size", type=int, default=64, help="Width of the LSTM hidden state."
+    )
+    parser.add_argument("--num_layers", type=int, default=1, help="Depth of the LSTM.")
 
     args = parser.parse_args()
     dataset_path = args.data_dir / args.dataset_parquet
@@ -160,10 +194,12 @@ if __name__ == "__main__":
         models_dir=args.models_dir,
         reports_dir=args.reports_dir,
         plot_filename=args.plot_filename,
+        hidden_size=args.hidden_size,
+        num_layers=args.num_layers,
     )
     model_metrics, model_brier_decomp, model_y_true, model_y_prob = model_eval
 
-    print("LSTM Model Metrics:", model_metrics)
+    logging.info("LSTM Model Metrics: %s", model_metrics)
     baseline_eval = evaluate_baseline(snaps, n_splits=args.n_splits)
     baseline_metrics = baseline_eval[0]
-    print("Baseline Model Metrics:", baseline_metrics)
+    logging.info("Baseline Model Metrics: %s", baseline_metrics)

@@ -9,6 +9,8 @@ import torch
 import torch.nn as nn
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
+from winprob.core.state import FEATURE_COLUMNS
+
 
 class SequenceModel(nn.Module):
     """Unidirectional LSTM producing one win-probability logit per step.
@@ -25,7 +27,7 @@ class SequenceModel(nn.Module):
 
     def __init__(
         self,
-        input_size: int = 8,
+        input_size: int = len(FEATURE_COLUMNS),
         hidden_size: int = 64,
         num_layers: int = 1,
     ) -> None:

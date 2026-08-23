@@ -15,8 +15,18 @@ from typing import Any
 import pandas as pd
 import torch
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import check_is_fitted
 
+from winprob.core.state import FEATURE_COLUMNS
 from winprob.seq.model import SequenceModel
+
+REQUIRED_META_KEYS = {
+    "feature_columns",
+    "hidden_size",
+    "num_layers",
+    "n_rows",
+    "test_match_ids",
+}
 
 
 def save_fold_artifact(
@@ -44,11 +54,18 @@ def save_fold_artifact(
     """
     weights = model.state_dict()
 
-    if scaler.mean_ is None or scaler.scale_ is None:
+    check_is_fitted(scaler)
+
+    missing_keys = REQUIRED_META_KEYS - meta.keys()
+    if missing_keys:
         raise ValueError(
-            "Scaler is not fitted. It must be fitted on the training fold before "
-            "calling save_fold_artifact."
+            f"Missing required meta keys bef saving artifact: {sorted(missing_keys)}"
         )
+
+    # just for lines below, to avoid mypy complaining about Optional[ndarray]
+    if scaler.mean_ is None or scaler.scale_ is None:
+        raise ValueError("The scaler is not fitted. Fit it before saving the artifact.")
+
     scaler_mean = scaler.mean_.tolist()
     scaler_scale = scaler.scale_.tolist()
 
@@ -135,9 +152,20 @@ def build_fold_index(
     index = {}
     models_path = Path(models_dir)
     expected_rows = len(df)
-    for path in models_path.glob("fold_*.pt"):
+    sorted_models = sorted(
+        models_path.glob("fold_*.pt"), key=lambda p: int(p.stem.split("_")[1])
+    )
+    for path in sorted_models:
         model, payload = load_fold_artifact(path)
         meta = payload["meta"]
+
+        if meta["feature_columns"] != FEATURE_COLUMNS:
+            raise ValueError(
+                f"Feature columns mismatch (Fail-Loud)!\n"
+                f"Artifact {path.name} has {meta['feature_columns']}, "
+                f"but current dataset has {FEATURE_COLUMNS}. "
+                f"Models are outdated or dataset changed"
+            )
 
         if meta["n_rows"] != expected_rows:
             raise ValueError(
@@ -164,5 +192,19 @@ def build_fold_index(
             f"No models found. Directory '{models_dir}' "
             f"is empty or does not contain any 'fold_*.pt' files."
         )
+
+    df_match_ids = set(df["id_match"].unique())
+    index_match_ids = set(index.keys())
+
+    missing_in_index = df_match_ids - index_match_ids
+    if missing_in_index:
+        extra_in_index = index_match_ids - df_match_ids
+        error_msg = (
+            f"Integrity violation: matches {sorted(missing_in_index)} "
+            f"are in the dataset but not covered by any artifact in '{models_dir}'."
+        )
+        if extra_in_index:
+            error_msg += f" The directory covers {sorted(extra_in_index)} instead."
+        raise ValueError(error_msg)
 
     return index

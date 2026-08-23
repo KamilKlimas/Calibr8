@@ -74,8 +74,8 @@ def calibrate_sequence_model(
     temp_steps: int = 100,
     seed: int = 42,
     reports_dir: Path = REPORTS_DIR,
-    file_plot_before: Path = Path("seq_reliability_before.png"),
-    file_plot_after: Path = Path("seq_reliability_after.png"),
+    plot_filename_before: str = "seq_reliability_before.png",
+    plot_filename_after: str = "seq_reliability_after.png",
 ) -> dict[str, Any]:
     """Trains every fold, pools the held-out logits and fits one temperature on them.
 
@@ -94,8 +94,8 @@ def calibrate_sequence_model(
         temp_steps: Optimisation steps for the temperature.
         seed: Base seed; fold `i` uses `seed + i`.
         reports_dir: Directory the two PNGs are written to; created if missing.
-        plot_name_before: Filename for the pre-calibration reliability diagram.
-        plot_name_after: Filename for the post-calibration one.
+        plot_filename_before: Filename for the pre-calibration reliability diagram.
+        plot_filename_after: Filename for the post-calibration one.
 
     Returns:
         A dict with `temperature`, `metrics_before` / `metrics_after`,
@@ -116,7 +116,7 @@ def calibrate_sequence_model(
     for fold_idx, (train_idx, val_idx) in enumerate(group_kfold_split(df, n_splits)):
         set_seed(seed + fold_idx)
         train_loader, val_loader, scaler = prepare_fold(df, train_idx, val_idx)
-        model = train_model(train_loader, val_loader, epochs, lr)
+        model, _ = train_model(train_loader, val_loader, epochs, lr)
 
         model.eval()
         with torch.no_grad():
@@ -144,8 +144,8 @@ def calibrate_sequence_model(
     brier_after = brier_decomposition(y_true_np, y_prob_after_np)
 
     reports_dir.mkdir(parents=True, exist_ok=True)
-    plot_path_before = reports_dir / file_plot_before
-    plot_path_after = reports_dir / file_plot_after
+    plot_path_before = reports_dir / plot_filename_before
+    plot_path_after = reports_dir / plot_filename_after
 
     plot_reliability(
         y_true_np,
@@ -238,10 +238,10 @@ def run_temperature_scaling_experiment(
         lr: Adam learning rate for the model.
         temp_lr: Adam learning rate for the temperature.
         temp_steps: Optimisation steps for the temperature.
-        seed: Forwarded to `Calibrate_sequence_model`.
-        reports_dir: Forwarded to `Calibrate_sequence_model`.
-        plot_filename_before: Forwarded to `Calibrate_sequence_model`.
-        plot_filename_after: Forwarded to `Calibrate_sequence_model`.
+        seed: Forwarded to `calibrate_sequence_model`.
+        reports_dir: Forwarded to `calibrate_sequence_model`.
+        plot_filename_before: Forwarded to `calibrate_sequence_model`.
+        plot_filename_after: Forwarded to `calibrate_sequence_model`.
 
     Returns:
         The dict from `calibrate_sequence_model`, unchanged.
@@ -253,6 +253,10 @@ def run_temperature_scaling_experiment(
         lr,
         temp_lr=temp_lr,
         temp_steps=temp_steps,
+        seed=seed,
+        reports_dir=reports_dir,
+        plot_filename_before=plot_filename_before,
+        plot_filename_after=plot_filename_after,
     )
     print_calibration_comparison(results)
     return results

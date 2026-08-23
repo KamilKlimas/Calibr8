@@ -41,7 +41,6 @@ def predict_round_curve(
     Args:
         df_round: Snapshot rows for a single round; requires `id_game`, `id_round`,
             `r_step_idx` and every column the artifact lists.
-        model: A model from `load_fold_artifact`, already in `eval` mode.
         payload: The matching payload, read for `meta["feature_columns"]`,
             `scaler_mean` and `scaler_scale`.
 
@@ -81,6 +80,7 @@ def predict_round_curve(
     x_tensor = torch.tensor(x_scaled, dtype=torch.float32).unsqueeze(0)
     lengths_tensor = torch.tensor([T], dtype=torch.long)
 
+    model.eval()
     with torch.no_grad():
         logits = model(x_tensor, lengths_tensor)
         probs = torch.sigmoid(logits)
