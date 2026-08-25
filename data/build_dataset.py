@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from winprob.adapters.cs2.adapter import parse_demo
+from winprob.adapters.cs2.adapter import MatchStartMissing, parse_demo
 from winprob.paths import DATA_DIR, DEMO_DIR, LOGS_DIR
 
 
@@ -33,7 +33,11 @@ def build_dataset(manifest_path, demos_dir, output_path_snaps, output_path_event
         demopath = demos_dir / row[1]["demo_file"]
         match_id = row[1]["match_id"]
         game_id = row[1]["game_id"]
-        snapshots, events = parse_demo(str(demopath), match_id, game_id)
+        try:
+            snapshots, events = parse_demo(str(demopath), match_id, game_id)
+        except MatchStartMissing as e:
+            logging.info(str(e))
+            continue
         all_rows_snaps.extend(s.model_dump() for s in snapshots)
         all_rows_events.extend(e.model_dump() for e in events)
 

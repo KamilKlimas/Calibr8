@@ -223,4 +223,6 @@ if __name__ == "__main__":
         "Calibrated Temperatures: %s", [round(t, 4) for t in model_eval["temperatures"]]
     )
 
-    baseline_eval = evaluate_baseline(snaps, n_splits=args.n_splits)
+    metrics = evaluate_baseline(snaps, n_splits=args.n_splits)
+
+    logger.info("Baseline Metrics: %s", metrics[0])

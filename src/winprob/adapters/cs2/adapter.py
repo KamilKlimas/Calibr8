@@ -36,6 +36,10 @@ FREEZE_BUFOR = 60
 logger = logging.getLogger(__name__)
 
 
+class MatchStartMissing(ValueError):
+    pass
+
+
 def time_ms(current_tick: int, start_tick: int) -> int:
     return int(((current_tick - start_tick) * 1000) / TICKRATE)
 
@@ -49,6 +53,7 @@ def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataF
 def get_round_bounds(
     df_round_start: pd.DataFrame,
     df_round_end: pd.DataFrame,
+    match_start_tick: int | None = None,
 ) -> list[dict[str, Any]]:
     """Pairs each round_start tick with its round_end.
 
@@ -56,6 +61,7 @@ def get_round_bounds(
     game shows: warmups and restarts shift it. Rounds whose round_end is missing or
     NaN are dropped.
     """
+
     bounds = []
 
     for _, end_row in df_round_end.iterrows():
@@ -78,6 +84,16 @@ def get_round_bounds(
                 "winner": winner,
             }
         )
+    if match_start_tick is not None:
+        n = len(df_round_start[df_round_start["tick"] < match_start_tick])
+
+        filtered_bounds = []
+        for b in bounds:
+            if b["id_round"] >= n:
+                b["id_round"] -= n - 1
+                filtered_bounds.append(b)
+        bounds = filtered_bounds
+
     return bounds
 
 
@@ -267,6 +283,7 @@ def parse_demo(
             "bomb_exploded",
             "round_start",
             "round_end",
+            "round_announce_match_start",
         ]
     )
 
@@ -277,6 +294,14 @@ def parse_demo(
     df_defuse = events_dict.get("bomb_defused", pd.DataFrame())
     df_death = events_dict.get("player_death", pd.DataFrame())
     df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
+    df_match_start = events_dict.get("round_announce_match_start", pd.DataFrame())
+
+    if not df_match_start.empty:
+        match_start_tick = int(df_match_start["tick"].max())
+    else:
+        raise MatchStartMissing(
+            f"[M:{match_id} G:{game_id}] Dropping game (no match_start_tick)."
+        )
 
     if not df_death.empty:
         missing_victim = df_death["user_steamid"].isna() | (
@@ -320,7 +345,9 @@ def parse_demo(
                     f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured}"
                 )
 
-    bounds = get_round_bounds(df_round_start, df_round_end)
+    bounds = get_round_bounds(
+        df_round_start, df_round_end, match_start_tick=match_start_tick
+    )
 
     if not df_death.empty and bounds:
         start_ticks = {b["start_tick"] for b in bounds}
@@ -441,9 +468,10 @@ def parse_demo(
 
             players_alive = players_alive_att + players_alive_def
 
-            if players_alive == 0:
+            if players_alive == 0 and current_tick < end_tick:
                 raise ValueError(
-                    f"[M:{match_id} G:{game_id}]: 0 players alive tick {current_tick}. "
+                    f"[M:{match_id} G:{game_id}] No players alive"
+                    f"at tick {current_tick} before round end."
                 )
 
             if players_alive > 10:
