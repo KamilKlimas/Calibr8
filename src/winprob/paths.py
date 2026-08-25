@@ -3,6 +3,11 @@ from pathlib import Path
 
 
 def _resolve_project_root() -> Path:
+    """Walks up from this file looking for the project root.
+
+    Both markers have to be present, not either one: pyproject.toml on its own would
+    happily match a sibling project one directory up.
+    """
     env_root = os.environ.get("WINPROB_ROOT")
     if env_root:
         return Path(env_root).resolve()

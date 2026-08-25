@@ -1,11 +1,3 @@
-"""Scoring for probabilistic predictions.
-
-Two levels. `compute_metrics` gives the headline numbers; `brier_decomposition`
-splits the Brier score into the parts that say *why* a model scores the way it does.
-Everything here is model-agnostic and takes plain arrays, so the baseline and the
-sequential model are scored by exactly the same code.
-"""
-
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
@@ -13,18 +5,6 @@ from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 
 def compute_metrics(y_true: npt.ArrayLike, y_prob: npt.ArrayLike) -> dict[str, float]:
-    """Scores a set of probabilistic predictions.
-
-    Args:
-        y_true: Labels, 0 or 1. Both classes have to be present.
-        y_prob: Predicted probability of class 1, in [0, 1], aligned positionally
-            with `y_true`.
-
-    Returns:
-        `logloss` and `brier`, where lower is better, and `AUC`, where higher is
-        better. AUC only measures ranking, so it can look good on a model that is
-        badly calibrated. Judge calibration by the first two.
-    """
     y_true = np.asarray(y_true)
     y_prob = np.asarray(y_prob)
 
@@ -58,25 +38,14 @@ def brier_decomposition(
     y_prob: npt.ArrayLike,
     n_bins: int = 10,
 ) -> dict[str, float]:
-    """Splits the Brier score into reliability, resolution and uncertainty.
+    """Murphy decomposition: brier = reliability - resolution + uncertainty.
 
-    Murphy's decomposition, `BS = reliability - resolution + uncertainty`. Bins are
-    equal width across the *observed* range of `y_prob`, not across [0, 1], and
-    empty bins are dropped. Read docs/INTERNALS.md before comparing these numbers
-    between models.
+    Note the minus sign: better resolution lowers the score. Uncertainty depends on
+    the labels alone, so it is identical for every model on the same data.
 
-    Args:
-        y_true: Labels, 0 or 1.
-        y_prob: Predicted probability of class 1. Read positionally rather than by
-            index, so Series carrying unrelated or duplicated indexes are safe.
-        n_bins: Number of equal-width bins.
-
-    Returns:
-        `reliability` (calibration error, lower is better), `resolution` (spread of
-        bin outcomes around the base rate, higher is better), `uncertainty` (fixed
-        by label balance, no model affects it) and `brier_reconstructed`. The last
-        one is approximate; its gap from the true Brier score is what the binning
-        costs.
+    brier_reconstructed will not exactly match the real Brier score, because the
+    decomposition is computed over bins and the score is not. That gap is binning
+    error, and it grows when predictions cluster together.
     """
     d = pd.DataFrame({"true": np.asarray(y_true), "prob": np.asarray(y_prob)})
 

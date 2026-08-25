@@ -1,15 +1,3 @@
-"""Out-of-fold evaluation for the snapshot-level models.
-
-Three runners with the same shape: split by `id_match`, fit on the training folds,
-predict the held-out fold, then score everything once at the end. Every row is
-predicted by a model that never saw it, so the concatenated predictions are a real
-out-of-fold set and not a training-set score.
-
-`evaluate_baseline` scores the man-advantage table, `evaluate_model` an untuned
-XGBoost on the same eight features, and `evaluate_model_calibrated` that XGBoost
-with isotonic calibration fitted on a match held out of training.
-"""
-
 from pathlib import Path
 
 import pandas as pd
@@ -28,17 +16,6 @@ def evaluate_baseline(
     df: pd.DataFrame,
     n_splits: int = 6,
 ) -> tuple[dict[str, float], pd.Series, pd.Series]:
-    """Scores the man-advantage baseline out of fold.
-
-    Args:
-        df: Snapshot rows; requires what `fit_baseline` needs plus `id_match` for
-            grouping.
-        n_splits: Number of `GroupKFold` folds.
-
-    Returns:
-        `(metrics, y_true, y_prob)`. Both Series carry the original index of `df`,
-        reordered by fold, and between them cover every row exactly once.
-    """
     all_true = []
     all_prob = []
 
@@ -67,27 +44,10 @@ def evaluate_model(
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
-    """Scores an untuned XGBoost on the eight snapshot features, out of fold.
+    """XGBoost on the same eight features, deliberately untuned.
 
-    Nothing is tuned on purpose. The question is what the features are worth, not
-    what XGBoost is worth after a hyperparameter search.
-
-    Both paths import the eight features from `winprob.core.state.FEATURE_COLUMNS`, so
-    if that list changes, the model and the baseline will change in lockstep.
-
-    Args:
-        df: Snapshot rows.
-        n_splits: Number of `GroupKFold` folds.
-        reports_dir: Directory to write the reliability plot. Created if missing.
-        plot_filename: Name of the reliability plot. Allows varying file during ablation
-
-    Returns:
-        `(metrics, brier_decomp, y_true, y_prob)`, where `brier_decomp` is the
-        output of `brier_decomposition`.
-
-    Note:
-        Writes `XGBoost_reliability.png` into `reports_dir`. Stale files from earlier
-        runs are not cleaned up first.
+    The question being asked is what the features are worth, not what XGBoost is
+    worth after a hyperparameter search.
     """
     all_true = []
     all_prob = []
@@ -131,27 +91,11 @@ def evaluate_model_calibrated(
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_calibrated_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
-    """Scores the same XGBoost with isotonic calibration, out of fold.
+    """The same model with isotonic calibration fitted on a held-out match.
 
-    Every training fold gives up one whole `id_match` to fit the calibrator, so the
-    calibrator only ever sees predictions the model made on data it was not trained
-    on. Fitting it on training data would measure memorisation rather than
-    calibration. The match is whichever one the fold happens to list first, so its
-    size varies with the series. See docs/INTERNALS.md.
-
-    Args:
-        df: Snapshot rows.
-        n_splits: Number of `GroupKFold` folds.
-        reports_dir: Directory to write the reliability plot into.
-        plot_filename: Name of the reliability plot file.
-
-    Returns:
-        `(metrics, brier_decomp, y_true, y_prob)`, where `brier_decomp` is the
-        output of `brier_decomposition`.
-
-    Note:
-        Writes `XGBoost_calibrated_reliability.png` into `reports_dir`. Stale files from
-        earlier runs are not cleaned up first.
+    Every training fold gives up one whole id_match so the calibrator never sees
+    predictions made on data the model trained on. Which match is arbitrary -
+    whichever the fold happens to list first - so its size varies between folds.
     """
     all_true = []
     all_prob = []

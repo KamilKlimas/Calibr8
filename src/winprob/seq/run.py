@@ -1,16 +1,8 @@
-"""Out-of-fold evaluation of the sequential model, and artifact production.
-
-One pass over the folds does two jobs: it collects held-out predictions so the model
-can be scored, and it writes one artifact per fold so `seq/inference.py` can rebuild
-the same curves later. Running the module directly also scores the baseline on the
-same split, which is the comparison the whole Phase 3 result rests on.
-"""
-
 import argparse
 import logging
 from pathlib import Path
+from typing import Any
 
-import numpy as np
 import pandas as pd
 import torch
 
@@ -21,7 +13,10 @@ from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
 from winprob.paths import DATA_DIR, LOGS_DIR, MODELS_DIR, REPORTS_DIR
 from winprob.seq.artifacts import save_fold_artifact
+from winprob.seq.calibrate import fit_fold_temperatures
 from winprob.seq.train import prepare_fold, set_seed, train_model
+
+logger = logging.getLogger(__name__)
 
 
 def evaluate_sequence_model(
@@ -32,46 +27,22 @@ def evaluate_sequence_model(
     seed: int = 42,
     models_dir: Path = MODELS_DIR,
     reports_dir: Path = REPORTS_DIR,
-    plot_filename: str = "seq_reliability_plot.png",
+    plot_filename_before: str = "seq_reliability_before.png",
+    plot_filename_after: str = "seq_reliability_after.png",
     hidden_size: int = 64,
     num_layers: int = 1,
-) -> tuple[dict[str, float], dict[str, float], np.ndarray, np.ndarray]:
-    """Trains one model per fold, scores the held-out rows, and saves the artifacts.
+) -> dict[str, Any]:
+    """Trains one model per fold, scores the held-out rows and saves the artifacts.
 
-    Each fold is seeded with `seed + fold_idx`, so folds differ from one another but
-    the whole run repeats exactly.
-
-    Note that the held-out fold is passed to `train_model` as its evaluation loader,
-    so the per-epoch loss printed during training is measured on the same rows the
-    final metrics use. Nothing in the code selects on it, but see
-    docs/open-questions.md, TR-A.
-
-    Predictions are pooled across folds and scored once, so every row is scored by a
-    model that never trained on it.
-
-    Args:
-        df: The whole snapshot dataset.
-        n_splits: Number of `GroupKFold` folds, grouped by `id_match`.
-        epochs: Passed through to `train_model`.
-        lr: Adam learning rate, passed through to `train_model`.
-        seed: Base seed; fold `i` uses `seed + i`.
-        models_dir: Dir to save model artifacts. Defaults: winprob.paths.MODELS_DIR
-        reports_dir: Dir to save eval reports/plots. Defaults: winprob.paths.REPORTS_DIR
-        plot_filename: Name of the reliability plot. Allows varying file during ablation
-        hidden_size: Width of the LSTM hidden state, passed through to `train_model`.
-        num_layers: Depth of the LSTM, passed through to `train_model`.
-
-    Returns:
-        `(metrics, brier_decomp, y_true, y_prob)` over the pooled out-of-fold rows,
-        with padding already removed by the batch mask.
-
-    Note:
-        Writes one `fold_{i}.pt` per fold into `models_dir` and the reliability plot
-        into `reports_dir` using `plot_filename`. Stale artifacts from earlier runs
-        are not cleaned up first.
+    Two things are worth knowing before reading the numbers. The held-out fold is
+    also handed to train_model as its evaluation loader, so the per-epoch loss is
+    measured on the rows the final metrics use; nothing selects on it, but it is not
+    a clean validation set. And the temperatures are cross-fitted: T[i] is fitted on
+    every fold except i, which is what keeps calibration out-of-fold too.
     """
-    all_true = []
-    all_prob = []
+    fold_logits = []
+    fold_targets = []
+    artifacts_to_save = []
 
     for fold_idx, (train_idx, test_idx) in enumerate(group_kfold_split(df, n_splits)):
         set_seed(seed + fold_idx)
@@ -86,13 +57,17 @@ def evaluate_sequence_model(
         )
 
         model.eval()
+        current_logits = []
+        current_targets = []
         with torch.no_grad():
             for x_eval, y_eval, mask_eval, lengths in eval_loader:
                 logits = model(x_eval, lengths)
-                probs = torch.sigmoid(logits)
                 real = mask_eval.bool()
-                all_prob.append(probs[real])
-                all_true.append(y_eval[real])
+                current_logits.append(logits[real])
+                current_targets.append(y_eval[real])
+
+        fold_logits.append(torch.cat(current_logits))
+        fold_targets.append(torch.cat(current_targets))
 
         meta = {
             "feature_columns": FEATURE_COLUMNS,
@@ -106,19 +81,55 @@ def evaluate_sequence_model(
             "n_rows": len(df),
         }
 
-        save_fold_artifact(model, scaler, fold_idx, out_dir=models_dir, meta=meta)
+        artifacts_to_save.append((model, scaler, fold_idx, meta))
 
-    y_true = torch.cat(all_true).cpu().numpy().astype(int)
-    y_prob = torch.cat(all_prob).cpu().numpy()
+    temperatures = fit_fold_temperatures(fold_logits, fold_targets)
+    fold_probs_after = []
 
-    metrics = compute_metrics(y_true, y_prob)
-    brier_decomp = brier_decomposition(y_true, y_prob)
+    for i, (_, _, _, meta_dict) in enumerate(artifacts_to_save):
+        meta_dict["temperature"] = temperatures[i]
+        fold_probs_after.append(torch.sigmoid(fold_logits[i] / temperatures[i]))
+
+        logger.info(f"Fold {i} calibrated temperature: {temperatures[i]:.4f}")
+
+    for i, (model_obj, scaler_obj, f_idx, meta_dict) in enumerate(artifacts_to_save):
+        if i != f_idx or i != meta_dict["fold_idx"]:
+            raise RuntimeError(
+                f"Integrity violation: list position {i} holds artifact for fold{f_idx}"
+                f"(meta claims fold {meta_dict.get('fold_idx')})."
+            )
+        save_fold_artifact(
+            model_obj, scaler_obj, f_idx, out_dir=models_dir, meta=meta_dict
+        )
+
+    all_logits = torch.cat(fold_logits)
+    all_targets = torch.cat(fold_targets)
+
+    y_true = all_targets.cpu().numpy().astype(int)
+    y_prob_before = torch.sigmoid(all_logits).cpu().numpy()
+    y_prob_after = torch.cat(fold_probs_after).cpu().numpy()
+
+    metrics_before = compute_metrics(y_true, y_prob_before)
+    brier_before = brier_decomposition(y_true, y_prob_before)
+
+    metrics_after = compute_metrics(y_true, y_prob_after)
+    brier_after = brier_decomposition(y_true, y_prob_after)
 
     reports_dir.mkdir(parents=True, exist_ok=True)
-    plot_path = reports_dir / plot_filename
-    plot_reliability(y_true, y_prob, n_bins=10, save_path=plot_path)
+    plot_reliability(
+        y_true, y_prob_before, n_bins=10, save_path=reports_dir / plot_filename_before
+    )
+    plot_reliability(
+        y_true, y_prob_after, n_bins=10, save_path=reports_dir / plot_filename_after
+    )
 
-    return metrics, brier_decomp, y_true, y_prob
+    return {
+        "metrics_before": metrics_before,
+        "metrics_after": metrics_after,
+        "brier_before": brier_before,
+        "brier_after": brier_after,
+        "temperatures": temperatures,
+    }
 
 
 if __name__ == "__main__":
@@ -172,9 +183,14 @@ if __name__ == "__main__":
         "--seed", type=int, default=42, help="Base random seed for reproducibility."
     )
     parser.add_argument(
-        "--plot_filename",
-        default="seq_reliability_plot.png",
-        help="Filename for the reliability plot.",
+        "--plot_filename_before",
+        default="seq_reliability_before.png",
+        help="Filename for the reliability plot (before calibration).",
+    )
+    parser.add_argument(
+        "--plot_filename_after",
+        default="seq_reliability_after.png",
+        help="Filename for the reliability plot (after calibration).",
     )
     parser.add_argument(
         "--hidden_size", type=int, default=64, help="Width of the LSTM hidden state."
@@ -193,13 +209,18 @@ if __name__ == "__main__":
         seed=args.seed,
         models_dir=args.models_dir,
         reports_dir=args.reports_dir,
-        plot_filename=args.plot_filename,
+        plot_filename_before=args.plot_filename_before,
+        plot_filename_after=args.plot_filename_after,
         hidden_size=args.hidden_size,
         num_layers=args.num_layers,
     )
-    model_metrics, model_brier_decomp, model_y_true, model_y_prob = model_eval
 
-    logging.info("LSTM Model Metrics: %s", model_metrics)
+    logger.info("LSTM Model Metrics (Before): %s", model_eval["metrics_before"])
+    logger.info("LSTM Brier Decomp (Before): %s", model_eval["brier_before"])
+    logger.info("LSTM Model Metrics (After): %s", model_eval["metrics_after"])
+    logger.info("LSTM Brier Decomp (After): %s", model_eval["brier_after"])
+    logger.info(
+        "Calibrated Temperatures: %s", [round(t, 4) for t in model_eval["temperatures"]]
+    )
+
     baseline_eval = evaluate_baseline(snaps, n_splits=args.n_splits)
-    baseline_metrics = baseline_eval[0]
-    logging.info("Baseline Model Metrics: %s", baseline_metrics)

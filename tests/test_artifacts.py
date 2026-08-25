@@ -29,13 +29,14 @@ def make_scaler(n_rows=32):
     return scaler
 
 
-def make_meta(test_match_ids, n_rows, hidden_size=8, num_layers=1):
+def make_meta(test_match_ids, n_rows, hidden_size=8, num_layers=1, temperature=1.0):
     return {
         "feature_columns": FEATURE_COLUMNS,
         "test_match_ids": test_match_ids,
         "hidden_size": hidden_size,
         "num_layers": num_layers,
         "n_rows": n_rows,
+        "temperature": temperature,
     }
 
 
@@ -114,6 +115,25 @@ def test_saving_meta_without_a_required_key_is_rejected(tmp_path):
         save_fold_artifact(make_model(), make_scaler(), 0, tmp_path, meta)
 
     assert "n_rows" in str(excinfo.value)
+
+
+def test_saving_meta_without_a_temperature_is_rejected(tmp_path):
+    meta = make_meta([1], n_rows=4)
+    del meta["temperature"]
+
+    with pytest.raises(ValueError) as excinfo:
+        save_fold_artifact(make_model(), make_scaler(), 0, tmp_path, meta)
+
+    assert "temperature" in str(excinfo.value)
+
+
+def test_temperature_survives_the_round_trip(tmp_path):
+    meta = make_meta([1], n_rows=4, temperature=1.0723)
+    path = save_fold_artifact(make_model(), make_scaler(), 0, tmp_path, meta)
+
+    _, payload = load_fold_artifact(path)
+
+    assert payload["meta"]["temperature"] == pytest.approx(1.0723)
 
 
 def test_saving_meta_reports_every_missing_key(tmp_path):

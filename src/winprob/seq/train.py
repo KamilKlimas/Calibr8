@@ -1,13 +1,3 @@
-"""Training loop for the sequential model.
-
-`prepare_fold` turns a fold's row indices into scaled data loaders, `train_model`
-runs the loop, and `masked_bce_loss` is the piece that keeps padding out of the
-gradient. `seq/run.py` and `seq/calibrate.py` drive these rather than owning loops of
-their own.
-
-Running this module directly trains a single fold as a smoke test.
-"""
-
 import logging
 import random
 
@@ -28,17 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 def set_seed(seed: int = 42) -> None:
-    """Seeds the Python, NumPy and torch random number generators.
-
-    Covers the shuffling done by `DataLoader`, which draws from torch's global
-    generator.
-
-    Does not touch CUDA seeds or cuDNN determinism flags, so it is enough
-    to make CPU runs repeatable and not enough for GPU ones.
-
-    Args:
-        seed: Value applied to all four generators.
-    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -54,22 +33,10 @@ def masked_bce_loss(
 ) -> torch.Tensor:
     """Binary cross-entropy averaged over real timesteps only.
 
-    Padded positions carry a label of 0.0, which is a legal outcome, so leaving them
-    in would train the model on invented rounds. The mask zeroes their contribution
-    and is also the divisor, so the result is a mean over real steps rather than over
-    the padded rectangle.
-
-    The average is per timestep, not per round. A 200-step round therefore pulls on
-    the gradient about twice as hard as a 100-step one.
-
-    Args:
-        logits: `(B, T)` pre-sigmoid outputs from `SequenceModel`.
-        targets: `(B, T)` labels, same shape as `logits`.
-        mask: `(B, T)` boolean, True at real steps.
-
-    Returns:
-        Scalar loss. Undefined if `mask` is all False, which cannot happen for real
-        data since every round has at least one step.
+    Padded steps carry a label of 0.0, a legal outcome, so leaving them in would
+    train the model on invented rounds. The divisor is the number of real steps,
+    which makes the average per timestep and not per round - a 200-step round pulls
+    on the gradient about twice as hard as a 100-step one.
     """
     loss_tensor = nn.functional.binary_cross_entropy_with_logits(
         logits, targets, reduction="none"
@@ -89,23 +56,9 @@ def prepare_fold(
 ) -> tuple[DataLoader, DataLoader, StandardScaler]:
     """Builds scaled train and validation loaders for one fold.
 
-    The scaler is fitted on the training rows and only applied to the validation
-    rows. Fitting it on both would leak the validation distribution into training,
-    and it would do so quietly: nothing fails, the model just scores better than it
-    deserves.
-
-    Both frames are copied first, so the caller's `df` keeps its unscaled values.
-
-    Args:
-        df: Snapshot rows for the whole dataset.
-        train_idx: Positional indices of the training rows, from
-            `group_kfold_split`.
-        val_idx: Positional indices of the validation rows.
-
-    Returns:
-        `(train_loader, eval_loader, scaler)`. The scaler is returned because
-        inference has to reproduce exactly this transform; `seq/artifacts.py` saves
-        it next to the weights.
+    The scaler is fitted on the training rows only. Fitting it on both would leak the
+    validation distribution into training, and it would do so quietly: nothing fails,
+    the model just scores better than it deserves.
     """
     df_train = df.iloc[train_idx].copy()
     df_val = df.iloc[val_idx].copy()
@@ -134,25 +87,10 @@ def train_model(
     hidden_size: int = 64,
     num_layers: int = 1,
 ) -> tuple[SequenceModel, list[dict]]:
-    """Trains a `SequenceModel` for a fixed number of epochs.
+    """Trains for a fixed number of epochs.
 
-    Runs the full `epochs` and returns whatever the last one produced. There is no
-    early stopping and no best-checkpoint tracking, so a run whose validation loss
-    turns upward keeps the overfitted weights.
-
-    Per-epoch train and validation losses are printed and not returned, so there is
-    no learning curve without reading stdout.
-
-    Args:
-        train_loader: Loader over a `SequenceDataset`, using `collate_fn`.
-        eval_loader: The same over the validation fold.
-        epochs: Number of passes over `train_loader`.
-        lr: Adam learning rate.
-        hidden_size: Width of the LSTM hidden state.
-        num_layers: Depth of the LSTM.
-
-    Returns:
-        The trained model, left in `eval` mode because the validation pass runs last.
+    There is no early stopping and no best-checkpoint tracking, so a run whose
+    validation loss turns upward keeps the overfitted weights.
     """
     model = SequenceModel(
         input_size=len(FEATURE_COLUMNS), hidden_size=hidden_size, num_layers=num_layers
