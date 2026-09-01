@@ -19,6 +19,7 @@ docs/
 notebooks/
 reports/
 logs/
+data/raw/
 
 *.egg-info/
 
