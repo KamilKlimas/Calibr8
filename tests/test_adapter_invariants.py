@@ -1,20 +1,13 @@
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
 from winprob.adapters.cs2.adapter import parse_demo
 from winprob.core.events import EventType, Side
 
-DEMO_PATH = Path("demo/ninjas-in-pyjamas-vs-k27-m1-ancient.dem")
-
 
 @pytest.fixture(scope="module")
-def parsed_demo_data():
-    if not DEMO_PATH.exists():
-        pytest.skip(f"Demo file missing: {DEMO_PATH}")
-
-    snapshots, events = parse_demo(str(DEMO_PATH), match_id=1, game_id=1)
+def parsed_demo_data(demo_path):
+    snapshots, events = parse_demo(str(demo_path), match_id=1, game_id=1)
 
     df_snap = pd.DataFrame([s.model_dump() for s in snapshots])
     df_ev = pd.DataFrame([e.model_dump() for e in events])

@@ -1,21 +1,22 @@
-"""Turns a win-probability curve and an event log into per-player credit.
+"""Splits the movement of a win-probability curve between the players who caused it.
 
-Three stages. `compute_event_wpa` attaches curve movement to the events it
-coincided with. `prepare_step_deltas`, `compute_round_balance` and
-`compute_noise_floor` check that arithmetic against the curve itself: whether the
-credited movement adds up, and whether it is large enough to mean anything.
-`build_contribution_table`, `find_round_highlights` and `aggregate_player_totals`
-reshape the result.
+Two columns do different jobs. delta_p is the raw movement at a step, always in
+the attackers' frame, and it is what the round balance is built from. wpa exists
+only where an event has an actor, and carries the sign of that actor's side.
 
-An event is credited with the probability change that coincided with it, which is
-an association and not a cause. See docs/INTERNALS.md for the mechanics and for
-the limits of reading these numbers.
+The correctness test for the whole module is the round balance:
+
+    sum(delta_p over events) + drift = p_last - p_first
 """
+
+import logging
 
 import numpy as np
 import pandas as pd
 
 from winprob.core.events import EventType, Role, Side
+
+logger = logging.getLogger(__name__)
 
 
 def compute_event_wpa(
@@ -23,28 +24,13 @@ def compute_event_wpa(
     df_events: pd.DataFrame,
     prob_col: str = "win_prob",
 ) -> pd.DataFrame:
-    """Credits every event with the win-probability change it coincided with.
+    """Attaches curve movement to the events that caused it.
 
-    An event at step `k` gets `p(k) - p(k - 1)`. Events landing on the same step
-    split that movement equally.
-
-    Args:
-        df_snap: Snapshot rows, one per emitted step. Requires `id_game`,
-            `id_round`, `r_step_idx` and `prob_col`.
-        df_events: Canonical events with the columns of `RoundEvent`. Every event
-            needs a snapshot on its own step and on the preceding one, so an
-            event at `r_step_idx == 0` always fails.
-        prob_col: Column in `df_snap` holding P(attackers win) in [0, 1].
-
-    Returns:
-        A copy of `df_events` with `p_before`, `p_after`, `delta_p` (attacker
-        perspective, split across concurrent events), `wpa` (the same movement
-        signed for the actor's own side, NaN when the event has no actor side)
-        and `event_id`, positional and stable only within one call.
-
-    Raises:
-        ValueError: If an event has no snapshot at its own step or at the
-            preceding one.
+    delta_p stays in the attackers' frame; wpa flips it into the actor's. Events
+    sharing a step split delta_p evenly, which is what keeps the round balance exact.
+    event_id is assigned here because (id_game, id_round, r_step_idx) is not unique
+    when two events land on the same tick, and without it an actor cannot be paired
+    with their own victim.
     """
     df_events = df_events.copy()
 
@@ -111,23 +97,7 @@ def prepare_step_deltas(
     df_wpa: pd.DataFrame,
     prob_col: str = "win_prob",
 ) -> pd.DataFrame:
-    """Splits each round's curve into per-step movements and flags event steps.
-
-    Differences are taken within `(id_game, id_round)`, so no step subtracts the
-    previous round's last probability.
-
-    Args:
-        df_snap: Snapshot rows; requires `id_game`, `id_round`, `r_step_idx` and
-            `prob_col`.
-        df_wpa: Output of `compute_event_wpa`. Only the step keys are read, so an
-            unscored event log works here too.
-        prob_col: Column in `df_snap` holding P(attackers win).
-
-    Returns:
-        A copy of `df_snap` sorted by `(id_game, id_round, r_step_idx)`, with
-        `step_diff` (movement since the previous step, NaN on each round's first
-        step) and a boolean `has_event`. Consumers rely on that sort order.
-    """
+    """Consecutive differences of the curve, attached to the step each move ends on."""
     df_snap = df_snap.copy()
 
     df_snap = df_snap.sort_values(["id_game", "id_round", "r_step_idx"])
@@ -151,24 +121,12 @@ def compute_round_balance(
     df_wpa: pd.DataFrame,
     prob_col: str = "win_prob",
 ) -> pd.DataFrame:
-    """Checks that attributed movement plus drift equals the round's swing.
+    """Checks that every bit of curve movement is accounted for.
 
-    `residual` is the error term of that identity. Anything far from zero means
-    movement is being double-counted or dropped, and the round's attribution
-    cannot be trusted. See docs/INTERNALS.md.
-
-    Args:
-        df_snap_deltas: Output of `prepare_step_deltas`, still sorted by
-            `(id_game, id_round, r_step_idx)`. `p_first` and `p_last` are
-            positional, so unsorted input gives a wrong `total_swing` and no
-            error.
-        df_wpa: Output of `compute_event_wpa`. `delta_p` is summed per round.
-        prob_col: Column holding P(attackers win).
-
-    Returns:
-        One row per round with `p_first`, `p_last`, `total_swing`, `drift`,
-        `abs_total`, `abs_attributed`, `event_sum` (0.0 for rounds with no
-        events) and `residual`.
+    sum(delta_p) + drift has to equal p_last - p_first in every round. It is not a
+    tautology: the left side is rebuilt from the merged event table, the right comes
+    straight off the curve, so agreement means the merges lost and duplicated
+    nothing.
     """
     df_snap = df_snap_deltas.copy()
 
@@ -218,20 +176,11 @@ def compute_noise_floor(
     df_snap_deltas: pd.DataFrame,
     quantile: float = 0.95,
 ) -> dict[str, float]:
-    """Measures how far the curve moves on steps where nothing happened.
+    """Distribution of curve movement at steps where nothing happened.
 
-    Used as the cutoff in `find_round_highlights`. It bounds more than model
-    noise, so read docs/INTERNALS.md before treating it as one.
-
-    Args:
-        df_snap_deltas: Output of `prepare_step_deltas`; requires `step_diff` and
-            `has_event`.
-        quantile: Quantile of the background distribution reported as
-            `threshold`.
-
-    Returns:
-        Diagnostics keyed by name: `threshold`, `count` of background steps,
-        `median`, `q0.90`, `q0.95`, `q0.99` and `max`.
+    Used as the threshold for highlights. Known limitation: "background" here mixes
+    model noise with genuine time decay, so the threshold comes out somewhat too
+    high.
     """
     background = (
         df_snap_deltas.loc[~df_snap_deltas["has_event"], "step_diff"].dropna().abs()
@@ -253,24 +202,12 @@ def compute_noise_floor(
 
 
 def build_contribution_table(df_wpa: pd.DataFrame) -> pd.DataFrame:
-    """Reshapes the event log into one row per player per event.
+    """One row per party per event — actors and victims kept separate.
 
-    Actor rows carry `wpa`, victim rows carry `-abs(delta_p)`. Victims of
-    teamkills are dropped while the teamkiller keeps their negative actor row.
-    See docs/INTERNALS.md.
-
-    Prints a one-line count of the victim rows that were dropped.
-
-    Args:
-        df_wpa: Output of `compute_event_wpa`. Requires `event_id`, `id_match`,
-            `id_game`, `id_round`, `r_step_idx`, `round_time_ms`, `event_type`,
-            `actor_id`, `victim_id`, `wpa` and `delta_p`.
-
-    Returns:
-        Long-format contributions with `player_id`, `value`, `role` and the
-        identifying columns, sorted by `(id_game, id_round, r_step_idx, role)`.
-        Events with no actor produce no actor row and events with no victim
-        produce no victim row.
+    The victim's side is never stored; it is derived from the sign of delta_p, which
+    works only because delta_p is in the attackers' frame. Teamkills produce an actor
+    row carrying the penalty but no victim row: charging both would count one loss
+    twice.
     """
     base_cols = [
         "event_id",
@@ -290,10 +227,8 @@ def build_contribution_table(df_wpa: pd.DataFrame) -> pd.DataFrame:
     is_teamkill = (df_wpa["event_type"] == EventType.KILL) & (df_wpa["wpa"] < 0)
 
     excluded_count = is_teamkill.sum()
-
-    print(
-        f"Contribution Table: Filtered out {excluded_count} victim rows due to teamkills."  # noqa: E501
-    )
+    if excluded_count > 0:
+        logger.info(f"Filtered out {excluded_count} victim rows due to teamkill")
 
     df_valid_victims = (
         df_wpa[~is_teamkill].dropna(subset=["victim_id", "delta_p"]).copy()
@@ -304,7 +239,7 @@ def build_contribution_table(df_wpa: pd.DataFrame) -> pd.DataFrame:
 
     df_victims["value"] = -df_victims["delta_p"].abs()
     df_victims = df_victims.drop(columns=["delta_p"])
-    df_victims["role"] = Role.VICTIM  # (B2)
+    df_victims["role"] = Role.VICTIM
 
     contributions = pd.concat([df_actors, df_victims], ignore_index=True)
     contributions = contributions.sort_values(
@@ -319,22 +254,6 @@ def find_round_highlights(
     threshold: float,
     top_n: int = 3,
 ) -> pd.DataFrame:
-    """Picks each round's most decisive events above a threshold.
-
-    Ranks by |delta_p|, so an event is judged by how much it moved the round
-    rather than by which side gained.
-
-    Args:
-        df_wpa: Output of `compute_event_wpa`; requires `delta_p`, `id_game` and
-            `id_round`.
-        threshold: Minimum |delta_p| to qualify, normally `threshold` from
-            `compute_noise_floor`.
-        top_n: Maximum events kept per round.
-
-    Returns:
-        The qualifying events with the columns of `df_wpa`. If nothing qualifies,
-        an empty frame with the same columns but object dtypes.
-    """
     df = df_wpa.copy()
 
     df = df.dropna(subset=["delta_p"])
@@ -348,7 +267,7 @@ def find_round_highlights(
         all_highlights.append(top_events)
 
     if not all_highlights:
-        return pd.DataFrame(columns=df_wpa.columns)
+        return df_wpa.iloc[0:0]
 
     final_highlights = pd.concat(all_highlights, ignore_index=True)
     final_highlights = final_highlights.drop(columns=["abs_delta"])
@@ -357,22 +276,12 @@ def find_round_highlights(
 
 
 def aggregate_player_totals(contributions: pd.DataFrame) -> pd.DataFrame:
-    """Aggregates contributions into per-player totals.
+    """Per-player totals over the contribution table.
 
-    Groups by `(player, round)` first and by player second, so the unit of
-    analysis is the round. `wpa_sem` describes `wpa_per_round`, not `total_wpa`.
-    See docs/INTERNALS.md before ranking anyone by this table.
-
-    Args:
-        contributions: Output of `build_contribution_table`. Requires
-            `player_id`, `id_game`, `id_round`, `value` and `event_id`.
-
-    Returns:
-        One row per player, sorted by `total_wpa` descending, with `total_wpa`,
-        `total_events`, `rounds_played`, `wpa_std` (spread of per-round WPA),
-        `wpa_sem`, `wpa_per_round` and `wpa_per_event`. `wpa_std` and `wpa_sem`
-        are filled with 0.0 for players with a single round, where a sample
-        standard deviation is undefined.
+    rounds_played is a misnomer worth knowing about: it counts rounds in which the
+    player left an event, not rounds they were on the server. Someone who survives a
+    round without a frag never enters their own denominator, so quiet players get an
+    overstated per-round score.
     """
     df = contributions.copy()
     df["round_key"] = list(zip(df["id_game"], df["id_round"], strict=True))
@@ -404,9 +313,6 @@ def aggregate_player_totals(contributions: pd.DataFrame) -> pd.DataFrame:
     player_totals["wpa_per_event"] = (
         player_totals["total_wpa"] / player_totals["total_events"]
     )
-
-    player_totals["wpa_std"] = player_totals["wpa_std"].fillna(0.0)
-    player_totals["wpa_sem"] = player_totals["wpa_sem"].fillna(0.0)
 
     sorted_totals = player_totals.sort_values("total_wpa", ascending=False).reset_index(
         drop=True

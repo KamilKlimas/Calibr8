@@ -1,16 +1,9 @@
-"""CS2 adapter: turns a parsed demo into canonical snapshots and events.
-
-`parse_demo` is the only entry point; everything else here is a helper called from
-inside it. Its output is `RoundSnapshot` and `RoundEvent` objects, and that is where
-CS2 vocabulary stops. Nothing downstream of this module knows about ticks, steamids,
-T/CT or demoparser2.
-
-Rounds are rejected rather than repaired. A round with no tick data, with a
-physically impossible duration, or with an alive count that goes up is dropped
-whole, because a partly repaired round keeps a label that no longer describes it.
-See docs/INTERNALS.md.
+"""Turns a parsed CS2 demo into the canonical schema: one RoundSnapshot per second of
+each round, plus a RoundEvent log. Everything game-specific - ticks, T/CT, weapon
+names - stops here, so core/ never has to know which game the data came from.
 """
 
+import logging
 from typing import Any, cast
 
 import pandas as pd
@@ -40,24 +33,18 @@ BOMB_TIME_SEC = 40
 FREEZE_BUFOR = 60
 """Tolerance added to the round-length filter. Not a real game value."""
 
+logger = logging.getLogger(__name__)
+
+
+class MatchStartMissing(ValueError):
+    pass
+
 
 def time_ms(current_tick: int, start_tick: int) -> int:
-    """Converts a tick offset from round start into milliseconds at `TICKRATE`."""
     return int(((current_tick - start_tick) * 1000) / TICKRATE)
 
 
 def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataFrame:
-    """Keeps the rows of `df` whose tick falls in a closed interval.
-
-    Args:
-        df: Any frame with a `tick` column. An empty frame is returned unchanged,
-            since it may carry no columns at all.
-        start_tick: First tick to keep, inclusive.
-        end_tick: Last tick to keep, inclusive.
-
-    Returns:
-        The matching rows. Callers that mutate the result copy it first.
-    """
     if df.empty:
         return df
     return df[(df["tick"] >= start_tick) & (df["tick"] <= end_tick)]
@@ -66,22 +53,15 @@ def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataF
 def get_round_bounds(
     df_round_start: pd.DataFrame,
     df_round_end: pd.DataFrame,
+    match_start_tick: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Pairs every decided round end with the round start that preceded it.
+    """Pairs each round_start tick with its round_end.
 
-    A round runs from the last `round_start` before its `round_end`. Ends with no
-    preceding start, or with no winner, are warmup artefacts and are skipped.
-
-    Args:
-        df_round_start: `round_start` events; requires `tick`.
-        df_round_end: `round_end` events; requires `tick` and `winner`.
-
-    Returns:
-        One dict per round, in demo order, with keys `id_round`, `start_tick`,
-        `end_tick` and `winner`. `id_round` counts the `round_start` events seen so
-        far, so it is not contiguous and means nothing outside one game. See
-        docs/INTERNALS.md.
+    id_round is a running counter over round_start events, not the round number the
+    game shows: warmups and restarts shift it. Rounds whose round_end is missing or
+    NaN are dropped.
     """
+
     bounds = []
 
     for _, end_row in df_round_end.iterrows():
@@ -90,6 +70,10 @@ def get_round_bounds(
         winner = end_row["winner"]
         if starts_before.empty or pd.isna(winner):
             continue
+
+        if winner not in ("T", "CT"):
+            raise ValueError(f"Unexpected winner value: {winner}")
+
         start_tick = starts_before.iloc[-1]["tick"]
 
         bounds.append(
@@ -100,6 +84,16 @@ def get_round_bounds(
                 "winner": winner,
             }
         )
+    if match_start_tick is not None:
+        n = len(df_round_start[df_round_start["tick"] < match_start_tick])
+
+        filtered_bounds = []
+        for b in bounds:
+            if b["id_round"] >= n:
+                b["id_round"] -= n - 1
+                filtered_bounds.append(b)
+        bounds = filtered_bounds
+
     return bounds
 
 
@@ -107,25 +101,10 @@ def build_side_map(
     round_ticks: pd.DataFrame,
     real_players: set[str],
 ) -> dict[str, Side]:
-    """Maps every real player to the side they played on in this one round.
+    """Maps steamid -> side for one game.
 
-    Called per round on purpose: sides swap at halftime, and a per-match mapping
-    would flip the sign of every WPA number for half of a player's rounds.
-
-    Args:
-        round_ticks: Tick rows for one round; requires `is_coach_team`, `steamid`
-            and `team_num`. `steamid` is `uint64` here and is cast to `str` before
-            matching, because `real_players` holds strings.
-        real_players: Steamids, as strings, of everyone who killed or died anywhere
-            in the demo. Filters out observers and stale entities.
-
-    Returns:
-        `{steamid: Side}` for every player who passed both filters.
-
-    Raises:
-        ValueError: If a player appears on two different teams inside one round,
-            which means the round boundaries span a side swap; or if some
-            `team_num` has no side mapping.
+    The keys are str, not the uint64 the parser hands back. Looking this map up with
+    a raw steamid column misses on every player without raising.
     """
     players = round_ticks[
         (round_ticks["is_coach_team"] == 0)
@@ -154,19 +133,11 @@ def build_side_map(
             "Some players have no side mapping:",
             player_side[player_side.isna()].index.tolist(),
         )
-    # Keys are str because the steamid column was cast above; the pandas stubs
-    # only know to promise Hashable.
+
     return cast(dict[str, Side], player_side.to_dict())
 
 
 def _get_steamid(row: pd.Series, col: str) -> str | None:
-    """Reads a steamid from a row, returning None for missing, NaN or empty.
-
-    The per-round event frame is several event types concatenated, so it holds the
-    union of their columns and a column that does not apply to this row is either
-    absent or NaN. Collapsing all three cases to None lets callers test the result
-    with a plain `if`.
-    """
     val = row.get(col)
     if pd.isna(val) or val == "":
         return None
@@ -182,34 +153,11 @@ def emit_events(
     step_dict_by_tick: dict[int, int],
     player_side_map: dict[str, Side],
 ) -> list[RoundEvent]:
-    """Translates one round's raw demo events into canonical `RoundEvent` objects.
+    """Builds the canonical event log from the raw demo events.
 
-    Actor extraction is written out per event type rather than shared, because the
-    raw frames use `user_steamid` for the victim of a kill and for the actor of a
-    plant. Anomalies are collected and raised once at the end, so a single parse
-    reports every problem instead of stopping at the first.
-
-    Args:
-        match_id: Series identifier.
-        game_id: Game identifier within the series.
-        id_round: Round identifier within the game.
-        round_events: This round's raw events concatenated across types, with an
-            `event_type` column holding the raw parser name. Missing columns and
-            NaN are expected, since the types have different schemas.
-        start_tick: Tick the round started on, used to convert ticks to round time.
-        step_dict_by_tick: `tick -> r_step_idx` for every snapshot that was actually
-            emitted. Membership doubles as the test for whether an event has a point
-            on the curve.
-        player_side_map: Output of `build_side_map` for this round.
-
-    Returns:
-        One `RoundEvent` per translated event, in the order they appear in
-        `round_events`.
-
-    Raises:
-        ValueError: If any event has no emitted snapshot on its tick, carries an
-            unknown raw type, or has an actor missing from `player_side_map`. All
-            offending events are collected first and reported together.
+    Covers kills, plants, defuses and explosions. Everything else the demo carries
+    (damage, utility, weapon fire) is deliberately left out for now - the coverage is
+    a decision, not a limit of the parser.
     """
     events, anomalies = [], []
 
@@ -303,30 +251,11 @@ def parse_demo(
     match_id: int,
     game_id: int,
 ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
-    """Parses one CS2 demo into canonical snapshots and events.
+    """Parses one demo into snapshots and events.
 
-    Snapshots are sampled once per second and again on every event tick, so every
-    event has a state immediately before and after it. `r_step_idx` counts emitted
-    snapshots rather than candidate moments, so it never has gaps.
-
-    Rounds are dropped whole, never repaired, when they have no tick data, run
-    longer than a CS2 round physically can, or contain an alive count that rises.
-    Dropped rounds are reported on stdout, as are deaths discarded during cleanup.
-
-    Args:
-        demo_path: Path to the `.dem` file.
-        match_id: Series identifier, shared by every game of one match. The
-            grouping key for leakage-safe splits.
-        game_id: Identifier of this demo within the series.
-
-    Returns:
-        `(snapshots, events)`, covering only the rounds that survived the filters.
-        Events reference snapshots by `(id_round, r_step_idx)`.
-
-    Raises:
-        ValueError: If the tickrate measured from the bomb timer disagrees with
-            `TICKRATE`, if more than ten players are alive at a sampled moment, or
-            if `build_side_map` or `emit_events` reject the round's data.
+    Samples one snapshot per game second between round bounds. Quality filters run
+    per round, and a round that fails any of them is dropped whole rather than
+    truncated — a truncated round would keep its label and quietly become a lie.
     """
     parser = DemoParser(demo_path)
 
@@ -354,6 +283,7 @@ def parse_demo(
             "bomb_exploded",
             "round_start",
             "round_end",
+            "round_announce_match_start",
         ]
     )
 
@@ -364,6 +294,14 @@ def parse_demo(
     df_defuse = events_dict.get("bomb_defused", pd.DataFrame())
     df_death = events_dict.get("player_death", pd.DataFrame())
     df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
+    df_match_start = events_dict.get("round_announce_match_start", pd.DataFrame())
+
+    if not df_match_start.empty:
+        match_start_tick = int(df_match_start["tick"].max())
+    else:
+        raise MatchStartMissing(
+            f"[M:{match_id} G:{game_id}] Dropping game (no match_start_tick)."
+        )
 
     if not df_death.empty:
         missing_victim = df_death["user_steamid"].isna() | (
@@ -371,16 +309,30 @@ def parse_demo(
         )
         missing_count = missing_victim.sum()
         if missing_count > 0:
-            print(
+            logger.info(
                 f"[M:{match_id} G:{game_id}] Dropped {missing_count} deaths (no victim)"
             )
             df_death = df_death[~missing_victim].copy()
 
-    df_players = set(
-        pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
-    )
+    if not df_death.empty:
+        df_players = set(
+            pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
+        )
+    else:
+        raise ValueError(f"[M:{match_id} G:{game_id}] No players found in deaths")
 
     ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
+    unique_ticks = ticks.drop_duplicates(subset=["tick"]).sort_values("tick")
+    median_time_diff = unique_ticks["game_time"].diff().median()
+
+    if pd.isna(median_time_diff) or median_time_diff <= 0:
+        raise ValueError(f"[M:{match_id} G:{game_id}] can't measure tickrate.")
+
+    measured_tickrate = 1.0 / median_time_diff
+    if abs(measured_tickrate - TICKRATE) > 3:
+        raise ValueError(
+            f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured_tickrate:.4f}"
+        )
 
     if not df_bomb.empty and not df_explode.empty:
         explode_tick = df_explode.iloc[0]["tick"]
@@ -390,24 +342,27 @@ def parse_demo(
             measured = (explode_tick - plant_tick) / BOMB_TIME_SEC
             if abs(measured - TICKRATE) > 3:
                 raise ValueError(
-                    f"Tickrate mismatch: measured {measured}, expected {TICKRATE}"
+                    f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured}"
                 )
 
-    bounds = get_round_bounds(df_round_start, df_round_end)
+    bounds = get_round_bounds(
+        df_round_start, df_round_end, match_start_tick=match_start_tick
+    )
 
     if not df_death.empty and bounds:
         start_ticks = {b["start_tick"] for b in bounds}
         on_start = df_death["tick"].isin(start_ticks)
         on_start_count = on_start.sum()
         if on_start_count > 0:
-            print(
-                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths on start_tick"  # noqa: E501
+            logger.info(
+                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths start_tick"
             )
             df_death = df_death[~on_start].copy()
 
     snapshots = []
     events = []
-    rejected_rounds = []
+    rejected_rounds_tick = []
+    rejected_rounds_monotonic = []
     time_rejected_rounds = []
 
     for rnd in bounds:
@@ -435,7 +390,7 @@ def parse_demo(
         deaths_in_round = filter_by_tick(df_death, start_tick, end_tick)
 
         if round_ticks.empty:
-            rejected_rounds.append((game_id, id_round))
+            rejected_rounds_tick.append((game_id, id_round))
             continue
 
         dfs_to_concat = []
@@ -513,6 +468,12 @@ def parse_demo(
 
             players_alive = players_alive_att + players_alive_def
 
+            if players_alive == 0 and current_tick < end_tick:
+                raise ValueError(
+                    f"[M:{match_id} G:{game_id}] No players alive"
+                    f"at tick {current_tick} before round end."
+                )
+
             if players_alive > 10:
                 ttmp = current_players[current_players["side"] == "T"]
                 raise ValueError(
@@ -584,7 +545,7 @@ def parse_demo(
                 break
 
         if not is_monotonic:
-            rejected_rounds.append((game_id, id_round))
+            rejected_rounds_monotonic.append((game_id, id_round))
             continue
 
         snapshots.extend(snaps_per_round)
@@ -600,9 +561,15 @@ def parse_demo(
         )
         events.extend(round_new_events)
 
-    if rejected_rounds:
-        print(f"[M:{match_id} G:{game_id}] Rejected: {rejected_rounds}")
-    elif time_rejected_rounds:
-        print(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
+    if rejected_rounds_tick:
+        logger.info(
+            f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}"
+        )
+    if rejected_rounds_monotonic:
+        logger.info(
+            f"[M:{match_id} G:{game_id}] Rejected (mono): {rejected_rounds_monotonic}"
+        )
+    if time_rejected_rounds:
+        logger.info(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
 
     return snapshots, events
