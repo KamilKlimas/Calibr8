@@ -6,9 +6,37 @@ class NegativeAliveCounter(Exception):
     pass
 
 
+class UnresolvedFirstHalfAttacker(Exception):
+    pass
+
+
 SPIKE_TIMER_MS = 45000
 
 ROUND_TIMEOUT_MS = 100000
+
+
+def first_half_attacker(rounds):
+    attackers = set()
+    for round_obj in rounds:
+        if 0 <= round_obj["id"] <= 11 and round_obj["plant"]:
+            attackers.add(round_obj["plant"]["player"]["team"])
+
+    if len(attackers) != 1:
+        raise UnresolvedFirstHalfAttacker(
+            "Expected exactly one first half attacker, "
+            f"found {len(attackers)}: {attackers}"
+        )
+
+    return attackers.pop()
+
+
+def first_half_team_attacks(id_round):
+    if id_round <= 11:
+        return True
+    if id_round <= 23:
+        return False
+
+    return (id_round - 24) % 2 == 0
 
 
 def reconstruct_alive(round_kills, roster):

@@ -5,6 +5,9 @@ from winprob.adapters.valorant.timeline import (
     SPIKE_TIMER_MS,
     NegativeAliveCounter,
     RoundEndUnresolved,
+    UnresolvedFirstHalfAttacker,
+    first_half_attacker,
+    first_half_team_attacks,
     reconstruct_alive,
     resolve_round_end,
 )
@@ -155,3 +158,62 @@ def test_negative_alive_counter():
 
     with pytest.raises(NegativeAliveCounter):
         reconstruct_alive(kills, roster)
+
+
+def test_first_half():
+    assert first_half_team_attacks(0) is True
+    assert first_half_team_attacks(11) is True
+
+
+def test_second_half():
+    assert first_half_team_attacks(12) is False
+    assert first_half_team_attacks(23) is False
+
+
+def test_seams():
+    assert first_half_team_attacks(11) is True
+    assert first_half_team_attacks(12) is False
+    assert first_half_team_attacks(23) is False
+    assert first_half_team_attacks(24) is True
+
+
+def test_overtime():
+    assert first_half_team_attacks(24) is True
+    assert first_half_team_attacks(25) is False
+    assert first_half_team_attacks(26) is True
+    assert first_half_team_attacks(27) is False
+
+
+def test_extrapolation():
+    assert first_half_team_attacks(40) is True
+    assert first_half_team_attacks(41) is False
+
+
+def test_single_team_plants():
+    rounds = [
+        {"id": 0, "plant": None},
+        {"id": 4, "plant": {"player": {"team": "Blue"}}},
+        {"id": 11, "plant": {"player": {"team": "Blue"}}},
+        {"id": 12, "plant": {"player": {"team": "Red"}}},
+    ]
+    assert first_half_attacker(rounds) == "Blue"
+
+
+def test_zero_plants():
+    rounds = [
+        {"id": 0, "plant": None},
+        {"id": 7, "plant": None},
+        {"id": 11, "plant": None},
+    ]
+    with pytest.raises(UnresolvedFirstHalfAttacker):
+        first_half_attacker(rounds)
+
+
+def test_both_teams_plant():
+    rounds = [
+        {"id": 1, "plant": {"player": {"team": "Blue"}}},
+        {"id": 5, "plant": None},
+        {"id": 10, "plant": {"player": {"team": "Red"}}},
+    ]
+    with pytest.raises(UnresolvedFirstHalfAttacker):
+        first_half_attacker(rounds)
