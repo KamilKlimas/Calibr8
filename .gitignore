@@ -19,7 +19,8 @@ docs/
 notebooks/
 reports/
 logs/
-data/raw/
+data/raw/*
+!data/raw/manifest.csv
 
 *.egg-info/
 
