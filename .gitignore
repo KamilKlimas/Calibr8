@@ -29,7 +29,7 @@ data/raw/*
 data/dataset.parquet
 data/dataset_*.parquet
 
-models/
+models*/
 models_probe/
 
 scratch_*.png
