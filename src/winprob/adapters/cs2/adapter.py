@@ -167,6 +167,24 @@ def _get_steamid(row: pd.Series, col: str) -> str | None:
     return str(val)
 
 
+def has_monotonic_alive_count(snapshots: list[RoundSnapshot]) -> bool:
+    """Whether the number of living players never goes up across a round.
+
+    Nobody respawns mid-round, so a rising count means the snapshots describe
+    something other than one clean round - most often a window that still overlaps
+    the previous round, where the dead have not been reset yet. Rounds failing this
+    are dropped whole rather than truncated.
+    """
+    for previous, current in zip(snapshots, snapshots[1:], strict=False):
+        previous_alive = previous.players_alive_att + previous.players_alive_def
+        current_alive = current.players_alive_att + current.players_alive_def
+
+        if current_alive > previous_alive:
+            return False
+
+    return True
+
+
 def emit_events(
     match_id: int,
     game_id: int,
@@ -558,18 +576,7 @@ def parse_demo(
             step_dict_by_tick[current_tick] = step_idx
             step_idx += 1
 
-        is_monotonic = True
-        for i in range(1, len(snaps_per_round)):
-            prev = snaps_per_round[i - 1]
-            curr = snaps_per_round[i]
-            prev_alive = prev.players_alive_att + prev.players_alive_def
-            curr_alive = curr.players_alive_att + curr.players_alive_def
-
-            if curr_alive > prev_alive:
-                is_monotonic = False
-                break
-
-        if not is_monotonic:
+        if not has_monotonic_alive_count(snaps_per_round):
             rejected_rounds_monotonic.append((game_id, id_round))
             continue
 

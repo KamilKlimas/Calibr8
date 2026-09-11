@@ -34,3 +34,9 @@ models_probe/
 
 scratch_*.png
 *reliability*.png
+
+#Golden files for the parse_demo characterization test are TRACKED (65 KB).
+#Nothing ignores them today; keep the line below if a blanket *.parquet
+#rule is ever added. A negation cannot resurrect a file that sits inside
+#an ignored directory.
+!tests/golden/*.parquet
