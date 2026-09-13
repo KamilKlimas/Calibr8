@@ -4,6 +4,7 @@ names - stops here, so core/ never has to know which game the data came from.
 """
 
 import logging
+from dataclasses import dataclass
 from typing import Any, cast
 
 import pandas as pd
@@ -11,6 +12,7 @@ from demoparser2 import DemoParser
 
 from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
+from winprob.errors import InputRejected
 
 SIDE_BY_TEAM = {2: "T", 3: "CT"}
 """Raw `team_num` from the demo to CS2 side names."""
@@ -33,11 +35,71 @@ BOMB_TIME_SEC = 40
 ROUND_END_MARGIN_SEC = 5
 """Small margin for delay between round resolution and round_end."""
 
+TICK_COLUMNS = (
+    "game_time",
+    "is_alive",
+    "team_num",
+    "current_equip_value",
+    "is_coach_team",
+    "health",
+)
+"""Per-tick fields requested from the parser. Every one of them is read downstream."""
+
+DEMO_EVENTS = (
+    "player_death",
+    "bomb_planted",
+    "bomb_defused",
+    "bomb_exploded",
+    "round_start",
+    "round_freeze_end",
+    "round_end",
+    "round_announce_match_start",
+)
+"""Event types requested from the parser, and therefore all the adapter can see."""
+
 logger = logging.getLogger(__name__)
 
 
-class MatchStartMissing(ValueError):
+class MatchStartMissing(InputRejected):
     pass
+
+
+@dataclass(frozen=True)
+class DemoFrames:
+    """One demo, already split into one frame per requested event type."""
+
+    ticks: pd.DataFrame
+    round_start: pd.DataFrame
+    round_freeze_end: pd.DataFrame
+    round_end: pd.DataFrame
+    player_death: pd.DataFrame
+    bomb_planted: pd.DataFrame
+    bomb_defused: pd.DataFrame
+    bomb_exploded: pd.DataFrame
+    match_start: pd.DataFrame
+
+
+def load_demo_frames(demo_path: str) -> DemoFrames:
+    """Reads one demo. An event type the demo never recorded comes back empty."""
+    parser = DemoParser(demo_path)
+
+    ticks = parser.parse_ticks(list(TICK_COLUMNS))
+    events = dict(parser.parse_events(list(DEMO_EVENTS)))
+
+    def frame(event_type: str) -> pd.DataFrame:
+        return events.get(event_type, pd.DataFrame())
+
+    return DemoFrames(
+        ticks=ticks,
+        round_start=frame("round_start"),
+        round_freeze_end=frame("round_freeze_end"),
+        round_end=frame("round_end"),
+        player_death=frame("player_death"),
+        bomb_planted=frame("bomb_planted"),
+        bomb_defused=frame("bomb_defused"),
+        bomb_exploded=frame("bomb_exploded"),
+        match_start=frame("round_announce_match_start"),
+    )
 
 
 def time_ms(current_tick: int, start_tick: int) -> int:
@@ -168,13 +230,6 @@ def _get_steamid(row: pd.Series, col: str) -> str | None:
 
 
 def has_monotonic_alive_count(snapshots: list[RoundSnapshot]) -> bool:
-    """Whether the number of living players never goes up across a round.
-
-    Nobody respawns mid-round, so a rising count means the snapshots describe
-    something other than one clean round - most often a window that still overlaps
-    the previous round, where the dead have not been reset yet. Rounds failing this
-    are dropped whole rather than truncated.
-    """
     for previous, current in zip(snapshots, snapshots[1:], strict=False):
         previous_alive = previous.players_alive_att + previous.players_alive_def
         current_alive = current.players_alive_att + current.players_alive_def
@@ -296,51 +351,19 @@ def parse_demo(
 
     Samples one snapshot per game second between round bounds. Quality filters run
     per round, and a round that fails any of them is dropped whole rather than
-    truncated — a truncated round would keep its label and quietly become a lie.
+    truncated - a truncated round would keep its label and quietly become a lie.
     """
-    parser = DemoParser(demo_path)
+    frames = load_demo_frames(demo_path)
 
-    ticks = parser.parse_ticks(
-        [
-            "total_rounds_played",
-            "game_time",
-            "round_start_time",
-            "is_alive",
-            "team_num",
-            "current_equip_value",
-            "is_bomb_planted",
-            "time_until_next_phase_start",
-            "game_phase",
-            "is_coach_team",
-            "health",
-        ]
-    )
-
-    parsed_events = parser.parse_events(
-        [
-            "player_death",
-            "bomb_planted",
-            "bomb_defused",
-            "bomb_exploded",
-            "round_start",
-            "round_freeze_end",
-            "round_end",
-            "round_announce_match_start",
-        ]
-    )
-
-    events_dict = dict(parsed_events)
-    df_round_start = events_dict.get("round_start", pd.DataFrame())
-    df_round_freeze_end = events_dict.get(
-        "round_freeze_end",
-        pd.DataFrame(),
-    )
-    df_round_end = events_dict.get("round_end", pd.DataFrame())
-    df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
-    df_defuse = events_dict.get("bomb_defused", pd.DataFrame())
-    df_death = events_dict.get("player_death", pd.DataFrame())
-    df_explode = events_dict.get("bomb_exploded", pd.DataFrame())
-    df_match_start = events_dict.get("round_announce_match_start", pd.DataFrame())
+    ticks = frames.ticks
+    df_round_start = frames.round_start
+    df_round_freeze_end = frames.round_freeze_end
+    df_round_end = frames.round_end
+    df_bomb = frames.bomb_planted
+    df_defuse = frames.bomb_defused
+    df_death = frames.player_death
+    df_explode = frames.bomb_exploded
+    df_match_start = frames.match_start
 
     if not df_match_start.empty:
         match_start_tick = int(df_match_start["tick"].max())

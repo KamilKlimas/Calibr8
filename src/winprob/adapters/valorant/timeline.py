@@ -1,23 +1,25 @@
 from collections import Counter
-from typing import NamedTuple
+from typing import Any, NamedTuple
+
+from winprob.errors import EngineError, InputRejected
 
 
-class RoundEndUnresolved(Exception):
+class RoundEndUnresolved(InputRejected):
     pass
 
 
-class NegativeAliveCounter(Exception):
+class NegativeAliveCounter(EngineError):
     pass
 
 
-class UnresolvedFirstHalfAttacker(Exception):
+class UnresolvedFirstHalfAttacker(InputRejected):
     pass
 
 
 class AliveState(NamedTuple):
     t_ms: int
-    counts: dict
-    players: set
+    counts: dict[str, int]
+    players: set[str]
 
 
 ROUND_TIMEOUT_MS = 100000
@@ -27,7 +29,7 @@ ROUND_TIME_SEC = ROUND_TIMEOUT_MS // 1000
 SPIKE_TIMER_SEC = SPIKE_TIMER_MS // 1000
 
 
-def first_half_attacker(rounds):
+def first_half_attacker(rounds: list[dict[str, Any]]) -> str:
     attackers = set()
     for round_obj in rounds:
         if 0 <= round_obj["id"] <= 11 and round_obj["plant"]:
@@ -42,7 +44,7 @@ def first_half_attacker(rounds):
     return attackers.pop()
 
 
-def first_half_team_attacks(id_round):
+def first_half_team_attacks(id_round: int) -> bool:
     if id_round <= 11:
         return True
     if id_round <= 23:
@@ -51,8 +53,10 @@ def first_half_team_attacks(id_round):
     return (id_round - 24) % 2 == 0
 
 
-def reconstruct_alive(round_kills, player_map):
-
+def reconstruct_alive(
+    round_kills: list[dict[str, Any]],
+    player_map: dict[str, str],
+) -> list[AliveState]:
     alive_players = set(player_map.keys())
     counts = dict(Counter(player_map.values()))
     timeline = [AliveState(0, counts.copy(), alive_players.copy())]
@@ -91,7 +95,11 @@ def reconstruct_alive(round_kills, player_map):
     return timeline
 
 
-def resolve_round_end(round_obj, round_kills, player_map):
+def resolve_round_end(
+    round_obj: dict[str, Any],
+    round_kills: list[dict[str, Any]],
+    player_map: dict[str, str],
+) -> int:
     result = round_obj["result"].lower()
 
     if result == "defuse":

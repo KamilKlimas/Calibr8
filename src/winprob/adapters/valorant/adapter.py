@@ -1,5 +1,6 @@
 import logging
 from collections import Counter, defaultdict
+from typing import Any
 
 from winprob.adapters.valorant.timeline import (
     ROUND_TIME_SEC,
@@ -14,15 +15,18 @@ from winprob.adapters.valorant.timeline import (
 )
 from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
+from winprob.errors import EngineError, InputRejected
 
 logger = logging.getLogger(__name__)
 
 
-class UnexpectedRoster(Exception):
+class UnexpectedRoster(InputRejected):
     pass
 
 
-def build_roster(payload):
+def build_roster(
+    payload: dict[str, Any],
+) -> tuple[dict[str, int], dict[str, str]]:
     player_map = {}
 
     for player in payload["players"]:
@@ -50,7 +54,7 @@ def build_roster(payload):
     return counter, player_map
 
 
-def attacking_team(id_round, attacker_side, teams):
+def attacking_team(id_round: int, attacker_side: str, teams: set[str]) -> str:
     if first_half_team_attacks(id_round):
         return attacker_side
 
@@ -69,7 +73,7 @@ def alive_at(timeline: list[AliveState], t_ms: int) -> AliveState | None:
     return last_state
 
 
-def build_loadouts(round_obj):
+def build_loadouts(round_obj: dict[str, Any]) -> dict[str, int]:
     loadouts = {}
     for s in round_obj["stats"]:
         puuid = s["player"]["puuid"]
@@ -78,16 +82,16 @@ def build_loadouts(round_obj):
 
 
 def build_round_snapshots(
-    round_obj,
-    player_map,
-    att_team,
-    def_team,
-    timeline,
-    moments,
-    plant_time_ms,
-    id_match,
-    id_game,
-):
+    round_obj: dict[str, Any],
+    player_map: dict[str, str],
+    att_team: str,
+    def_team: str,
+    timeline: list[AliveState],
+    moments: list[int],
+    plant_time_ms: int | None,
+    id_match: int,
+    id_game: int,
+) -> list[RoundSnapshot]:
     attackers_won = round_obj["winning_team"] == att_team
     loadouts = build_loadouts(round_obj)
     snapshots = []
@@ -96,7 +100,7 @@ def build_round_snapshots(
         alive_state = alive_at(timeline, moment_ms)
 
         if alive_state is None:
-            raise RuntimeError(f"Failed to resolve alive state at {moment_ms} ms")
+            raise EngineError(f"Failed to resolve alive state at {moment_ms} ms")
 
         r_sec = moment_ms // 1000
 
@@ -140,7 +144,14 @@ def build_round_snapshots(
     return snapshots
 
 
-def build_round(round_obj, kills, player_map, attacker_side, id_match, id_game):
+def build_round(
+    round_obj: dict[str, Any],
+    kills: list[dict[str, Any]],
+    player_map: dict[str, str],
+    attacker_side: str,
+    id_match: int,
+    id_game: int,
+) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
     round_end_ms = resolve_round_end(round_obj, kills, player_map)
     timeline = reconstruct_alive(kills, player_map)
 
@@ -172,7 +183,12 @@ def build_round(round_obj, kills, player_map, attacker_side, id_match, id_game):
     return snapshots, events
 
 
-def build_moments(round_obj, kills, round_end_ms, plant_time_ms):
+def build_moments(
+    round_obj: dict[str, Any],
+    kills: list[dict[str, Any]],
+    round_end_ms: int,
+    plant_time_ms: int | None,
+) -> list[int]:
     moments = set()
 
     for t in range(0, round_end_ms + 1, 1000):
@@ -196,7 +212,15 @@ def build_moments(round_obj, kills, round_end_ms, plant_time_ms):
     return sorted(moments)
 
 
-def emit_events(round_obj, kills, moments, round_end_ms, att_team, id_match, id_game):
+def emit_events(
+    round_obj: dict[str, Any],
+    kills: list[dict[str, Any]],
+    moments: list[int],
+    round_end_ms: int,
+    att_team: str,
+    id_match: int,
+    id_game: int,
+) -> list[RoundEvent]:
     events = []
     time_index = {t: idx for idx, t in enumerate(moments)}
     id_round = round_obj["id"] + 1
@@ -278,7 +302,11 @@ def emit_events(round_obj, kills, moments, round_end_ms, att_team, id_match, id_
     return events
 
 
-def parse_match(payload, match_id, game_id):
+def parse_match(
+    payload: dict[str, Any],
+    match_id: int,
+    game_id: int,
+) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
     _, player_map = build_roster(payload)
     attacker_side = first_half_attacker(payload["rounds"])
 
