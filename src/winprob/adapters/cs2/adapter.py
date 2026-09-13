@@ -24,7 +24,10 @@ CANONICAL_SIDE_BY_TEAM = {
 """CS2 side names to the game-agnostic `Side` the core works in."""
 
 TICKRATE = 64
-"""Server ticks per second. Fixed for CS2, and measured per demo in `parse_demo`."""
+"""Server ticks per second. Fixed for CS2; `verify_tickrate` checks it per demo."""
+
+TICKRATE_TOLERANCE = 3
+"""How far a measured tickrate may drift from `TICKRATE` before a demo is rejected."""
 
 ROUND_TIME = 115
 """Seconds on the round clock before the objective is planted."""
@@ -64,6 +67,10 @@ class MatchStartMissing(InputRejected):
     pass
 
 
+class TickrateMismatch(InputRejected):
+    pass
+
+
 @dataclass(frozen=True)
 class DemoFrames:
     """One demo, already split into one frame per requested event type."""
@@ -100,6 +107,45 @@ def load_demo_frames(demo_path: str) -> DemoFrames:
         bomb_exploded=frame("bomb_exploded"),
         match_start=frame("round_announce_match_start"),
     )
+
+
+def resolve_match_start_tick(match_start: pd.DataFrame, *, label: str) -> int:
+    """Tick of the last `round_announce_match_start`. Raises `MatchStartMissing`."""
+    if match_start.empty:
+        raise MatchStartMissing(f"{label} Dropping game (no match_start_tick).")
+    return int(match_start["tick"].max())
+
+
+def verify_tickrate(
+    ticks: pd.DataFrame,
+    bomb_planted: pd.DataFrame,
+    bomb_exploded: pd.DataFrame,
+    *,
+    label: str,
+) -> None:
+    """Raises `TickrateMismatch` if the game clock or the bomb timer disagrees."""
+    unique_ticks = ticks.drop_duplicates(subset=["tick"]).sort_values("tick")
+    median_time_diff = unique_ticks["game_time"].diff().median()
+
+    if pd.isna(median_time_diff) or median_time_diff <= 0:
+        raise TickrateMismatch(f"{label} can't measure tickrate.")
+
+    measured_tickrate = 1.0 / median_time_diff
+    if abs(measured_tickrate - TICKRATE) > TICKRATE_TOLERANCE:
+        raise TickrateMismatch(f"{label} Tickrate mismatch:{measured_tickrate:.4f}")
+
+    if bomb_planted.empty or bomb_exploded.empty:
+        return
+
+    explode_tick = bomb_exploded.iloc[0]["tick"]
+    plants_before = bomb_planted[bomb_planted["tick"] < explode_tick]
+    if plants_before.empty:
+        return
+
+    plant_tick = plants_before.iloc[-1]["tick"]
+    measured = (explode_tick - plant_tick) / BOMB_TIME_SEC
+    if abs(measured - TICKRATE) > TICKRATE_TOLERANCE:
+        raise TickrateMismatch(f"{label} Tickrate mismatch:{measured}")
 
 
 def time_ms(current_tick: int, start_tick: int) -> int:
@@ -363,14 +409,9 @@ def parse_demo(
     df_defuse = frames.bomb_defused
     df_death = frames.player_death
     df_explode = frames.bomb_exploded
-    df_match_start = frames.match_start
 
-    if not df_match_start.empty:
-        match_start_tick = int(df_match_start["tick"].max())
-    else:
-        raise MatchStartMissing(
-            f"[M:{match_id} G:{game_id}] Dropping game (no match_start_tick)."
-        )
+    label = f"[M:{match_id} G:{game_id}]"
+    match_start_tick = resolve_match_start_tick(frames.match_start, label=label)
 
     if not df_death.empty:
         missing_victim = df_death["user_steamid"].isna() | (
@@ -391,28 +432,7 @@ def parse_demo(
         raise ValueError(f"[M:{match_id} G:{game_id}] No players found in deaths")
 
     ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
-    unique_ticks = ticks.drop_duplicates(subset=["tick"]).sort_values("tick")
-    median_time_diff = unique_ticks["game_time"].diff().median()
-
-    if pd.isna(median_time_diff) or median_time_diff <= 0:
-        raise ValueError(f"[M:{match_id} G:{game_id}] can't measure tickrate.")
-
-    measured_tickrate = 1.0 / median_time_diff
-    if abs(measured_tickrate - TICKRATE) > 3:
-        raise ValueError(
-            f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured_tickrate:.4f}"
-        )
-
-    if not df_bomb.empty and not df_explode.empty:
-        explode_tick = df_explode.iloc[0]["tick"]
-        plants_before = df_bomb[df_bomb["tick"] < explode_tick]
-        if not plants_before.empty:
-            plant_tick = plants_before.iloc[-1]["tick"]
-            measured = (explode_tick - plant_tick) / BOMB_TIME_SEC
-            if abs(measured - TICKRATE) > 3:
-                raise ValueError(
-                    f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured}"
-                )
+    verify_tickrate(ticks, df_bomb, df_explode, label=label)
 
     (
         bounds,
