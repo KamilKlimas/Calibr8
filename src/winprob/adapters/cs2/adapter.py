@@ -30,8 +30,8 @@ ROUND_TIME = 115
 BOMB_TIME_SEC = 40
 """Seconds the bomb ticks down after being planted."""
 
-FREEZE_BUFOR = 60
-"""Tolerance added to the round-length filter. Not a real game value."""
+ROUND_END_MARGIN_SEC = 5
+"""Small margin for delay between round resolution and round_end."""
 
 logger = logging.getLogger(__name__)
 
@@ -52,49 +52,72 @@ def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataF
 
 def get_round_bounds(
     df_round_start: pd.DataFrame,
+    df_round_freeze_end: pd.DataFrame,
     df_round_end: pd.DataFrame,
     match_start_tick: int | None = None,
-) -> list[dict[str, Any]]:
-    """Pairs each round_start tick with its round_end.
+) -> tuple[list[dict[str, Any]], list[tuple[int, int]], int]:
+    """Pairs round_start, round_freeze_end and round_end events.
 
     id_round is a running counter over round_start events, not the round number the
-    game shows: warmups and restarts shift it. Rounds whose round_end is missing or
-    NaN are dropped.
+    game shows: warmups and restarts shift it. Rounds with missing or invalid bounds
+    are dropped. The first round_freeze_end candidate is used; callers can inspect
+    the returned count of rounds with multiple candidates.
     """
 
     bounds = []
+    missing_freeze_end_rounds = []
+    multiple_freeze_end_rounds = 0
 
     for _, end_row in df_round_end.iterrows():
-        end_tick = end_row["tick"]
+        end_tick = int(end_row["tick"])
         starts_before = df_round_start[df_round_start["tick"] < end_tick]
         winner = end_row["winner"]
+
         if starts_before.empty or pd.isna(winner):
             continue
 
         if winner not in ("T", "CT"):
             raise ValueError(f"Unexpected winner value: {winner}")
 
-        start_tick = starts_before.iloc[-1]["tick"]
+        start_tick = int(starts_before.iloc[-1]["tick"])
+        id_round = len(starts_before)
+
+        freeze_end_candidates = df_round_freeze_end[
+            (df_round_freeze_end["tick"] > start_tick)
+            & (df_round_freeze_end["tick"] < end_tick)
+        ]
+
+        if freeze_end_candidates.empty:
+            missing_freeze_end_rounds.append((id_round, start_tick))
+            continue
+
+        if len(freeze_end_candidates) > 1:
+            multiple_freeze_end_rounds += 1
+
+        freeze_end_tick = int(freeze_end_candidates.iloc[0]["tick"])
 
         bounds.append(
             {
-                "id_round": len(starts_before),
+                "id_round": id_round,
                 "start_tick": start_tick,
+                "freeze_end_tick": freeze_end_tick,
                 "end_tick": end_tick,
                 "winner": winner,
             }
         )
+
     if match_start_tick is not None:
         n = len(df_round_start[df_round_start["tick"] < match_start_tick])
 
         filtered_bounds = []
-        for b in bounds:
-            if b["id_round"] >= n:
-                b["id_round"] -= n - 1
-                filtered_bounds.append(b)
+        for bound in bounds:
+            if bound["id_round"] >= n:
+                bound["id_round"] -= n - 1
+                filtered_bounds.append(bound)
+
         bounds = filtered_bounds
 
-    return bounds
+    return bounds, missing_freeze_end_rounds, multiple_freeze_end_rounds
 
 
 def build_side_map(
@@ -144,12 +167,30 @@ def _get_steamid(row: pd.Series, col: str) -> str | None:
     return str(val)
 
 
+def has_monotonic_alive_count(snapshots: list[RoundSnapshot]) -> bool:
+    """Whether the number of living players never goes up across a round.
+
+    Nobody respawns mid-round, so a rising count means the snapshots describe
+    something other than one clean round - most often a window that still overlaps
+    the previous round, where the dead have not been reset yet. Rounds failing this
+    are dropped whole rather than truncated.
+    """
+    for previous, current in zip(snapshots, snapshots[1:], strict=False):
+        previous_alive = previous.players_alive_att + previous.players_alive_def
+        current_alive = current.players_alive_att + current.players_alive_def
+
+        if current_alive > previous_alive:
+            return False
+
+    return True
+
+
 def emit_events(
     match_id: int,
     game_id: int,
     id_round: int,
     round_events: pd.DataFrame,
-    start_tick: int,
+    freeze_end_tick: int,
     step_dict_by_tick: dict[int, int],
     player_side_map: dict[str, Side],
 ) -> list[RoundEvent]:
@@ -164,7 +205,7 @@ def emit_events(
     for _, row in round_events.iterrows():
         tick = row["tick"]
         raw_type = row.get("event_type")
-        round_time_ms = time_ms(tick, start_tick)
+        round_time_ms = time_ms(tick, freeze_end_tick)
 
         if tick not in step_dict_by_tick:
             anomalies.append(
@@ -282,6 +323,7 @@ def parse_demo(
             "bomb_defused",
             "bomb_exploded",
             "round_start",
+            "round_freeze_end",
             "round_end",
             "round_announce_match_start",
         ]
@@ -289,6 +331,10 @@ def parse_demo(
 
     events_dict = dict(parsed_events)
     df_round_start = events_dict.get("round_start", pd.DataFrame())
+    df_round_freeze_end = events_dict.get(
+        "round_freeze_end",
+        pd.DataFrame(),
+    )
     df_round_end = events_dict.get("round_end", pd.DataFrame())
     df_bomb = events_dict.get("bomb_planted", pd.DataFrame())
     df_defuse = events_dict.get("bomb_defused", pd.DataFrame())
@@ -345,19 +391,16 @@ def parse_demo(
                     f"[M:{match_id} G:{game_id}] Tickrate mismatch:{measured}"
                 )
 
-    bounds = get_round_bounds(
-        df_round_start, df_round_end, match_start_tick=match_start_tick
+    (
+        bounds,
+        missing_freeze_end_rounds,
+        multiple_freeze_end_rounds,
+    ) = get_round_bounds(
+        df_round_start,
+        df_round_freeze_end,
+        df_round_end,
+        match_start_tick=match_start_tick,
     )
-
-    if not df_death.empty and bounds:
-        start_ticks = {b["start_tick"] for b in bounds}
-        on_start = df_death["tick"].isin(start_ticks)
-        on_start_count = on_start.sum()
-        if on_start_count > 0:
-            logger.info(
-                f"[M:{match_id} G:{game_id}] Dropped {on_start_count} deaths start_tick"
-            )
-            df_death = df_death[~on_start].copy()
 
     snapshots = []
     events = []
@@ -366,28 +409,28 @@ def parse_demo(
     time_rejected_rounds = []
 
     for rnd in bounds:
-        start_tick = rnd["start_tick"]
+        freeze_end_tick = rnd["freeze_end_tick"]
         end_tick = rnd["end_tick"]
         id_round = rnd["id_round"]
         attackers_won = rnd["winner"] == "T"
 
-        bomb_plants = filter_by_tick(df_bomb, start_tick, end_tick)
+        bomb_plants = filter_by_tick(df_bomb, freeze_end_tick, end_tick)
         bomb_plant_tick = (
             int(bomb_plants.iloc[0]["tick"]) if not bomb_plants.empty else None
         )
 
-        bomb_defuses = filter_by_tick(df_defuse, start_tick, end_tick)
+        bomb_defuses = filter_by_tick(df_defuse, freeze_end_tick, end_tick)
         bomb_defuse_tick = (
             int(bomb_defuses.iloc[0]["tick"]) if not bomb_defuses.empty else None
         )
 
-        bomb_explodes = filter_by_tick(df_explode, start_tick, end_tick)
+        bomb_explodes = filter_by_tick(df_explode, freeze_end_tick, end_tick)
         bomb_explode_tick = (
             int(bomb_explodes.iloc[0]["tick"]) if not bomb_explodes.empty else None
         )
 
-        round_ticks = filter_by_tick(ticks, start_tick, end_tick)
-        deaths_in_round = filter_by_tick(df_death, start_tick, end_tick)
+        round_ticks = filter_by_tick(ticks, freeze_end_tick, end_tick)
+        deaths_in_round = filter_by_tick(df_death, freeze_end_tick, end_tick)
 
         if round_ticks.empty:
             rejected_rounds_tick.append((game_id, id_round))
@@ -413,15 +456,15 @@ def parse_demo(
                 columns=["tick", "event_type", "attacker_steamid", "user_steamid"]
             )
 
-        round_time = time_ms(end_tick, start_tick) // 1000
+        round_time = time_ms(end_tick, freeze_end_tick) // 1000
 
-        if round_time > ROUND_TIME + BOMB_TIME_SEC + FREEZE_BUFOR:
+        if round_time > (ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC):
             time_rejected_rounds.append((game_id, id_round))
             continue
 
         side_map = build_side_map(round_ticks, df_players)
 
-        second_moments = list(range(int(start_tick), int(end_tick), TICKRATE))
+        second_moments = list(range(int(freeze_end_tick), int(end_tick), TICKRATE))
         event_ticks = deaths_in_round["tick"].tolist()
 
         if bomb_plant_tick is not None:
@@ -439,8 +482,8 @@ def parse_demo(
         snaps_per_round = []
 
         for current_tick in moments:
-            r_sec = time_ms(current_tick, start_tick) // 1000
-            round_time_ms = time_ms(current_tick, start_tick)
+            r_sec = time_ms(current_tick, freeze_end_tick) // 1000
+            round_time_ms = time_ms(current_tick, freeze_end_tick)
 
             current_players = round_ticks[round_ticks["tick"] == current_tick]
 
@@ -507,7 +550,7 @@ def parse_demo(
                 post_plant = 0
             else:
                 pre_plant = 0
-                plant_r_sec = (bomb_plant_tick - start_tick) // TICKRATE
+                plant_r_sec = (bomb_plant_tick - freeze_end_tick) // TICKRATE
                 post_plant = max(0, BOMB_TIME_SEC - (r_sec - plant_r_sec))
 
             snap = RoundSnapshot(
@@ -533,18 +576,7 @@ def parse_demo(
             step_dict_by_tick[current_tick] = step_idx
             step_idx += 1
 
-        is_monotonic = True
-        for i in range(1, len(snaps_per_round)):
-            prev = snaps_per_round[i - 1]
-            curr = snaps_per_round[i]
-            prev_alive = prev.players_alive_att + prev.players_alive_def
-            curr_alive = curr.players_alive_att + curr.players_alive_def
-
-            if curr_alive > prev_alive:
-                is_monotonic = False
-                break
-
-        if not is_monotonic:
+        if not has_monotonic_alive_count(snaps_per_round):
             rejected_rounds_monotonic.append((game_id, id_round))
             continue
 
@@ -555,12 +587,22 @@ def parse_demo(
             game_id=game_id,
             id_round=id_round,
             round_events=round_events_df,
-            start_tick=start_tick,
+            freeze_end_tick=freeze_end_tick,
             step_dict_by_tick=step_dict_by_tick,
             player_side_map=side_map,
         )
         events.extend(round_new_events)
 
+    if missing_freeze_end_rounds:
+        logger.info(
+            f"[M:{match_id} G:{game_id}] "
+            f"Rejected (missing round_freeze_end): "
+            f"{missing_freeze_end_rounds}"
+        )
+    logger.info(
+        f"[M:{match_id} G:{game_id}] Rounds with multiple "
+        f"round_freeze_end candidates: {multiple_freeze_end_rounds}"
+    )
     if rejected_rounds_tick:
         logger.info(
             f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}"

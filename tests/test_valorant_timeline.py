@@ -3,7 +3,6 @@ import pytest
 from winprob.adapters.valorant.timeline import (
     ROUND_TIMEOUT_MS,
     SPIKE_TIMER_MS,
-    NegativeAliveCounter,
     RoundEndUnresolved,
     UnresolvedFirstHalfAttacker,
     first_half_attacker,
@@ -13,8 +12,14 @@ from winprob.adapters.valorant.timeline import (
 )
 
 
+def get_standard_player_map():
+    pm = {f"b{i}": "Blue" for i in range(5)}
+    pm.update({f"r{i}": "Red" for i in range(5)})
+    return pm
+
+
 def test_standard_elimination():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
     kills = [
         {
             "time_in_round_in_ms": (i + 1) * 1000,
@@ -26,15 +31,15 @@ def test_standard_elimination():
     ]
     round_obj = {"result": "elimination"}
 
-    timeline = reconstruct_alive(kills, roster)
+    timeline = reconstruct_alive(kills, player_map)
 
     assert len(timeline) == 6
-    assert timeline[-1][1]["Red"] == 0
-    assert resolve_round_end(round_obj, kills, roster) == 5000
+    assert timeline[-1].counts["Red"] == 0
+    assert resolve_round_end(round_obj, kills, player_map) == 5000
 
 
 def test_sage_revive():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
     kills = [
         {
             "time_in_round_in_ms": 1000,
@@ -56,14 +61,14 @@ def test_sage_revive():
         },
     ]
 
-    timeline = reconstruct_alive(kills, roster)
-    red_counts = [state["Red"] for _, state in timeline]
+    timeline = reconstruct_alive(kills, player_map)
+    red_counts = [state.counts["Red"] for state in timeline]
 
     assert red_counts == [5, 4, 5, 5, 4]
 
 
 def test_clove_self_revive():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
     kills = [
         {
             "time_in_round_in_ms": (i + 1) * 1000,
@@ -82,16 +87,20 @@ def test_clove_self_revive():
         }
     )
 
-    timeline = reconstruct_alive(kills, roster)
+    timeline = reconstruct_alive(kills, player_map)
     round_obj = {"result": "elimination"}
 
-    assert timeline[-2] == (6000, {"Blue": 5, "Red": 1})
-    assert timeline[-1] == (6000, {"Blue": 5, "Red": 0})
-    assert resolve_round_end(round_obj, kills, roster) == 6000
+    assert timeline[-2].t_ms == 6000
+    assert timeline[-2].counts == {"Blue": 5, "Red": 1}
+
+    assert timeline[-1].t_ms == 6000
+    assert timeline[-1].counts == {"Blue": 5, "Red": 0}
+
+    assert resolve_round_end(round_obj, kills, player_map) == 6000
 
 
 def test_post_death_ability_kill():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
     kills = [
         {
             "time_in_round_in_ms": 1000,
@@ -107,57 +116,36 @@ def test_post_death_ability_kill():
         },
     ]
 
-    timeline = reconstruct_alive(kills, roster)
-    red_counts = [state["Red"] for _, state in timeline]
+    timeline = reconstruct_alive(kills, player_map)
+    red_counts = [state.counts["Red"] for state in timeline]
 
     assert red_counts == [5, 4, 4]
 
 
 def test_error_branches():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
 
     with pytest.raises(RoundEndUnresolved):
-        resolve_round_end({"result": "invalid_result"}, [], roster)
+        resolve_round_end({"result": "invalid_result"}, [], player_map)
 
     with pytest.raises(RoundEndUnresolved):
-        resolve_round_end({"result": "elimination"}, [], roster)
+        resolve_round_end({"result": "elimination"}, [], player_map)
 
 
 def test_other_win_conditions():
-    roster = {"Blue": 5, "Red": 5}
+    player_map = get_standard_player_map()
     kills = []
 
     defuse_obj = {"result": "defuse", "defuse": {"round_time_in_ms": 42000}}
-    assert resolve_round_end(defuse_obj, kills, roster) == 42000
+    assert resolve_round_end(defuse_obj, kills, player_map) == 42000
 
     detonate_obj = {"result": "detonate", "plant": {"round_time_in_ms": 30000}}
-    assert resolve_round_end(detonate_obj, kills, roster) == 30000 + 45000
+    assert resolve_round_end(detonate_obj, kills, player_map) == 30000 + 45000
     assert SPIKE_TIMER_MS == 45000
 
     timeout_obj = {"result": ""}
-    assert resolve_round_end(timeout_obj, kills, roster) == 100000
+    assert resolve_round_end(timeout_obj, kills, player_map) == 100000
     assert ROUND_TIMEOUT_MS == 100000
-
-
-def test_negative_alive_counter():
-    roster = {"Blue": 5, "Red": 1}
-    kills = [
-        {
-            "time_in_round_in_ms": 1000,
-            "killer": {"puuid": "b1", "team": "Blue"},
-            "victim": {"puuid": "r1", "team": "Red"},
-            "weapon": {"type": "Weapon"},
-        },
-        {
-            "time_in_round_in_ms": 2000,
-            "killer": {"puuid": "b1", "team": "Blue"},
-            "victim": {"puuid": "r2", "team": "Red"},
-            "weapon": {"type": "Weapon"},
-        },
-    ]
-
-    with pytest.raises(NegativeAliveCounter):
-        reconstruct_alive(kills, roster)
 
 
 def test_first_half():

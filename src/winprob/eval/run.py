@@ -14,7 +14,7 @@ from winprob.paths import REPORTS_DIR
 
 def evaluate_baseline(
     df: pd.DataFrame,
-    n_splits: int = 6,
+    n_splits: int = 5,
 ) -> tuple[dict[str, float], pd.Series, pd.Series]:
     all_true = []
     all_prob = []
@@ -87,7 +87,7 @@ def evaluate_model(
 
 def evaluate_model_calibrated(
     df: pd.DataFrame,
-    n_splits: int = 6,
+    n_splits: int = 5,
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_calibrated_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:

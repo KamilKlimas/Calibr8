@@ -41,3 +41,8 @@ DEMO_DIR = _resolve_dir("WINPROB_DEMO_DIR", "demo", PROJECT_ROOT)
 MODELS_DIR = _resolve_dir("WINPROB_MODELS_DIR", "models", PROJECT_ROOT)
 REPORTS_DIR = _resolve_dir("WINPROB_REPORTS_DIR", "reports", PROJECT_ROOT)
 LOGS_DIR = _resolve_dir("WINPROB_LOGS_DIR", "logs", PROJECT_ROOT)
+RAW_MATCHES_DIR = _resolve_dir(
+    "WINPROB_RAW_MATCHES_DIR",
+    "data/raw/matches",
+    PROJECT_ROOT,
+)

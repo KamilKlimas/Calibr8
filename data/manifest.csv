@@ -20,7 +20,7 @@ tyloo-vs-9z-m3-inferno.dem;6;18;XSE Pro League Guangzhou 2026;tyloo;9z;inferno
 arch-vs-fire-flux-m1-mirage.dem;7;19;ESEA Advanced Season 57 Europe;arch;fire-flux;mirage
 arch-vs-fire-flux-m2-dust2.dem;7;20;ESEA Advanced Season 57 Europe;arch;fire-flux;dust2
 arch-vs-fire-flux-m3-anubis.dem;7;21;ESEA Advanced Season 57 Europe;arch;fire-flux;anubis
-club-333-vs-chicken-coop-m1-inferno.dem;8;22;ESEA Advanced Season 57 North America;club 333;chicken  coop;inferno
+club-333-vs-chicken-coop-m1-inferno.dem;8;22;ESEA Advanced Season 57 North America;club 333;chicken coop;inferno
 club-333-vs-chicken-coop-m2-dust2.dem;8;23;ESEA Advanced Season 57 North America;club 333;chicken coop;dust2
 infurity-vs-vanirquick-m1-nuke.dem;9;24;Komplett League Spring 2026 Finals;infurity;vanirquick;nuke
 infurity-vs-vanirquick-m2-inferno.dem;9;25;Komplett League Spring 2026 Finals;infurity;vanirquick;inferno
@@ -41,3 +41,69 @@ the-last-resort-vs-dripmen-m1-ancient.dem;15;39;UKIC Masters Summer 2026 Finals;
 the-last-resort-vs-dripmen-m2-overpass.dem;15;40;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;overpass
 the-last-resort-vs-dripmen-m3-nuke.dem;15;41;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;nuke
 the-last-resort-vs-dripmen-m4-inferno.dem;15;42;UKIC Masters Summer 2026 Finals;the-last-resort;dripmen;inferno
+3dmax-vs-mouz-m1-dust2.dem;16;43;BLAST Bounty 2026 Season 2 Finals;3dmax;mouz;dust2
+3dmax-vs-mouz-m2-nuke.dem;16;44;BLAST Bounty 2026 Season 2 Finals;3dmax;mouz;nuke
+3dmax-vs-mouz-m3-inferno.dem;16;45;BLAST Bounty 2026 Season 2 Finals;3dmax;mouz;inferno
+astralis-vs-mouz-m1-ancient.dem;17;46;BLAST Bounty 2026 Season 2 Finals;astralis;mouz;ancient
+astralis-vs-mouz-m2-mirage.dem;17;47;BLAST Bounty 2026 Season 2 Finals;astralis;mouz;mirage
+astralis-vs-mouz-m3-dust2.dem;17;48;BLAST Bounty 2026 Season 2 Finals;astralis;mouz;dust2
+astralis-vs-spirit-m1-dust2-p1.dem;18;49;ESL Pro League Season 23 Finals;astralis;spirit;dust2
+astralis-vs-spirit-m1-dust2-p2.dem;18;50;ESL Pro League Season 23 Finals;astralis;spirit;dust2
+astralis-vs-spirit-m2-ancient.dem;18;51;ESL Pro League Season 23 Finals;astralis;spirit;ancient
+aurora-vs-astralis-m1-nuke.dem;19;52;ESL Pro League Season 23 Finals;aurora;astralis;nuke
+aurora-vs-astralis-m2-dust2.dem;19;53;ESL Pro League Season 23 Finals;aurora;astralis;dust2
+aurora-vs-astralis-m3-inferno.dem;19;54;ESL Pro League Season 23 Finals;aurora;astralis;inferno
+faze-vs-spirit-m1-dust2.dem;20;55;BLAST Bounty 2026 Season 2 Finals;faze;spirit;dust2
+faze-vs-spirit-m2-cache.dem;20;56;BLAST Bounty 2026 Season 2 Finals;faze;spirit;cache
+faze-vs-spirit-m3-anubis.dem;20;57;BLAST Bounty 2026 Season 2 Finals;faze;spirit;anubis
+faze-vs-the-mongolz-m1-nuke.dem;21;58;BLAST Bounty 2026 Season 2 Finals;faze;the-mongolz;nuke
+faze-vs-the-mongolz-m2-mirage.dem;21;59;BLAST Bounty 2026 Season 2 Finals;faze;the-mongolz;mirage
+faze-vs-the-mongolz-m3-ancient.dem;21;60;BLAST Bounty 2026 Season 2 Finals;faze;the-mongolz;ancient
+fury-vs-animus-victoria-m1-nuke.dem;22;61;DFRAG Open Series 2;fury;animus-victoria;nuke
+fury-vs-animus-victoria-m2-train.dem;22;62;DFRAG Open Series 2;fury;animus-victoria;train
+fury-vs-animus-victoria-m3-ancient.dem;22;63;DFRAG Open Series 2;fury;animus-victoria;ancient
+fut-vs-astralis-m1-dust2.dem;23;64;ESL Pro League Season 23 Finals;fut;astralis;dust2
+fut-vs-astralis-m2-ancient.dem;23;65;ESL Pro League Season 23 Finals;fut;astralis;ancient
+fut-vs-astralis-m3-overpass.dem;23;66;ESL Pro League Season 23 Finals;fut;astralis;overpass
+ground-zero-vs-fury-m1-ancient.dem;24;67;DFRAG Open Series 2;ground-zero;fury;ancient
+ground-zero-vs-fury-m2-inferno.dem;24;68;DFRAG Open Series 2;ground-zero;fury;inferno
+ground-zero-vs-fury-m3-dust2.dem;24;69;DFRAG Open Series 2;ground-zero;fury;dust2
+ground-zero-vs-rooster-m1-inferno.dem;25;70;DFRAG Open Series 2;ground-zero;rooster;inferno
+ground-zero-vs-rooster-m2-mirage.dem;25;71;DFRAG Open Series 2;ground-zero;rooster;mirage
+ks-vs-mana-m1-dust2.dem;26;72;XP Game Fest 2025;ks;mana;dust2
+ks-vs-mana-m2-ancient.dem;26;73;XP Game Fest 2025;ks;mana;ancient
+legacy-vs-aurora-m1-dust2.dem;27;74;ESL Pro League Season 23 Finals;legacy;aurora;dust2
+legacy-vs-aurora-m2-overpass-p1.dem;27;75;ESL Pro League Season 23 Finals;legacy;aurora;overpass
+legacy-vs-aurora-m2-overpass-p2.dem;27;76;ESL Pro League Season 23 Finals;legacy;aurora;overpass
+legacy-vs-aurora-m3-inferno.dem;27;77;ESL Pro League Season 23 Finals;legacy;aurora;inferno
+liquid-vs-spirit-m1-dust2.dem;28;78;BLAST Bounty 2026 Season 2 Finals;liquid;spirit;dust2
+liquid-vs-spirit-m2-anubis.dem;28;79;BLAST Bounty 2026 Season 2 Finals;liquid;spirit;anubis
+mindfreak-vs-thunder-downunder-m1-dust2.dem;29;80;DFRAG Open Series 2;mindfreak;thunder-downunder;dust2
+mindfreak-vs-thunder-downunder-m2-nuke.dem;29;81;DFRAG Open Series 2;mindfreak;thunder-downunder;nuke
+mindfreak-vs-thunder-downunder-m3-inferno.dem;29;82;DFRAG Open Series 2;mindfreak;thunder-downunder;inferno
+mouz-vs-fut-m1-dust2.dem;30;83;ESL Pro League Season 23 Finals;mouz;fut;dust2
+mouz-vs-fut-m2-overpass.dem;30;84;ESL Pro League Season 23 Finals;mouz;fut;overpass
+mouz-vs-fut-m3-mirage.dem;30;85;ESL Pro League Season 23 Finals;mouz;fut;mirage
+natus-vincere-vs-aurora-m1-mirage.dem;31;86;ESL Pro League Season 23 Finals;natus-vincere;aurora;mirage
+natus-vincere-vs-aurora-m2-anubis.dem;31;87;ESL Pro League Season 23 Finals;natus-vincere;aurora;anubis
+natus-vincere-vs-aurora-m3-nuke-p1.dem;31;88;ESL Pro League Season 23 Finals;natus-vincere;aurora;nuke
+natus-vincere-vs-aurora-m3-nuke-p2.dem;31;89;ESL Pro League Season 23 Finals;natus-vincere;aurora;nuke
+natus-vincere-vs-aurora-m4-dust2.dem;31;90;ESL Pro League Season 23 Finals;natus-vincere;aurora;dust2
+natus-vincere-vs-fut-m1-mirage.dem;32;91;ESL Pro League Season 23 Finals;natus-vincere;fut;mirage
+natus-vincere-vs-fut-m2-ancient.dem;32;92;ESL Pro League Season 23 Finals;natus-vincere;fut;ancient
+natus-vincere-vs-fut-m3-dust2.dem;32;93;ESL Pro League Season 23 Finals;natus-vincere;fut;dust2
+pain-vs-astralis-m1-nuke.dem;33;94;BLAST Bounty 2026 Season 2 Finals;pain;astralis;nuke
+pain-vs-astralis-m2-inferno.dem;33;95;BLAST Bounty 2026 Season 2 Finals;pain;astralis;inferno
+pain-vs-astralis-m3-mirage.dem;33;96;BLAST Bounty 2026 Season 2 Finals;pain;astralis;mirage
+rooster-vs-animus-victoria-m1-overpass.dem;34;97;DFRAG Open Series 2;rooster;animus-victoria;overpass
+rooster-vs-animus-victoria-m2-mirage.dem;34;98;DFRAG Open Series 2;rooster;animus-victoria;mirage
+spirit-vs-mouz-m1-dust2.dem;35;99;BLAST Bounty 2026 Season 2 Finals;spirit;mouz;dust2
+spirit-vs-mouz-m2-mirage.dem;35;100;BLAST Bounty 2026 Season 2 Finals;spirit;mouz;mirage
+spirit-vs-mouz-m3-ancient.dem;35;101;BLAST Bounty 2026 Season 2 Finals;spirit;mouz;ancient
+spirit-vs-mouz-m4-nuke.dem;35;102;BLAST Bounty 2026 Season 2 Finals;spirit;mouz;nuke
+the-mongolz-vs-natus-vincere-m1-ancient.dem;36;103;ESL Pro League Season 23 Finals;the-mongolz;natus-vincere;ancient
+the-mongolz-vs-natus-vincere-m2-mirage.dem;36;104;ESL Pro League Season 23 Finals;the-mongolz;natus-vincere;mirage
+thunder-downunder-vs-mindfreak-m1-dust2.dem;37;105;DFRAG Open Series 2;thunder-downunder;mindfreak;dust2
+thunder-downunder-vs-mindfreak-m2-nuke.dem;37;106;DFRAG Open Series 2;thunder-downunder;mindfreak;nuke
+thunder-downunder-vs-rooster-m1-overpass.dem;38;107;DFRAG Open Series 2;thunder-downunder;rooster;overpass
+thunder-downunder-vs-rooster-m2-inferno.dem;38;108;DFRAG Open Series 2;thunder-downunder;rooster;inferno
