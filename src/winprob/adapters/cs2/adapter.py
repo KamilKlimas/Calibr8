@@ -4,7 +4,7 @@ names - stops here, so core/ never has to know which game the data came from.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import pandas as pd
@@ -71,6 +71,10 @@ class TickrateMismatch(InputRejected):
     pass
 
 
+class NoPlayersFound(InputRejected):
+    pass
+
+
 @dataclass(frozen=True)
 class DemoFrames:
     """One demo, already split into one frame per requested event type."""
@@ -84,6 +88,37 @@ class DemoFrames:
     bomb_defused: pd.DataFrame
     bomb_exploded: pd.DataFrame
     match_start: pd.DataFrame
+
+
+@dataclass
+class RejectionReport:
+    """What parse_demo dropped from one demo, and why."""
+
+    deaths_without_victim: int = 0
+    missing_freeze_end: list[tuple[int, int]] = field(default_factory=list)
+    multiple_freeze_end_candidates: int = 0
+    empty_ticks: list[tuple[int, int]] = field(default_factory=list)
+    too_long: list[tuple[int, int]] = field(default_factory=list)
+    non_monotonic: list[tuple[int, int]] = field(default_factory=list)
+
+    def log(self, label: str) -> None:
+        """Logs each reason that has rejections. Dropped deaths are logged earlier."""
+        if self.missing_freeze_end:
+            logger.info(
+                f"{label} Rejected (missing round_freeze_end): "
+                f"{self.missing_freeze_end}"
+            )
+        if self.multiple_freeze_end_candidates:
+            logger.info(
+                f"{label} Rounds with multiple round_freeze_end candidates: "
+                f"{self.multiple_freeze_end_candidates}"
+            )
+        if self.empty_ticks:
+            logger.info(f"{label} Rejected (tick): {self.empty_ticks}")
+        if self.non_monotonic:
+            logger.info(f"{label} Rejected (mono): {self.non_monotonic}")
+        if self.too_long:
+            logger.info(f"{label} Time rejected: {self.too_long}")
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
@@ -146,6 +181,26 @@ def verify_tickrate(
     measured = (explode_tick - plant_tick) / BOMB_TIME_SEC
     if abs(measured - TICKRATE) > TICKRATE_TOLERANCE:
         raise TickrateMismatch(f"{label} Tickrate mismatch:{measured}")
+
+
+def drop_deaths_without_victim(deaths: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Deaths with a missing or empty victim removed, and how many there were."""
+    if deaths.empty:
+        return deaths, 0
+
+    missing_victim = deaths["user_steamid"].isna() | (deaths["user_steamid"] == "")
+    missing_count = int(missing_victim.sum())
+    if missing_count == 0:
+        return deaths, 0
+    return deaths[~missing_victim].copy(), missing_count
+
+
+def collect_real_players(deaths: pd.DataFrame, *, label: str) -> set[str]:
+    """Everyone who killed or died. Raises `NoPlayersFound` when nobody did."""
+    if deaths.empty:
+        raise NoPlayersFound(f"{label} No players found in deaths")
+    players = pd.concat([deaths["user_steamid"], deaths["attacker_steamid"]])
+    return set(players.unique())
 
 
 def time_ms(current_tick: int, start_tick: int) -> int:
@@ -413,31 +468,19 @@ def parse_demo(
     label = f"[M:{match_id} G:{game_id}]"
     match_start_tick = resolve_match_start_tick(frames.match_start, label=label)
 
-    if not df_death.empty:
-        missing_victim = df_death["user_steamid"].isna() | (
-            df_death["user_steamid"] == ""
-        )
-        missing_count = missing_victim.sum()
-        if missing_count > 0:
-            logger.info(
-                f"[M:{match_id} G:{game_id}] Dropped {missing_count} deaths (no victim)"
-            )
-            df_death = df_death[~missing_victim].copy()
-
-    if not df_death.empty:
-        df_players = set(
-            pd.concat([df_death["user_steamid"], df_death["attacker_steamid"]]).unique()
-        )
-    else:
-        raise ValueError(f"[M:{match_id} G:{game_id}] No players found in deaths")
+    df_death, dropped_deaths = drop_deaths_without_victim(df_death)
+    if dropped_deaths:
+        logger.info(f"{label} Dropped {dropped_deaths} deaths (no victim)")
+    df_players = collect_real_players(df_death, label=label)
+    report = RejectionReport(deaths_without_victim=dropped_deaths)
 
     ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
     verify_tickrate(ticks, df_bomb, df_explode, label=label)
 
     (
         bounds,
-        missing_freeze_end_rounds,
-        multiple_freeze_end_rounds,
+        report.missing_freeze_end,
+        report.multiple_freeze_end_candidates,
     ) = get_round_bounds(
         df_round_start,
         df_round_freeze_end,
@@ -447,9 +490,6 @@ def parse_demo(
 
     snapshots = []
     events = []
-    rejected_rounds_tick = []
-    rejected_rounds_monotonic = []
-    time_rejected_rounds = []
 
     for rnd in bounds:
         freeze_end_tick = rnd["freeze_end_tick"]
@@ -476,7 +516,7 @@ def parse_demo(
         deaths_in_round = filter_by_tick(df_death, freeze_end_tick, end_tick)
 
         if round_ticks.empty:
-            rejected_rounds_tick.append((game_id, id_round))
+            report.empty_ticks.append((game_id, id_round))
             continue
 
         dfs_to_concat = []
@@ -502,7 +542,7 @@ def parse_demo(
         round_time = time_ms(end_tick, freeze_end_tick) // 1000
 
         if round_time > (ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC):
-            time_rejected_rounds.append((game_id, id_round))
+            report.too_long.append((game_id, id_round))
             continue
 
         side_map = build_side_map(round_ticks, df_players)
@@ -620,7 +660,7 @@ def parse_demo(
             step_idx += 1
 
         if not has_monotonic_alive_count(snaps_per_round):
-            rejected_rounds_monotonic.append((game_id, id_round))
+            report.non_monotonic.append((game_id, id_round))
             continue
 
         snapshots.extend(snaps_per_round)
@@ -636,25 +676,6 @@ def parse_demo(
         )
         events.extend(round_new_events)
 
-    if missing_freeze_end_rounds:
-        logger.info(
-            f"[M:{match_id} G:{game_id}] "
-            f"Rejected (missing round_freeze_end): "
-            f"{missing_freeze_end_rounds}"
-        )
-    logger.info(
-        f"[M:{match_id} G:{game_id}] Rounds with multiple "
-        f"round_freeze_end candidates: {multiple_freeze_end_rounds}"
-    )
-    if rejected_rounds_tick:
-        logger.info(
-            f"[M:{match_id} G:{game_id}] Rejected (tick): {rejected_rounds_tick}"
-        )
-    if rejected_rounds_monotonic:
-        logger.info(
-            f"[M:{match_id} G:{game_id}] Rejected (mono): {rejected_rounds_monotonic}"
-        )
-    if time_rejected_rounds:
-        logger.info(f"[M:{match_id} G:{game_id}] Time rejected: {time_rejected_rounds}")
+    report.log(label)
 
     return snapshots, events
