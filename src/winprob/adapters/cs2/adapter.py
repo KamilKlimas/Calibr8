@@ -12,7 +12,7 @@ from demoparser2 import DemoParser
 
 from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
-from winprob.errors import InputRejected
+from winprob.errors import EngineError, InputRejected
 
 SIDE_BY_TEAM = {2: "T", 3: "CT"}
 """Raw `team_num` from the demo to CS2 side names."""
@@ -75,6 +75,14 @@ class TickrateMismatch(InputRejected):
 
 
 class NoPlayersFound(InputRejected):
+    pass
+
+
+class NoPlayersAlive(EngineError):
+    pass
+
+
+class TooManyPlayersAlive(EngineError):
     pass
 
 
@@ -149,6 +157,15 @@ class RoundFrames:
     @property
     def explode_tick(self) -> int | None:
         return _first_tick(self.explosions)
+
+
+@dataclass(frozen=True)
+class SideTotals:
+    """Alive players of one side at one tick, with their summed equipment and health."""
+
+    alive: int
+    equipment: int
+    health: int
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
@@ -302,6 +319,133 @@ def build_sampling_moments(
         if tick is not None:
             event_ticks.append(tick)
     return sorted(set(second_moments + event_ticks))
+
+
+def side_totals(
+    players_at_tick: pd.DataFrame,
+    side: str,
+    real_players: set[str],
+) -> SideTotals:
+    """Counts one side's living real players, excluding coaches, and sums their kit."""
+    alive = players_at_tick[
+        (players_at_tick["side"] == side)
+        & (players_at_tick["is_alive"])
+        & (players_at_tick["is_coach_team"] == 0)
+        & (players_at_tick["steamid"].astype(str).isin(real_players))
+    ]
+    return SideTotals(
+        alive=len(alive),
+        equipment=int(alive["current_equip_value"].sum()),
+        health=int(alive["health"].sum()),
+    )
+
+
+def objective_clock(
+    current_tick: int,
+    plant_tick: int | None,
+    freeze_end_tick: int,
+) -> tuple[bool, int, int]:
+    """Whether the bomb is down, and the seconds left before and after the plant."""
+    r_sec = time_ms(current_tick, freeze_end_tick) // 1000
+    if plant_tick is None or current_tick < plant_tick:
+        return False, int(max(0, ROUND_TIME - r_sec)), 0
+    plant_r_sec = (plant_tick - freeze_end_tick) // TICKRATE
+    return True, 0, int(max(0, BOMB_TIME_SEC - (r_sec - plant_r_sec)))
+
+
+def verify_alive_counts(
+    players_at_tick: pd.DataFrame,
+    attackers: SideTotals,
+    defenders: SideTotals,
+    *,
+    tick: int,
+    end_tick: int,
+    real_players: set[str],
+    label: str,
+) -> None:
+    """Raises when nobody is alive before the round ends, or more than ten are."""
+    alive = attackers.alive + defenders.alive
+    if alive == 0 and tick < end_tick:
+        raise NoPlayersAlive(
+            f"{label} No players alive at tick {tick} before round end."
+        )
+    if alive > 10:
+        t_side = players_at_tick[players_at_tick["side"] == "T"]
+        columns = ["steamid", "team_num", "is_coach_team", "is_alive"]
+        in_real_players = t_side["steamid"].astype(str).isin(real_players).tolist()
+        coach_present = int(players_at_tick["is_coach_team"].astype(bool).any())
+        raise TooManyPlayersAlive(
+            f"{label} {alive} players alive at tick {tick} "
+            f"(att: {attackers.alive}, def: {defenders.alive}, "
+            f"coach_present: {coach_present}). T side:\n"
+            f"{t_side[columns].to_string()}\n"
+            f"in real players: {in_real_players}"
+        )
+
+
+def build_round_snapshots(
+    round_ticks: pd.DataFrame,
+    moments: list[int],
+    *,
+    real_players: set[str],
+    freeze_end_tick: int,
+    end_tick: int,
+    plant_tick: int | None,
+    match_id: int,
+    game_id: int,
+    id_round: int,
+    attackers_won: bool,
+    label: str,
+) -> tuple[list[RoundSnapshot], dict[int, int]]:
+    """One snapshot per moment that has tick rows, and each moment's `r_step_idx`."""
+    snapshots: list[RoundSnapshot] = []
+    step_by_tick: dict[int, int] = {}
+
+    for tick in moments:
+        players_at_tick = round_ticks[round_ticks["tick"] == tick]
+        if players_at_tick.empty:
+            continue
+
+        attackers = side_totals(players_at_tick, "T", real_players)
+        defenders = side_totals(players_at_tick, "CT", real_players)
+        verify_alive_counts(
+            players_at_tick,
+            attackers,
+            defenders,
+            tick=tick,
+            end_tick=end_tick,
+            real_players=real_players,
+            label=label,
+        )
+        planted, pre_plant, post_plant = objective_clock(
+            tick, plant_tick, freeze_end_tick
+        )
+        round_time_ms = time_ms(tick, freeze_end_tick)
+        step_idx = len(snapshots)
+
+        snapshots.append(
+            RoundSnapshot(
+                id_match=match_id,
+                id_round=id_round,
+                id_game=game_id,
+                round_time_ms=round_time_ms,
+                r_step_idx=step_idx,
+                r_sec=int(round_time_ms // 1000),
+                players_alive_att=attackers.alive,
+                players_alive_def=defenders.alive,
+                eq_value_att=attackers.equipment,
+                eq_value_def=defenders.equipment,
+                objective_planted=planted,
+                pre_plant_time_left=pre_plant,
+                post_plant_time_left=post_plant,
+                attackers_won=attackers_won,
+                health_att=attackers.health,
+                health_def=defenders.health,
+            )
+        )
+        step_by_tick[tick] = step_idx
+
+    return snapshots, step_by_tick
 
 
 def get_round_bounds(
@@ -553,7 +697,7 @@ def parse_demo(
     deaths, dropped_deaths = drop_deaths_without_victim(frames.player_death)
     if dropped_deaths:
         logger.info(f"{label} Dropped {dropped_deaths} deaths (no victim)")
-    df_players = collect_real_players(deaths, label=label)
+    real_players = collect_real_players(deaths, label=label)
     frames = replace(frames, player_death=deaths)
     report = RejectionReport(deaths_without_victim=dropped_deaths)
 
@@ -583,7 +727,6 @@ def parse_demo(
 
         round_frames = slice_round(frames, freeze_end_tick, end_tick)
         round_ticks = round_frames.ticks
-        bomb_plant_tick = round_frames.plant_tick
 
         if round_ticks.empty:
             report.empty_ticks.append((game_id, id_round))
@@ -594,108 +737,22 @@ def parse_demo(
             continue
 
         round_events_df = build_round_events(round_frames)
-        side_map = build_side_map(round_ticks, df_players)
+        side_map = build_side_map(round_ticks, real_players)
         moments = build_sampling_moments(freeze_end_tick, end_tick, round_frames)
 
-        step_idx = 0
-
-        step_dict_by_tick = {}
-        snaps_per_round = []
-
-        for current_tick in moments:
-            r_sec = time_ms(current_tick, freeze_end_tick) // 1000
-            round_time_ms = time_ms(current_tick, freeze_end_tick)
-
-            current_players = round_ticks[round_ticks["tick"] == current_tick]
-
-            if current_players.empty:
-                continue
-
-            coach_present = current_players["is_coach_team"].astype(bool).any()
-
-            t_alive = current_players[
-                (current_players["side"] == "T")
-                & (current_players["is_alive"])
-                & (current_players["is_coach_team"] == 0)
-                & (current_players["steamid"].astype(str).isin(df_players))
-            ]
-
-            ct_alive = current_players[
-                (current_players["side"] == "CT")
-                & (current_players["is_alive"])
-                & (current_players["is_coach_team"] == 0)
-                & (current_players["steamid"].astype(str).isin(df_players))
-            ]
-
-            players_alive_att = len(t_alive)
-            players_alive_def = len(ct_alive)
-
-            players_alive = players_alive_att + players_alive_def
-
-            if players_alive == 0 and current_tick < end_tick:
-                raise ValueError(
-                    f"[M:{match_id} G:{game_id}] No players alive"
-                    f"at tick {current_tick} before round end."
-                )
-
-            if players_alive > 10:
-                ttmp = current_players[current_players["side"] == "T"]
-                raise ValueError(
-                    ttmp[
-                        ["steamid", "team_num", "is_coach_team", "is_alive"]
-                    ].to_string(),
-                    "in df_players:",
-                    ttmp["steamid"].astype(str).isin(df_players).tolist(),
-                    "players alive:",
-                    players_alive,
-                    "att:",
-                    players_alive_att,
-                    "def:",
-                    players_alive_def,
-                    "coach_present:",
-                    int(coach_present),
-                )
-
-            eq_value_att = int(t_alive["current_equip_value"].sum())
-            eq_value_def = int(ct_alive["current_equip_value"].sum())
-
-            health_att = int(t_alive["health"].sum())
-            health_def = int(ct_alive["health"].sum())
-
-            objective_planted = (bomb_plant_tick is not None) and (
-                current_tick >= bomb_plant_tick
-            )
-
-            if not objective_planted:
-                pre_plant = max(0, ROUND_TIME - r_sec)
-                post_plant = 0
-            else:
-                pre_plant = 0
-                plant_r_sec = (bomb_plant_tick - freeze_end_tick) // TICKRATE
-                post_plant = max(0, BOMB_TIME_SEC - (r_sec - plant_r_sec))
-
-            snap = RoundSnapshot(
-                id_match=match_id,
-                id_round=id_round,
-                id_game=game_id,
-                round_time_ms=round_time_ms,
-                r_step_idx=step_idx,
-                r_sec=int(r_sec),
-                players_alive_att=players_alive_att,
-                players_alive_def=players_alive_def,
-                eq_value_att=eq_value_att,
-                eq_value_def=eq_value_def,
-                objective_planted=objective_planted,
-                pre_plant_time_left=int(pre_plant),
-                post_plant_time_left=int(post_plant),
-                attackers_won=attackers_won,
-                health_att=health_att,
-                health_def=health_def,
-            )
-            snaps_per_round.append(snap)
-
-            step_dict_by_tick[current_tick] = step_idx
-            step_idx += 1
+        snaps_per_round, step_dict_by_tick = build_round_snapshots(
+            round_ticks,
+            moments,
+            real_players=real_players,
+            freeze_end_tick=freeze_end_tick,
+            end_tick=end_tick,
+            plant_tick=round_frames.plant_tick,
+            match_id=match_id,
+            game_id=game_id,
+            id_round=id_round,
+            attackers_won=attackers_won,
+            label=label,
+        )
 
         if not has_monotonic_alive_count(snaps_per_round):
             report.non_monotonic.append((game_id, id_round))
