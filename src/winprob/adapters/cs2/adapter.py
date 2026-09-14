@@ -78,12 +78,41 @@ class NoPlayersFound(InputRejected):
     pass
 
 
+class UnexpectedWinner(InputRejected):
+    pass
+
+
+class SideMappingFailed(InputRejected):
+    pass
+
+
 class NoPlayersAlive(EngineError):
     pass
 
 
 class TooManyPlayersAlive(EngineError):
     pass
+
+
+@dataclass(frozen=True)
+class EventAnomaly:
+    """One raw event that could not become a `RoundEvent`, and why."""
+
+    id_match: int
+    id_game: int
+    id_round: int
+    tick: int
+    round_time_ms: int
+    event_type: object
+    reason: str
+
+
+class AnomalousEvents(EngineError):
+    """Raw events that do not line up with the round's own snapshots."""
+
+    def __init__(self, message: str, anomalies: list[EventAnomaly]) -> None:
+        super().__init__(message)
+        self.anomalies = anomalies
 
 
 @dataclass(frozen=True)
@@ -166,6 +195,38 @@ class SideTotals:
     alive: int
     equipment: int
     health: int
+
+
+@dataclass(frozen=True)
+class RoundContext:
+    """Identity and bounds of one round, shared by everything that builds it."""
+
+    match_id: int
+    game_id: int
+    id_round: int
+    freeze_end_tick: int
+    end_tick: int
+    attackers_won: bool
+    label: str
+
+    @classmethod
+    def from_bounds(
+        cls,
+        bounds: dict[str, Any],
+        *,
+        match_id: int,
+        game_id: int,
+        label: str,
+    ) -> "RoundContext":
+        return cls(
+            match_id=match_id,
+            game_id=game_id,
+            id_round=bounds["id_round"],
+            freeze_end_tick=bounds["freeze_end_tick"],
+            end_tick=bounds["end_tick"],
+            attackers_won=bounds["winner"] == "T",
+            label=label,
+        )
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
@@ -386,16 +447,10 @@ def verify_alive_counts(
 def build_round_snapshots(
     round_ticks: pd.DataFrame,
     moments: list[int],
+    context: RoundContext,
     *,
     real_players: set[str],
-    freeze_end_tick: int,
-    end_tick: int,
     plant_tick: int | None,
-    match_id: int,
-    game_id: int,
-    id_round: int,
-    attackers_won: bool,
-    label: str,
 ) -> tuple[list[RoundSnapshot], dict[int, int]]:
     """One snapshot per moment that has tick rows, and each moment's `r_step_idx`."""
     snapshots: list[RoundSnapshot] = []
@@ -413,21 +468,21 @@ def build_round_snapshots(
             attackers,
             defenders,
             tick=tick,
-            end_tick=end_tick,
+            end_tick=context.end_tick,
             real_players=real_players,
-            label=label,
+            label=context.label,
         )
         planted, pre_plant, post_plant = objective_clock(
-            tick, plant_tick, freeze_end_tick
+            tick, plant_tick, context.freeze_end_tick
         )
-        round_time_ms = time_ms(tick, freeze_end_tick)
+        round_time_ms = time_ms(tick, context.freeze_end_tick)
         step_idx = len(snapshots)
 
         snapshots.append(
             RoundSnapshot(
-                id_match=match_id,
-                id_round=id_round,
-                id_game=game_id,
+                id_match=context.match_id,
+                id_round=context.id_round,
+                id_game=context.game_id,
                 round_time_ms=round_time_ms,
                 r_step_idx=step_idx,
                 r_sec=int(round_time_ms // 1000),
@@ -438,7 +493,7 @@ def build_round_snapshots(
                 objective_planted=planted,
                 pre_plant_time_left=pre_plant,
                 post_plant_time_left=post_plant,
-                attackers_won=attackers_won,
+                attackers_won=context.attackers_won,
                 health_att=attackers.health,
                 health_def=defenders.health,
             )
@@ -475,7 +530,7 @@ def get_round_bounds(
             continue
 
         if winner not in ("T", "CT"):
-            raise ValueError(f"Unexpected winner value: {winner}")
+            raise UnexpectedWinner(f"Unexpected winner value: {winner}")
 
         start_tick = int(starts_before.iloc[-1]["tick"])
         id_round = len(starts_before)
@@ -537,9 +592,8 @@ def build_side_map(
     team_counts_by_player = players.groupby("steamid")["team_num"].nunique()
     if (team_counts_by_player > 1).any():
         bad_players = team_counts_by_player[team_counts_by_player > 1]
-        raise ValueError(
-            "Players assigned to multiple teams:",
-            bad_players.to_dict(),
+        raise SideMappingFailed(
+            f"Players assigned to multiple teams: {bad_players.to_dict()}"
         )
 
     player_side = (
@@ -550,9 +604,9 @@ def build_side_map(
     )
 
     if player_side.isna().any():
-        raise ValueError(
-            "Some players have no side mapping:",
-            player_side[player_side.isna()].index.tolist(),
+        raise SideMappingFailed(
+            "Some players have no side mapping: "
+            f"{player_side[player_side.isna()].index.tolist()}"
         )
 
     return cast(dict[str, Side], player_side.to_dict())
@@ -576,12 +630,44 @@ def has_monotonic_alive_count(snapshots: list[RoundSnapshot]) -> bool:
     return True
 
 
+def _anomaly(
+    row: pd.Series,
+    context: RoundContext,
+    round_time_ms: int,
+    reason: str,
+) -> EventAnomaly:
+    return EventAnomaly(
+        id_match=context.match_id,
+        id_game=context.game_id,
+        id_round=context.id_round,
+        tick=row["tick"],
+        round_time_ms=round_time_ms,
+        event_type=row.get("event_type"),
+        reason=reason,
+    )
+
+
+def canonical_event(row: pd.Series) -> tuple[EventType, str | None, str | None] | None:
+    """Maps one raw demo event to its canonical type, actor and victim."""
+    match row.get("event_type"):
+        case "player_death":
+            actor = _get_steamid(row, "attacker_steamid")
+            victim = _get_steamid(row, "user_steamid")
+            kind = EventType.KILL if actor else EventType.DEATH_NO_ACTOR
+            return kind, actor, victim
+        case "bomb_planted":
+            return EventType.PLANT, _get_steamid(row, "user_steamid"), None
+        case "bomb_defused":
+            return EventType.DEFUSE, _get_steamid(row, "user_steamid"), None
+        case "bomb_exploded":
+            return EventType.EXPLODE, None, None
+        case _:
+            return None
+
+
 def emit_events(
-    match_id: int,
-    game_id: int,
-    id_round: int,
     round_events: pd.DataFrame,
-    freeze_end_tick: int,
+    context: RoundContext,
     step_dict_by_tick: dict[int, int],
     player_side_map: dict[str, Side],
 ) -> list[RoundEvent]:
@@ -591,81 +677,42 @@ def emit_events(
     (damage, utility, weapon fire) is deliberately left out for now - the coverage is
     a decision, not a limit of the parser.
     """
-    events, anomalies = [], []
+    events: list[RoundEvent] = []
+    anomalies: list[EventAnomaly] = []
 
     for _, row in round_events.iterrows():
         tick = row["tick"]
-        raw_type = row.get("event_type")
-        round_time_ms = time_ms(tick, freeze_end_tick)
+        round_time_ms = time_ms(tick, context.freeze_end_tick)
 
         if tick not in step_dict_by_tick:
-            anomalies.append(
-                {
-                    "id_match": match_id,
-                    "id_game": game_id,
-                    "id_round": id_round,
-                    "tick": tick,
-                    "round_time_ms": round_time_ms,
-                    "event_type": raw_type,
-                    "reason": "tick not in step_dict_by_tick",
-                }
-            )
+            reason = "tick not in step_dict_by_tick"
+            anomalies.append(_anomaly(row, context, round_time_ms, reason))
             continue
 
-        actor, victim, can_type = None, None, None
+        canonical = canonical_event(row)
+        if canonical is None:
+            reason = f"unknown event_type: {row.get('event_type')}"
+            anomalies.append(_anomaly(row, context, round_time_ms, reason))
+            continue
 
-        match raw_type:
-            case "player_death":
-                actor, victim = (
-                    _get_steamid(row, "attacker_steamid"),
-                    _get_steamid(row, "user_steamid"),
-                )
-                can_type = EventType.KILL if actor else EventType.DEATH_NO_ACTOR
-            case "bomb_planted":
-                actor, can_type = _get_steamid(row, "user_steamid"), EventType.PLANT
-            case "bomb_defused":
-                actor, can_type = _get_steamid(row, "user_steamid"), EventType.DEFUSE
-            case "bomb_exploded":
-                can_type = EventType.EXPLODE
-            case _:
-                anomalies.append(
-                    {
-                        "id_match": match_id,
-                        "id_game": game_id,
-                        "id_round": id_round,
-                        "tick": tick,
-                        "round_time_ms": round_time_ms,
-                        "event_type": raw_type,
-                        "reason": f"unknown event_type: {raw_type}",
-                    }
-                )
-                continue
+        event_type, actor, victim = canonical
 
         actor_side = None
         if actor:
             if actor not in player_side_map:
-                anomalies.append(
-                    {
-                        "id_match": match_id,
-                        "id_game": game_id,
-                        "id_round": id_round,
-                        "tick": tick,
-                        "round_time_ms": round_time_ms,
-                        "event_type": raw_type,
-                        "reason": f"actor {actor} missing in player_side_map",
-                    }
-                )
+                reason = f"actor {actor} missing in player_side_map"
+                anomalies.append(_anomaly(row, context, round_time_ms, reason))
                 continue
             actor_side = player_side_map[actor]
 
         events.append(
             RoundEvent(
-                id_match=match_id,
-                id_round=id_round,
-                id_game=game_id,
+                id_match=context.match_id,
+                id_round=context.id_round,
+                id_game=context.game_id,
                 round_time_ms=round_time_ms,
                 r_step_idx=step_dict_by_tick[tick],
-                event_type=can_type,
+                event_type=event_type,
                 actor_id=actor,
                 victim_id=victim,
                 actor_side=actor_side,
@@ -673,7 +720,11 @@ def emit_events(
         )
 
     if anomalies:
-        raise ValueError(f"Anomalies detected ({len(anomalies)}): {anomalies}")
+        reasons = sorted({anomaly.reason.split(":")[0] for anomaly in anomalies})
+        raise AnomalousEvents(
+            f"{context.label} {len(anomalies)} anomalous events. Reasons: {reasons}",
+            anomalies,
+        )
 
     return events
 
@@ -720,10 +771,12 @@ def parse_demo(
     events = []
 
     for rnd in bounds:
-        freeze_end_tick = rnd["freeze_end_tick"]
-        end_tick = rnd["end_tick"]
-        id_round = rnd["id_round"]
-        attackers_won = rnd["winner"] == "T"
+        context = RoundContext.from_bounds(
+            rnd, match_id=match_id, game_id=game_id, label=label
+        )
+        freeze_end_tick = context.freeze_end_tick
+        end_tick = context.end_tick
+        id_round = context.id_round
 
         round_frames = slice_round(frames, freeze_end_tick, end_tick)
         round_ticks = round_frames.ticks
@@ -743,15 +796,9 @@ def parse_demo(
         snaps_per_round, step_dict_by_tick = build_round_snapshots(
             round_ticks,
             moments,
+            context,
             real_players=real_players,
-            freeze_end_tick=freeze_end_tick,
-            end_tick=end_tick,
             plant_tick=round_frames.plant_tick,
-            match_id=match_id,
-            game_id=game_id,
-            id_round=id_round,
-            attackers_won=attackers_won,
-            label=label,
         )
 
         if not has_monotonic_alive_count(snaps_per_round):
@@ -760,16 +807,9 @@ def parse_demo(
 
         snapshots.extend(snaps_per_round)
 
-        round_new_events = emit_events(
-            match_id=match_id,
-            game_id=game_id,
-            id_round=id_round,
-            round_events=round_events_df,
-            freeze_end_tick=freeze_end_tick,
-            step_dict_by_tick=step_dict_by_tick,
-            player_side_map=side_map,
+        events.extend(
+            emit_events(round_events_df, context, step_dict_by_tick, side_map)
         )
-        events.extend(round_new_events)
 
     report.log(label)
 

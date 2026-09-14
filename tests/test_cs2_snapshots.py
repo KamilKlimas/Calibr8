@@ -5,6 +5,7 @@ from winprob.adapters.cs2.adapter import (
     ROUND_TIME,
     TICKRATE,
     NoPlayersAlive,
+    RoundContext,
     SideTotals,
     TooManyPlayersAlive,
     build_round_snapshots,
@@ -135,19 +136,24 @@ def round_ticks() -> pd.DataFrame:
     )
 
 
+CONTEXT = RoundContext(
+    match_id=7,
+    game_id=8,
+    id_round=3,
+    freeze_end_tick=1000,
+    end_tick=1192,
+    attackers_won=True,
+    label=LABEL,
+)
+
+
 def snapshots(plant_tick: int | None):
     return build_round_snapshots(
         round_ticks(),
         [1000, 1064, 1100, 1128],
+        CONTEXT,
         real_players=REAL,
-        freeze_end_tick=1000,
-        end_tick=1192,
         plant_tick=plant_tick,
-        match_id=7,
-        game_id=8,
-        id_round=3,
-        attackers_won=True,
-        label=LABEL,
     )
 
 
