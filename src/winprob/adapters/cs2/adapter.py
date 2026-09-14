@@ -4,7 +4,7 @@ names - stops here, so core/ never has to know which game the data came from.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 import pandas as pd
@@ -37,6 +37,9 @@ BOMB_TIME_SEC = 40
 
 ROUND_END_MARGIN_SEC = 5
 """Small margin for delay between round resolution and round_end."""
+
+MAX_ROUND_SEC = ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC
+"""Longest a round can physically last, from freeze end to round end."""
 
 TICK_COLUMNS = (
     "game_time",
@@ -119,6 +122,33 @@ class RejectionReport:
             logger.info(f"{label} Rejected (mono): {self.non_monotonic}")
         if self.too_long:
             logger.info(f"{label} Time rejected: {self.too_long}")
+
+
+def _first_tick(frame: pd.DataFrame) -> int | None:
+    return int(frame.iloc[0]["tick"]) if not frame.empty else None
+
+
+@dataclass(frozen=True)
+class RoundFrames:
+    """The frames of one demo cut down to a single round, both ends included."""
+
+    ticks: pd.DataFrame
+    deaths: pd.DataFrame
+    plants: pd.DataFrame
+    defuses: pd.DataFrame
+    explosions: pd.DataFrame
+
+    @property
+    def plant_tick(self) -> int | None:
+        return _first_tick(self.plants)
+
+    @property
+    def defuse_tick(self) -> int | None:
+        return _first_tick(self.defuses)
+
+    @property
+    def explode_tick(self) -> int | None:
+        return _first_tick(self.explosions)
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
@@ -211,6 +241,67 @@ def filter_by_tick(df: pd.DataFrame, start_tick: int, end_tick: int) -> pd.DataF
     if df.empty:
         return df
     return df[(df["tick"] >= start_tick) & (df["tick"] <= end_tick)]
+
+
+def slice_round(
+    frames: DemoFrames,
+    freeze_end_tick: int,
+    end_tick: int,
+) -> RoundFrames:
+    """Cuts every per-round frame to `[freeze_end_tick, end_tick]`."""
+    return RoundFrames(
+        ticks=filter_by_tick(frames.ticks, freeze_end_tick, end_tick),
+        deaths=filter_by_tick(frames.player_death, freeze_end_tick, end_tick),
+        plants=filter_by_tick(frames.bomb_planted, freeze_end_tick, end_tick),
+        defuses=filter_by_tick(frames.bomb_defused, freeze_end_tick, end_tick),
+        explosions=filter_by_tick(frames.bomb_exploded, freeze_end_tick, end_tick),
+    )
+
+
+def build_round_events(round_frames: RoundFrames) -> pd.DataFrame:
+    """Raw events of one round in one frame, each tagged with its `event_type`."""
+    parts = []
+    for frame, event_type in (
+        (round_frames.deaths, "player_death"),
+        (round_frames.plants, "bomb_planted"),
+        (round_frames.defuses, "bomb_defused"),
+        (round_frames.explosions, "bomb_exploded"),
+    ):
+        if not frame.empty:
+            tagged = frame.copy()
+            tagged["event_type"] = event_type
+            parts.append(tagged)
+
+    if not parts:
+        return pd.DataFrame(
+            columns=["tick", "event_type", "attacker_steamid", "user_steamid"]
+        )
+    round_events = pd.concat(parts, ignore_index=True)
+    round_events["tick"] = round_events["tick"].astype(int)
+    return round_events
+
+
+def is_round_too_long(freeze_end_tick: int, end_tick: int) -> bool:
+    """Whether the round outlasts `MAX_ROUND_SEC`, counted in whole seconds."""
+    return time_ms(end_tick, freeze_end_tick) // 1000 > MAX_ROUND_SEC
+
+
+def build_sampling_moments(
+    freeze_end_tick: int,
+    end_tick: int,
+    round_frames: RoundFrames,
+) -> list[int]:
+    """Every whole second of the round plus every event tick, sorted, no duplicates."""
+    second_moments = list(range(int(freeze_end_tick), int(end_tick), TICKRATE))
+    event_ticks = round_frames.deaths["tick"].tolist()
+    for tick in (
+        round_frames.plant_tick,
+        round_frames.defuse_tick,
+        round_frames.explode_tick,
+    ):
+        if tick is not None:
+            event_ticks.append(tick)
+    return sorted(set(second_moments + event_ticks))
 
 
 def get_round_bounds(
@@ -456,35 +547,28 @@ def parse_demo(
     """
     frames = load_demo_frames(demo_path)
 
-    ticks = frames.ticks
-    df_round_start = frames.round_start
-    df_round_freeze_end = frames.round_freeze_end
-    df_round_end = frames.round_end
-    df_bomb = frames.bomb_planted
-    df_defuse = frames.bomb_defused
-    df_death = frames.player_death
-    df_explode = frames.bomb_exploded
-
     label = f"[M:{match_id} G:{game_id}]"
     match_start_tick = resolve_match_start_tick(frames.match_start, label=label)
 
-    df_death, dropped_deaths = drop_deaths_without_victim(df_death)
+    deaths, dropped_deaths = drop_deaths_without_victim(frames.player_death)
     if dropped_deaths:
         logger.info(f"{label} Dropped {dropped_deaths} deaths (no victim)")
-    df_players = collect_real_players(df_death, label=label)
+    df_players = collect_real_players(deaths, label=label)
+    frames = replace(frames, player_death=deaths)
     report = RejectionReport(deaths_without_victim=dropped_deaths)
 
+    ticks = frames.ticks
     ticks["side"] = ticks["team_num"].map(SIDE_BY_TEAM)
-    verify_tickrate(ticks, df_bomb, df_explode, label=label)
+    verify_tickrate(ticks, frames.bomb_planted, frames.bomb_exploded, label=label)
 
     (
         bounds,
         report.missing_freeze_end,
         report.multiple_freeze_end_candidates,
     ) = get_round_bounds(
-        df_round_start,
-        df_round_freeze_end,
-        df_round_end,
+        frames.round_start,
+        frames.round_freeze_end,
+        frames.round_end,
         match_start_tick=match_start_tick,
     )
 
@@ -497,67 +581,21 @@ def parse_demo(
         id_round = rnd["id_round"]
         attackers_won = rnd["winner"] == "T"
 
-        bomb_plants = filter_by_tick(df_bomb, freeze_end_tick, end_tick)
-        bomb_plant_tick = (
-            int(bomb_plants.iloc[0]["tick"]) if not bomb_plants.empty else None
-        )
-
-        bomb_defuses = filter_by_tick(df_defuse, freeze_end_tick, end_tick)
-        bomb_defuse_tick = (
-            int(bomb_defuses.iloc[0]["tick"]) if not bomb_defuses.empty else None
-        )
-
-        bomb_explodes = filter_by_tick(df_explode, freeze_end_tick, end_tick)
-        bomb_explode_tick = (
-            int(bomb_explodes.iloc[0]["tick"]) if not bomb_explodes.empty else None
-        )
-
-        round_ticks = filter_by_tick(ticks, freeze_end_tick, end_tick)
-        deaths_in_round = filter_by_tick(df_death, freeze_end_tick, end_tick)
+        round_frames = slice_round(frames, freeze_end_tick, end_tick)
+        round_ticks = round_frames.ticks
+        bomb_plant_tick = round_frames.plant_tick
 
         if round_ticks.empty:
             report.empty_ticks.append((game_id, id_round))
             continue
 
-        dfs_to_concat = []
-        for df, ev_type in [
-            (deaths_in_round, "player_death"),
-            (bomb_plants, "bomb_planted"),
-            (bomb_defuses, "bomb_defused"),
-            (bomb_explodes, "bomb_exploded"),
-        ]:
-            if not df.empty:
-                df_copy = df.copy()
-                df_copy["event_type"] = ev_type
-                dfs_to_concat.append(df_copy)
-
-        if dfs_to_concat:
-            round_events_df = pd.concat(dfs_to_concat, ignore_index=True)
-            round_events_df["tick"] = round_events_df["tick"].astype(int)
-        else:
-            round_events_df = pd.DataFrame(
-                columns=["tick", "event_type", "attacker_steamid", "user_steamid"]
-            )
-
-        round_time = time_ms(end_tick, freeze_end_tick) // 1000
-
-        if round_time > (ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC):
+        if is_round_too_long(freeze_end_tick, end_tick):
             report.too_long.append((game_id, id_round))
             continue
 
+        round_events_df = build_round_events(round_frames)
         side_map = build_side_map(round_ticks, df_players)
-
-        second_moments = list(range(int(freeze_end_tick), int(end_tick), TICKRATE))
-        event_ticks = deaths_in_round["tick"].tolist()
-
-        if bomb_plant_tick is not None:
-            event_ticks.append(bomb_plant_tick)
-        if bomb_defuse_tick is not None:
-            event_ticks.append(bomb_defuse_tick)
-        if bomb_explode_tick is not None:
-            event_ticks.append(bomb_explode_tick)
-
-        moments = sorted(set(second_moments + event_ticks))
+        moments = build_sampling_moments(freeze_end_tick, end_tick, round_frames)
 
         step_idx = 0
 
