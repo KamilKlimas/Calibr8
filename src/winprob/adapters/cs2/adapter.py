@@ -814,3 +814,15 @@ def parse_demo(
     report.log(label)
 
     return snapshots, events
+
+
+class Cs2Adapter:
+    """`MatchAdapter` reading a demo file from disk."""
+
+    def parse(
+        self,
+        source: str,
+        match_id: int,
+        game_id: int,
+    ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+        return parse_demo(source, match_id, game_id)

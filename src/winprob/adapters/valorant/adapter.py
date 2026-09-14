@@ -1,5 +1,7 @@
+import json
 import logging
 from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any
 
 from winprob.adapters.valorant.timeline import (
@@ -340,3 +342,21 @@ def parse_match(
         )
 
     return snapshots, events
+
+
+class ValorantAdapter:
+    """`MatchAdapter` reading a match payload stored as `<match id>.json`."""
+
+    def __init__(self, matches_dir: Path) -> None:
+        self.matches_dir = matches_dir
+
+    def parse(
+        self,
+        source: str,
+        match_id: int,
+        game_id: int,
+    ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+        match_path = self.matches_dir / f"{source}.json"
+        with match_path.open("r", encoding="utf-8") as match_file:
+            payload = json.load(match_file)
+        return parse_match(payload, match_id, game_id)

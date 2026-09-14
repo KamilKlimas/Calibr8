@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -84,3 +85,14 @@ def attach_curves(
         raise ValueError("Some rows are missing predicted probabilities.")
 
     return df
+
+
+@dataclass(frozen=True)
+class FoldPredictor:
+    """`WinProbModel` over one saved fold artifact."""
+
+    model: SequenceModel
+    payload: dict[str, Any]
+
+    def predict_round(self, round_df: pd.DataFrame) -> np.ndarray:
+        return predict_round_curve(round_df, self.model, self.payload)

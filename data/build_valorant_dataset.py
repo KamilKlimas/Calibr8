@@ -1,11 +1,10 @@
 import argparse
-import json
 import logging
 from pathlib import Path
 
 import pandas as pd
 
-from winprob.adapters.valorant.adapter import parse_match
+from winprob.adapters.valorant.adapter import ValorantAdapter
 from winprob.adapters.valorant.timeline import UnresolvedFirstHalfAttacker
 from winprob.paths import DATA_DIR, LOGS_DIR, RAW_MATCHES_DIR
 
@@ -17,17 +16,14 @@ def build_valorant_dataset(manifest_path, matches_dir, out_snaps, out_events):
     all_rows_events = []
     skipped_matches = []
 
+    adapter = ValorantAdapter(matches_dir)
+
     for _, row in manifest.iterrows():
         match_uuid = row["match_uuid"]
         match_id = row["id_match"]
         game_id = row["id_game"]
-        match_path = matches_dir / f"{match_uuid}.json"
-
-        with match_path.open("r", encoding="utf-8") as match_file:
-            payload = json.load(match_file)
-
         try:
-            snapshots, events = parse_match(payload, match_id, game_id)
+            snapshots, events = adapter.parse(match_uuid, match_id, game_id)
         except UnresolvedFirstHalfAttacker as error:
             logging.warning(
                 "Skipping match %s due to unresolved first-half attacker: %s",

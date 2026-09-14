@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from winprob.adapters.cs2.adapter import MatchStartMissing, parse_demo
+from winprob.adapters.cs2.adapter import Cs2Adapter, MatchStartMissing
 from winprob.paths import DATA_DIR, DEMO_DIR, LOGS_DIR
 
 
@@ -26,6 +26,7 @@ def build_dataset(manifest_path, demos_dir, output_path_snaps, output_path_event
     """
 
     manifest = pd.read_csv(manifest_path, sep=";")
+    adapter = Cs2Adapter()
 
     all_rows_snaps = []
     all_rows_events = []
@@ -34,7 +35,7 @@ def build_dataset(manifest_path, demos_dir, output_path_snaps, output_path_event
         match_id = row[1]["match_id"]
         game_id = row[1]["game_id"]
         try:
-            snapshots, events = parse_demo(str(demopath), match_id, game_id)
+            snapshots, events = adapter.parse(str(demopath), match_id, game_id)
         except MatchStartMissing as e:
             logging.info(str(e))
             continue
