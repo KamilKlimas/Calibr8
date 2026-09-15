@@ -1,8 +1,3 @@
-"""Turns a parsed CS2 demo into the canonical schema: one RoundSnapshot per second of
-each round, plus a RoundEvent log. Everything game-specific - ticks, T/CT, weapon
-names - stops here, so core/ never has to know which game the data came from.
-"""
-
 import logging
 from dataclasses import dataclass, field, replace
 from typing import Any, cast
@@ -15,31 +10,24 @@ from winprob.core.state import RoundSnapshot
 from winprob.errors import EngineError, InputRejected
 
 SIDE_BY_TEAM = {2: "T", 3: "CT"}
-"""Raw `team_num` from the demo to CS2 side names."""
 
 CANONICAL_SIDE_BY_TEAM = {
     "T": Side.ATTACKERS,
     "CT": Side.DEFENDERS,
 }
-"""CS2 side names to the game-agnostic `Side` the core works in."""
 
 TICKRATE = 64
-"""Server ticks per second. Fixed for CS2; `verify_tickrate` checks it per demo."""
 
 TICKRATE_TOLERANCE = 3
-"""How far a measured tickrate may drift from `TICKRATE` before a demo is rejected."""
 
 ROUND_TIME = 115
 """Seconds on the round clock before the objective is planted."""
 
 BOMB_TIME_SEC = 40
-"""Seconds the bomb ticks down after being planted."""
 
 ROUND_END_MARGIN_SEC = 5
-"""Small margin for delay between round resolution and round_end."""
 
 MAX_ROUND_SEC = ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC
-"""Longest a round can physically last, from freeze end to round end."""
 
 TICK_COLUMNS = (
     "game_time",
@@ -49,7 +37,6 @@ TICK_COLUMNS = (
     "is_coach_team",
     "health",
 )
-"""Per-tick fields requested from the parser. Every one of them is read downstream."""
 
 DEMO_EVENTS = (
     "player_death",
@@ -61,7 +48,6 @@ DEMO_EVENTS = (
     "round_end",
     "round_announce_match_start",
 )
-"""Event types requested from the parser, and therefore all the adapter can see."""
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +99,6 @@ class AnomalousEvents(EngineError):
 
 @dataclass(frozen=True)
 class DemoFrames:
-    """One demo, already split into one frame per requested event type."""
-
     ticks: pd.DataFrame
     round_start: pd.DataFrame
     round_freeze_end: pd.DataFrame
@@ -128,8 +112,6 @@ class DemoFrames:
 
 @dataclass
 class RejectionReport:
-    """What parse_demo dropped from one demo, and why."""
-
     deaths_without_victim: int = 0
     missing_freeze_end: list[tuple[int, int]] = field(default_factory=list)
     multiple_freeze_end_candidates: int = 0
@@ -138,7 +120,6 @@ class RejectionReport:
     non_monotonic: list[tuple[int, int]] = field(default_factory=list)
 
     def log(self, label: str) -> None:
-        """Logs each reason that has rejections. Dropped deaths are logged earlier."""
         if self.missing_freeze_end:
             logger.info(
                 f"{label} Rejected (missing round_freeze_end): "
@@ -163,8 +144,6 @@ def _first_tick(frame: pd.DataFrame) -> int | None:
 
 @dataclass(frozen=True)
 class RoundFrames:
-    """The frames of one demo cut down to a single round, both ends included."""
-
     ticks: pd.DataFrame
     deaths: pd.DataFrame
     plants: pd.DataFrame
@@ -222,7 +201,6 @@ class RoundContext:
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
-    """Reads one demo. An event type the demo never recorded comes back empty."""
     parser = DemoParser(demo_path)
 
     ticks = parser.parse_ticks(list(TICK_COLUMNS))
@@ -245,7 +223,6 @@ def load_demo_frames(demo_path: str) -> DemoFrames:
 
 
 def resolve_match_start_tick(match_start: pd.DataFrame, *, label: str) -> int:
-    """Tick of the last `round_announce_match_start`. Raises `MatchStartMissing`."""
     if match_start.empty:
         raise MatchStartMissing(f"{label} Dropping game (no match_start_tick).")
     return int(match_start["tick"].max())
@@ -258,7 +235,6 @@ def verify_tickrate(
     *,
     label: str,
 ) -> None:
-    """Raises `TickrateMismatch` if the game clock or the bomb timer disagrees."""
     unique_ticks = ticks.drop_duplicates(subset=["tick"]).sort_values("tick")
     median_time_diff = unique_ticks["game_time"].diff().median()
 
@@ -284,7 +260,6 @@ def verify_tickrate(
 
 
 def drop_deaths_without_victim(deaths: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """Deaths with a missing or empty victim removed, and how many there were."""
     if deaths.empty:
         return deaths, 0
 
@@ -296,7 +271,6 @@ def drop_deaths_without_victim(deaths: pd.DataFrame) -> tuple[pd.DataFrame, int]
 
 
 def collect_real_players(deaths: pd.DataFrame, *, label: str) -> set[str]:
-    """Everyone who killed or died. Raises `NoPlayersFound` when nobody did."""
     if deaths.empty:
         raise NoPlayersFound(f"{label} No players found in deaths")
     players = pd.concat([deaths["user_steamid"], deaths["attacker_steamid"]])
@@ -318,7 +292,6 @@ def slice_round(
     freeze_end_tick: int,
     end_tick: int,
 ) -> RoundFrames:
-    """Cuts every per-round frame to `[freeze_end_tick, end_tick]`."""
     return RoundFrames(
         ticks=filter_by_tick(frames.ticks, freeze_end_tick, end_tick),
         deaths=filter_by_tick(frames.player_death, freeze_end_tick, end_tick),
@@ -329,7 +302,6 @@ def slice_round(
 
 
 def build_round_events(round_frames: RoundFrames) -> pd.DataFrame:
-    """Raw events of one round in one frame, each tagged with its `event_type`."""
     parts = []
     for frame, event_type in (
         (round_frames.deaths, "player_death"),
@@ -352,7 +324,6 @@ def build_round_events(round_frames: RoundFrames) -> pd.DataFrame:
 
 
 def is_round_too_long(freeze_end_tick: int, end_tick: int) -> bool:
-    """Whether the round outlasts `MAX_ROUND_SEC`, counted in whole seconds."""
     return time_ms(end_tick, freeze_end_tick) // 1000 > MAX_ROUND_SEC
 
 
@@ -361,7 +332,6 @@ def build_sampling_moments(
     end_tick: int,
     round_frames: RoundFrames,
 ) -> list[int]:
-    """Every whole second of the round plus every event tick, sorted, no duplicates."""
     second_moments = list(range(int(freeze_end_tick), int(end_tick), TICKRATE))
     event_ticks = round_frames.deaths["tick"].tolist()
     for tick in (
@@ -397,6 +367,7 @@ def objective_clock(
     plant_tick: int | None,
     freeze_end_tick: int,
 ) -> tuple[bool, int, int]:
+    """(planted, seconds left before the plant, seconds left after it)."""
     r_sec = time_ms(current_tick, freeze_end_tick) // 1000
     if plant_tick is None or current_tick < plant_tick:
         return False, int(max(0, ROUND_TIME - r_sec)), 0
@@ -497,12 +468,9 @@ def get_round_bounds(
     df_round_end: pd.DataFrame,
     match_start_tick: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[tuple[int, int]], int]:
-    """Pairs round_start, round_freeze_end and round_end events.
+    """Round bounds, rounds lacking a freeze end, and how many had several.
 
-    id_round is a running counter over round_start events, not the round number the
-    game shows: warmups and restarts shift it. Rounds with missing or invalid bounds
-    are dropped. The first round_freeze_end candidate is used; callers can inspect
-    the returned count of rounds with multiple candidates.
+    `id_round` counts `round_start` events, not the round number the game shows.
     """
 
     bounds = []
@@ -565,11 +533,7 @@ def build_side_map(
     round_ticks: pd.DataFrame,
     real_players: set[str],
 ) -> dict[str, Side]:
-    """Maps steamid -> side for one game.
-
-    The keys are str, not the uint64 the parser hands back. Looking this map up with
-    a raw steamid column misses on every player without raising.
-    """
+    """Maps steamid to side for one game. Keys are str, not the parser's uint64."""
     players = round_ticks[
         (round_ticks["is_coach_team"] == 0)
         & (round_ticks["steamid"].astype(str).isin(real_players))
@@ -636,6 +600,7 @@ def _anomaly(
 
 
 def canonical_event(row: pd.Series) -> tuple[EventType, str | None, str | None] | None:
+    """(type, actor id, victim id), or None for a type the adapter does not model."""
     match row.get("event_type"):
         case "player_death":
             actor = _get_steamid(row, "attacker_steamid")
@@ -658,12 +623,6 @@ def emit_events(
     step_dict_by_tick: dict[int, int],
     player_side_map: dict[str, Side],
 ) -> list[RoundEvent]:
-    """Builds the canonical event log from the raw demo events.
-
-    Covers kills, plants, defuses and explosions. Everything else the demo carries
-    (damage, utility, weapon fire) is deliberately left out for now - the coverage is
-    a decision, not a limit of the parser.
-    """
     events: list[RoundEvent] = []
     anomalies: list[EventAnomaly] = []
 
@@ -721,12 +680,6 @@ def parse_demo(
     match_id: int,
     game_id: int,
 ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
-    """Parses one demo into snapshots and events.
-
-    Samples one snapshot per game second between round bounds. Quality filters run
-    per round, and a round that fails any of them is dropped whole rather than
-    truncated - a truncated round would keep its label and quietly become a lie.
-    """
     frames = load_demo_frames(demo_path)
 
     label = f"[M:{match_id} G:{game_id}]"

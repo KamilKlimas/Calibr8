@@ -12,8 +12,6 @@ def evaluate_zero_shot_transfer(
     models_dir: str | Path,
     n_folds: int = 5,
 ) -> pd.DataFrame:
-    """Apply every saved fold artifact to every round in another dataset."""
-
     df = df_valorant.reset_index(drop=True).copy()
     models_path = Path(models_dir)
 
@@ -73,12 +71,6 @@ def evaluate_out_of_fold(
     df: pd.DataFrame,
     models_dir: str | Path,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.Series]]:
-    """Evaluate each row with the artifact whose fold held out its match.
-
-    Every row is routed to exactly one artifact and evaluated once. Therefore
-    the returned metrics do not contain a ``fold`` column.
-    """
-
     df = df.reset_index(drop=True).copy()
 
     fold_index = build_fold_index(models_dir, df)

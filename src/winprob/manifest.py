@@ -1,10 +1,3 @@
-"""Extends data/manifest.csv with demo files that are not listed yet.
-
-Existing rows are copied through byte-for-byte: match_id and game_id already
-live inside saved model artifacts and in every published Phase 2-4 number, so
-renumbering them would silently invalidate those results.
-"""
-
 import csv
 import re
 
@@ -36,6 +29,7 @@ def read_manifest(path):
 
 
 def build_manifest(manifest_path, demos_dir, event):
+    """Appends unlisted demos to the manifest in place; existing ids never change."""
     existing = read_manifest(manifest_path)
     known = {row["demo_file"] for row in existing}
 

@@ -7,12 +7,6 @@ def fit_temperature(
     lr: float = 0.01,
     steps: int = 100,
 ) -> torch.Tensor:
-    """Fits the scalar temperature that minimises log loss on the given logits.
-
-    The optimised parameter is log(T) rather than T, which keeps the temperature
-    positive without needing a constraint. T > 1 means the model was overconfident,
-    and dividing by it cools the probabilities back toward the base rate.
-    """
     logits = logits.detach().float()
     y_true = y_true.detach().float()
 
@@ -36,11 +30,6 @@ def fit_fold_temperatures(
     lr: float = 0.01,
     steps: int = 100,
 ) -> list[float]:
-    """One temperature per fold, each fitted on the other folds' logits.
-
-    Fold i never contributes a label to T[i], so applying T[i] to fold i keeps
-    calibration out-of-fold in the same sense the model already is.
-    """
     if len(fold_logits) != len(fold_targets):
         raise ValueError(
             f"Logit/target fold count mismatch (Fail-Loud): "

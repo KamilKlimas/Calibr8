@@ -30,14 +30,7 @@ def evaluate_sequence_model(
     hidden_size: int = 64,
     num_layers: int = 1,
 ) -> dict[str, Any]:
-    """Trains one model per fold, scores the held-out rows and saves the artifacts.
-
-    Two things are worth knowing before reading the numbers. The held-out fold is
-    also handed to train_model as its evaluation loader, so the per-epoch loss is
-    measured on the rows the final metrics use; nothing selects on it, but it is not
-    a clean validation set. And the temperatures are cross-fitted: T[i] is fitted on
-    every fold except i, which is what keeps calibration out-of-fold too.
-    """
+    """Trains, calibrates and scores one model per fold; writes artifacts and plots."""
     fold_logits = []
     fold_targets = []
     artifacts_to_save = []

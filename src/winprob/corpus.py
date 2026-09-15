@@ -47,6 +47,7 @@ def build_corpus(
     output_snaps: Path,
     output_events: Path,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[ManifestEntry]]:
+    """Writes both datasets; skips and returns entries raising `InputRejected`."""
     snapshot_rows: list[dict] = []
     event_rows: list[dict] = []
     skipped: list[ManifestEntry] = []

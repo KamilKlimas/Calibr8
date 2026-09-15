@@ -1,9 +1,12 @@
-.PHONY: lint test build golden dataset-cs2 dataset-valorant train evaluate
+.PHONY: lint test test-all build golden dataset-cs2 dataset-valorant train evaluate
 
 lint:
 	uv run ruff check .
 
 test:
+	uv run pytest tests/unit
+
+test-all:
 	uv run pytest tests
 
 build:

@@ -8,7 +8,7 @@ from winprob.core.state import FEATURE_COLUMNS
 
 
 class SequenceDataset(Dataset):
-    """One item is one whole round: (features, labels, length)."""
+    """One item per round: (features, labels, length)."""
 
     def __init__(self, df: pd.DataFrame) -> None:
         self.samples = []
@@ -40,12 +40,7 @@ class SequenceDataset(Dataset):
 def collate_fn(
     batch: list[tuple[torch.Tensor, torch.Tensor, int]],
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Pads a batch of rounds to the longest one and returns a mask alongside.
-
-    Padded steps get a label of 0.0, which is a legal outcome rather than an obvious
-    sentinel. That is why the mask is load-bearing: drop it and the model trains on
-    rounds that never happened.
-    """
+    """Pads rounds to the longest one. Padded labels are 0.0, so use the mask."""
     x_list, y_list, t_list = zip(*batch, strict=True)
 
     t_list_tensor = torch.tensor(t_list, dtype=torch.long)

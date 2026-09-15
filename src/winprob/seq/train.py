@@ -29,13 +29,7 @@ def masked_bce_loss(
     targets: torch.Tensor,
     mask: torch.Tensor,
 ) -> torch.Tensor:
-    """Binary cross-entropy averaged over real timesteps only.
-
-    Padded steps carry a label of 0.0, a legal outcome, so leaving them in would
-    train the model on invented rounds. The divisor is the number of real steps,
-    which makes the average per timestep and not per round - a 200-step round pulls
-    on the gradient about twice as hard as a 100-step one.
-    """
+    """BCE over real timesteps only, averaged per timestep rather than per round."""
     loss_tensor = nn.functional.binary_cross_entropy_with_logits(
         logits, targets, reduction="none"
     )
@@ -52,12 +46,6 @@ def prepare_fold(
     train_idx: np.ndarray,
     val_idx: np.ndarray,
 ) -> tuple[DataLoader, DataLoader, StandardScaler]:
-    """Builds scaled train and validation loaders for one fold.
-
-    The scaler is fitted on the training rows only. Fitting it on both would leak the
-    validation distribution into training, and it would do so quietly: nothing fails,
-    the model just scores better than it deserves.
-    """
     df_train = df.iloc[train_idx].copy()
     df_val = df.iloc[val_idx].copy()
 
@@ -85,11 +73,6 @@ def train_model(
     hidden_size: int = 64,
     num_layers: int = 1,
 ) -> tuple[SequenceModel, list[dict]]:
-    """Trains for a fixed number of epochs.
-
-    There is no early stopping and no best-checkpoint tracking, so a run whose
-    validation loss turns upward keeps the overfitted weights.
-    """
     model = SequenceModel(
         input_size=len(FEATURE_COLUMNS), hidden_size=hidden_size, num_layers=num_layers
     )
