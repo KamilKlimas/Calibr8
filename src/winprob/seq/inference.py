@@ -89,8 +89,6 @@ def attach_curves(
 
 @dataclass(frozen=True)
 class FoldPredictor:
-    """`WinProbModel` over one saved fold artifact."""
-
     model: SequenceModel
     payload: dict[str, Any]
 

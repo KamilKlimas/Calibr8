@@ -96,8 +96,6 @@ class TooManyPlayersAlive(EngineError):
 
 @dataclass(frozen=True)
 class EventAnomaly:
-    """One raw event that could not become a `RoundEvent`, and why."""
-
     id_match: int
     id_game: int
     id_round: int
@@ -108,8 +106,6 @@ class EventAnomaly:
 
 
 class AnomalousEvents(EngineError):
-    """Raw events that do not line up with the round's own snapshots."""
-
     def __init__(self, message: str, anomalies: list[EventAnomaly]) -> None:
         super().__init__(message)
         self.anomalies = anomalies
@@ -190,8 +186,6 @@ class RoundFrames:
 
 @dataclass(frozen=True)
 class SideTotals:
-    """Alive players of one side at one tick, with their summed equipment and health."""
-
     alive: int
     equipment: int
     health: int
@@ -199,8 +193,6 @@ class SideTotals:
 
 @dataclass(frozen=True)
 class RoundContext:
-    """Identity and bounds of one round, shared by everything that builds it."""
-
     match_id: int
     game_id: int
     id_round: int
@@ -387,7 +379,6 @@ def side_totals(
     side: str,
     real_players: set[str],
 ) -> SideTotals:
-    """Counts one side's living real players, excluding coaches, and sums their kit."""
     alive = players_at_tick[
         (players_at_tick["side"] == side)
         & (players_at_tick["is_alive"])
@@ -406,7 +397,6 @@ def objective_clock(
     plant_tick: int | None,
     freeze_end_tick: int,
 ) -> tuple[bool, int, int]:
-    """Whether the bomb is down, and the seconds left before and after the plant."""
     r_sec = time_ms(current_tick, freeze_end_tick) // 1000
     if plant_tick is None or current_tick < plant_tick:
         return False, int(max(0, ROUND_TIME - r_sec)), 0
@@ -424,7 +414,6 @@ def verify_alive_counts(
     real_players: set[str],
     label: str,
 ) -> None:
-    """Raises when nobody is alive before the round ends, or more than ten are."""
     alive = attackers.alive + defenders.alive
     if alive == 0 and tick < end_tick:
         raise NoPlayersAlive(
@@ -452,7 +441,6 @@ def build_round_snapshots(
     real_players: set[str],
     plant_tick: int | None,
 ) -> tuple[list[RoundSnapshot], dict[int, int]]:
-    """One snapshot per moment that has tick rows, and each moment's `r_step_idx`."""
     snapshots: list[RoundSnapshot] = []
     step_by_tick: dict[int, int] = {}
 
@@ -648,7 +636,6 @@ def _anomaly(
 
 
 def canonical_event(row: pd.Series) -> tuple[EventType, str | None, str | None] | None:
-    """Maps one raw demo event to its canonical type, actor and victim."""
     match row.get("event_type"):
         case "player_death":
             actor = _get_steamid(row, "attacker_steamid")
@@ -817,8 +804,6 @@ def parse_demo(
 
 
 class Cs2Adapter:
-    """`MatchAdapter` reading a demo file from disk."""
-
     def parse(
         self,
         source: str,

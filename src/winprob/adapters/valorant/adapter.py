@@ -345,8 +345,6 @@ def parse_match(
 
 
 class ValorantAdapter:
-    """`MatchAdapter` reading a match payload stored as `<match id>.json`."""
-
     def __init__(self, matches_dir: Path) -> None:
         self.matches_dir = matches_dir
 

@@ -27,8 +27,6 @@ def predict_baseline(
 
 @dataclass(frozen=True)
 class BaselineModel:
-    """`WinProbModel` over the man-advantage lookup table."""
-
     table: pd.Series
     fallback: float
 

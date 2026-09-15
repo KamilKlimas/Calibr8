@@ -9,8 +9,6 @@ from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
 from winprob.core.state import FEATURE_COLUMNS
-from winprob.eval.splits import group_kfold_split
-from winprob.paths import DATA_DIR
 from winprob.seq.dataset import SequenceDataset, collate_fn
 from winprob.seq.model import SequenceModel
 
@@ -126,12 +124,3 @@ def train_model(
         )
         history.append({"epoch": epoch, "train_loss": avg_train, "eval_loss": avg_eval})
     return model, history
-
-
-if __name__ == "__main__":
-    set_seed(42)
-    dataset_path = DATA_DIR / "dataset.parquet"
-    snaps = pd.read_parquet(dataset_path)
-    train_idx, val_idx = next(iter(group_kfold_split(snaps, n_splits=6)))
-    train_loader, eval_loader, scaler = prepare_fold(snaps, train_idx, val_idx)
-    model, history = train_model(train_loader, eval_loader, epochs=30, lr=1e-3)

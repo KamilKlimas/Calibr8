@@ -1,4 +1,3 @@
-import argparse
 import logging
 from pathlib import Path
 from typing import Any
@@ -9,9 +8,8 @@ import torch
 from winprob.core.state import FEATURE_COLUMNS
 from winprob.eval.metrics import brier_decomposition, compute_metrics
 from winprob.eval.plots import plot_reliability
-from winprob.eval.run import evaluate_baseline
 from winprob.eval.splits import group_kfold_split
-from winprob.paths import DATA_DIR, LOGS_DIR, MODELS_DIR, REPORTS_DIR
+from winprob.paths import MODELS_DIR, REPORTS_DIR
 from winprob.seq.artifacts import save_fold_artifact
 from winprob.seq.calibrate import fit_fold_temperatures
 from winprob.seq.train import prepare_fold, set_seed, train_model
@@ -130,99 +128,3 @@ def evaluate_sequence_model(
         "brier_after": brier_after,
         "temperatures": temperatures,
     }
-
-
-if __name__ == "__main__":
-    log_path = LOGS_DIR / "seq_evaluation.log"
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(message)s",
-        handlers=[
-            logging.FileHandler(log_path, encoding="utf-8"),
-            logging.StreamHandler(),
-        ],
-    )
-
-    parser = argparse.ArgumentParser(
-        description="Evaluate the seq model and baseline on the same out-of-fold split."
-    )
-    parser.add_argument(
-        "--data_dir",
-        default=DATA_DIR,
-        help="Directory containing the dataset.",
-        type=Path,
-    )
-    parser.add_argument(
-        "--dataset_parquet",
-        default="dataset.parquet",
-        help="Name of the dataset parquet file in data_dir.",
-    )
-    parser.add_argument(
-        "--models_dir",
-        default=MODELS_DIR,
-        help="Directory to save model artifacts.",
-        type=Path,
-    )
-    parser.add_argument(
-        "--reports_dir",
-        default=REPORTS_DIR,
-        help="Directory to save evaluation reports.",
-        type=Path,
-    )
-    parser.add_argument(
-        "--epochs", type=int, default=30, help="Number of epochs to train each fold."
-    )
-    parser.add_argument(
-        "--lr", type=float, default=1e-3, help="Learning rate for Adam optimizer."
-    )
-    parser.add_argument(
-        "--n_splits", type=int, default=5, help="Number of GroupKFold splits."
-    )
-    parser.add_argument(
-        "--seed", type=int, default=42, help="Base random seed for reproducibility."
-    )
-    parser.add_argument(
-        "--plot_filename_before",
-        default="seq_reliability_before.png",
-        help="Filename for the reliability plot (before calibration).",
-    )
-    parser.add_argument(
-        "--plot_filename_after",
-        default="seq_reliability_after.png",
-        help="Filename for the reliability plot (after calibration).",
-    )
-    parser.add_argument(
-        "--hidden_size", type=int, default=64, help="Width of the LSTM hidden state."
-    )
-    parser.add_argument("--num_layers", type=int, default=1, help="Depth of the LSTM.")
-
-    args = parser.parse_args()
-    dataset_path = args.data_dir / args.dataset_parquet
-    snaps = pd.read_parquet(dataset_path)
-
-    model_eval = evaluate_sequence_model(
-        snaps,
-        n_splits=args.n_splits,
-        epochs=args.epochs,
-        lr=args.lr,
-        seed=args.seed,
-        models_dir=args.models_dir,
-        reports_dir=args.reports_dir,
-        plot_filename_before=args.plot_filename_before,
-        plot_filename_after=args.plot_filename_after,
-        hidden_size=args.hidden_size,
-        num_layers=args.num_layers,
-    )
-
-    logger.info("LSTM Model Metrics (Before): %s", model_eval["metrics_before"])
-    logger.info("LSTM Brier Decomp (Before): %s", model_eval["brier_before"])
-    logger.info("LSTM Model Metrics (After): %s", model_eval["metrics_after"])
-    logger.info("LSTM Brier Decomp (After): %s", model_eval["brier_after"])
-    logger.info(
-        "Calibrated Temperatures: %s", [round(t, 4) for t in model_eval["temperatures"]]
-    )
-
-    metrics = evaluate_baseline(snaps, n_splits=args.n_splits)
-
-    logger.info("Baseline Metrics: %s", metrics[0])

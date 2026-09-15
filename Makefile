@@ -1,4 +1,4 @@
-.PHONY: lint test build golden
+.PHONY: lint test build golden dataset-cs2 dataset-valorant train evaluate
 
 lint:
 	uv run ruff check .
@@ -11,3 +11,15 @@ build:
 
 golden:
 	uv run python -m tests.probes.probe_parse_demo_golden
+
+dataset-cs2:
+	uv run winprob build-dataset --game cs2
+
+dataset-valorant:
+	uv run winprob build-dataset --game valorant
+
+train:
+	uv run winprob train
+
+evaluate:
+	uv run winprob evaluate-oof
