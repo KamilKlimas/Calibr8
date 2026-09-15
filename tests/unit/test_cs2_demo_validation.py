@@ -1,9 +1,8 @@
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.adapter import (
-    BOMB_TIME_SEC,
-    TICKRATE,
+from winprob.adapters.cs2.constants import BOMB_TIME_SEC, TICKRATE
+from winprob.adapters.cs2.validation import (
     MatchStartMissing,
     TickrateMismatch,
     resolve_match_start_tick,

@@ -1,11 +1,10 @@
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.adapter import (
-    ROUND_TIME,
-    TICKRATE,
+from winprob.adapters.cs2.constants import ROUND_TIME, TICKRATE
+from winprob.adapters.cs2.rounds import RoundContext
+from winprob.adapters.cs2.snapshots import (
     NoPlayersAlive,
-    RoundContext,
     SideTotals,
     TooManyPlayersAlive,
     build_round_snapshots,

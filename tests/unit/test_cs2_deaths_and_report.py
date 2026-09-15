@@ -4,16 +4,16 @@ import re
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.adapter import (
+from winprob.adapters.cs2.rounds import RejectionReport
+from winprob.adapters.cs2.validation import (
     NoPlayersFound,
-    RejectionReport,
     collect_real_players,
     drop_deaths_without_victim,
 )
 from winprob.errors import InputRejected
 
 LABEL = "[M:1 G:2]"
-LOGGER = "winprob.adapters.cs2.adapter"
+LOGGER = "winprob.adapters.cs2.rounds"
 
 
 def deaths(victims: list, attackers: list | None = None) -> pd.DataFrame:

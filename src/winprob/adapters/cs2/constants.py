@@ -1,0 +1,41 @@
+from winprob.core.events import Side
+
+SIDE_BY_TEAM = {2: "T", 3: "CT"}
+
+CANONICAL_SIDE_BY_TEAM = {
+    "T": Side.ATTACKERS,
+    "CT": Side.DEFENDERS,
+}
+
+TICKRATE = 64
+
+TICKRATE_TOLERANCE = 3
+
+ROUND_TIME = 115
+"""Seconds on the round clock before the objective is planted."""
+
+BOMB_TIME_SEC = 40
+
+ROUND_END_MARGIN_SEC = 5
+
+MAX_ROUND_SEC = ROUND_TIME + BOMB_TIME_SEC + ROUND_END_MARGIN_SEC
+
+TICK_COLUMNS = (
+    "game_time",
+    "is_alive",
+    "team_num",
+    "current_equip_value",
+    "is_coach_team",
+    "health",
+)
+
+DEMO_EVENTS = (
+    "player_death",
+    "bomb_planted",
+    "bomb_defused",
+    "bomb_exploded",
+    "round_start",
+    "round_freeze_end",
+    "round_end",
+    "round_announce_match_start",
+)

@@ -1,15 +1,12 @@
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.adapter import (
-    MAX_ROUND_SEC,
-    TICKRATE,
-    DemoFrames,
-    RoundFrames,
+from winprob.adapters.cs2.constants import MAX_ROUND_SEC, TICKRATE
+from winprob.adapters.cs2.frames import DemoFrames, RoundFrames, slice_round
+from winprob.adapters.cs2.rounds import (
     build_round_events,
     build_sampling_moments,
     is_round_too_long,
-    slice_round,
 )
 
 
