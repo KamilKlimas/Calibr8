@@ -1,6 +1,7 @@
 import json
 import logging
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,18 @@ logger = logging.getLogger(__name__)
 
 class UnexpectedRoster(InputRejected):
     pass
+
+
+@dataclass(frozen=True)
+class RoundContext:
+    match_id: int
+    game_id: int
+    id_round: int
+    att_team: str
+    def_team: str
+    attackers_won: bool
+    round_end_ms: int
+    plant_ms: int | None
 
 
 def build_roster(
@@ -86,16 +99,12 @@ def build_loadouts(round_obj: dict[str, Any]) -> dict[str, int]:
 
 def build_round_snapshots(
     round_obj: dict[str, Any],
+    context: RoundContext,
+    *,
     player_map: dict[str, str],
-    att_team: str,
-    def_team: str,
     timeline: list[AliveState],
     moments: list[int],
-    plant_time_ms: int | None,
-    id_match: int,
-    id_game: int,
 ) -> list[RoundSnapshot]:
-    attackers_won = round_obj["winning_team"] == att_team
     loadouts = build_loadouts(round_obj)
     snapshots = []
 
@@ -108,26 +117,30 @@ def build_round_snapshots(
         r_sec = moment_ms // 1000
 
         eq_value_att = sum(
-            loadouts[p] for p in alive_state.players if player_map[p] == att_team
+            loadouts[p]
+            for p in alive_state.players
+            if player_map[p] == context.att_team
         )
         eq_value_def = sum(
-            loadouts[p] for p in alive_state.players if player_map[p] == def_team
+            loadouts[p]
+            for p in alive_state.players
+            if player_map[p] == context.def_team
         )
 
         planted, pre_plant, post_plant = objective_clock(
-            moment_ms, plant_time_ms, ROUND_TIME_SEC, SPIKE_TIMER_SEC
+            moment_ms, context.plant_ms, ROUND_TIME_SEC, SPIKE_TIMER_SEC
         )
 
         snapshot = RoundSnapshot(
-            id_match=id_match,
-            id_game=id_game,
-            id_round=round_obj["id"] + 1,
+            id_match=context.match_id,
+            id_game=context.game_id,
+            id_round=context.id_round,
             round_time_ms=moment_ms,
             r_sec=r_sec,
             r_step_idx=idx,
-            players_alive_att=alive_state.counts[att_team],
-            players_alive_def=alive_state.counts[def_team],
-            attackers_won=attackers_won,
+            players_alive_att=alive_state.counts[context.att_team],
+            players_alive_def=alive_state.counts[context.def_team],
+            attackers_won=context.attackers_won,
             health_att=0,
             health_def=0,
             eq_value_att=eq_value_att,
@@ -153,29 +166,27 @@ def build_round(
     timeline = reconstruct_alive(kills, player_map)
 
     plant_info = round_obj.get("plant")
-    plant_time_ms = plant_info["round_time_in_ms"] if plant_info else None
+    plant_ms = plant_info["round_time_in_ms"] if plant_info else None
 
-    moments = build_moments(round_obj, kills, round_end_ms, plant_time_ms)
+    moments = build_moments(round_obj, kills, round_end_ms, plant_ms)
 
     teams = set(player_map.values())
     att_team = attacking_team(round_obj["id"], attacker_side, teams)
-    def_team = (teams - {att_team}).pop()
+    context = RoundContext(
+        match_id=id_match,
+        game_id=id_game,
+        id_round=round_obj["id"] + 1,
+        att_team=att_team,
+        def_team=(teams - {att_team}).pop(),
+        attackers_won=round_obj["winning_team"] == att_team,
+        round_end_ms=round_end_ms,
+        plant_ms=plant_ms,
+    )
 
     snapshots = build_round_snapshots(
-        round_obj,
-        player_map,
-        att_team,
-        def_team,
-        timeline,
-        moments,
-        plant_time_ms,
-        id_match,
-        id_game,
+        round_obj, context, player_map=player_map, timeline=timeline, moments=moments
     )
-
-    events = emit_events(
-        round_obj, kills, moments, round_end_ms, att_team, id_match, id_game
-    )
+    events = emit_events(round_obj, kills, moments, context)
 
     return snapshots, events
 
@@ -209,92 +220,90 @@ def build_moments(
     return sorted(moments)
 
 
+def _event(
+    context: RoundContext,
+    time_index: dict[int, int],
+    t_ms: int,
+    event_type: EventType,
+    *,
+    actor_id: str | None = None,
+    actor_side: Side | None = None,
+    victim_id: str | None = None,
+) -> RoundEvent:
+    return RoundEvent(
+        id_match=context.match_id,
+        id_game=context.game_id,
+        id_round=context.id_round,
+        r_step_idx=time_index[t_ms],
+        round_time_ms=t_ms,
+        event_type=event_type,
+        actor_id=actor_id,
+        actor_side=actor_side,
+        victim_id=victim_id,
+    )
+
+
 def emit_events(
     round_obj: dict[str, Any],
     kills: list[dict[str, Any]],
     moments: list[int],
-    round_end_ms: int,
-    att_team: str,
-    id_match: int,
-    id_game: int,
+    context: RoundContext,
 ) -> list[RoundEvent]:
     events = []
     time_index = {t: idx for idx, t in enumerate(moments)}
-    id_round = round_obj["id"] + 1
 
     for kill in kills:
         k_time = kill["time_in_round_in_ms"]
 
-        if k_time > round_end_ms:
+        if k_time > context.round_end_ms:
             continue
 
         actor_side = (
-            Side.ATTACKERS if kill["killer"]["team"] == att_team else Side.DEFENDERS
+            Side.ATTACKERS
+            if kill["killer"]["team"] == context.att_team
+            else Side.DEFENDERS
         )
-
         events.append(
-            RoundEvent(
-                id_match=id_match,
-                id_game=id_game,
-                id_round=id_round,
-                r_step_idx=time_index[k_time],
-                round_time_ms=k_time,
-                event_type=EventType.KILL,
+            _event(
+                context,
+                time_index,
+                k_time,
+                EventType.KILL,
                 actor_id=kill["killer"]["puuid"],
                 actor_side=actor_side,
                 victim_id=kill["victim"]["puuid"],
             )
         )
 
-    if round_obj.get("plant"):
-        p_time = round_obj["plant"]["round_time_in_ms"]
-        if p_time <= round_end_ms:
-            events.append(
-                RoundEvent(
-                    id_match=id_match,
-                    id_game=id_game,
-                    id_round=id_round,
-                    r_step_idx=time_index[p_time],
-                    round_time_ms=p_time,
-                    event_type=EventType.PLANT,
-                    actor_id=round_obj["plant"]["player"]["puuid"],
-                    actor_side=Side.ATTACKERS,
-                    victim_id=None,
-                )
-            )
-
-    if round_obj.get("defuse"):
-        d_time = round_obj["defuse"]["round_time_in_ms"]
-        if d_time <= round_end_ms:
-            events.append(
-                RoundEvent(
-                    id_match=id_match,
-                    id_game=id_game,
-                    id_round=id_round,
-                    r_step_idx=time_index[d_time],
-                    round_time_ms=d_time,
-                    event_type=EventType.DEFUSE,
-                    actor_id=round_obj["defuse"]["player"]["puuid"],
-                    actor_side=Side.DEFENDERS,
-                    victim_id=None,
-                )
-            )
-
-    if round_obj.get("result", "").lower() == "detonate":
-        explode_time = round_obj["plant"]["round_time_in_ms"] + SPIKE_TIMER_MS
+    plant = round_obj.get("plant")
+    if plant and plant["round_time_in_ms"] <= context.round_end_ms:
         events.append(
-            RoundEvent(
-                id_match=id_match,
-                id_game=id_game,
-                id_round=id_round,
-                r_step_idx=time_index[explode_time],
-                round_time_ms=explode_time,
-                event_type=EventType.EXPLODE,
-                actor_id=None,
-                actor_side=None,
-                victim_id=None,
+            _event(
+                context,
+                time_index,
+                plant["round_time_in_ms"],
+                EventType.PLANT,
+                actor_id=plant["player"]["puuid"],
+                actor_side=Side.ATTACKERS,
             )
         )
+
+    defuse = round_obj.get("defuse")
+    if defuse and defuse["round_time_in_ms"] <= context.round_end_ms:
+        events.append(
+            _event(
+                context,
+                time_index,
+                defuse["round_time_in_ms"],
+                EventType.DEFUSE,
+                actor_id=defuse["player"]["puuid"],
+                actor_side=Side.DEFENDERS,
+            )
+        )
+
+    if round_obj.get("result", "").lower() == "detonate":
+        explode_ms = round_obj["plant"]["round_time_in_ms"] + SPIKE_TIMER_MS
+        events.append(_event(context, time_index, explode_ms, EventType.EXPLODE))
 
     return events
 
