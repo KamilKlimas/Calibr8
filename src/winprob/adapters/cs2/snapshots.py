@@ -2,9 +2,10 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from winprob.adapters.cs2.constants import BOMB_TIME_SEC, ROUND_TIME, TICKRATE
+from winprob.adapters.cs2.constants import BOMB_TIME_SEC, ROUND_TIME
 from winprob.adapters.cs2.frames import time_ms
 from winprob.adapters.cs2.rounds import RoundContext
+from winprob.core.clock import objective_clock
 from winprob.core.state import RoundSnapshot
 from winprob.errors import EngineError
 
@@ -40,19 +41,6 @@ def side_totals(
         equipment=int(alive["current_equip_value"].sum()),
         health=int(alive["health"].sum()),
     )
-
-
-def objective_clock(
-    current_tick: int,
-    plant_tick: int | None,
-    freeze_end_tick: int,
-) -> tuple[bool, int, int]:
-    """(planted, seconds left before the plant, seconds left after it)."""
-    r_sec = time_ms(current_tick, freeze_end_tick) // 1000
-    if plant_tick is None or current_tick < plant_tick:
-        return False, int(max(0, ROUND_TIME - r_sec)), 0
-    plant_r_sec = (plant_tick - freeze_end_tick) // TICKRATE
-    return True, 0, int(max(0, BOMB_TIME_SEC - (r_sec - plant_r_sec)))
 
 
 def verify_alive_counts(
@@ -94,6 +82,9 @@ def build_round_snapshots(
 ) -> tuple[list[RoundSnapshot], dict[int, int]]:
     snapshots: list[RoundSnapshot] = []
     step_by_tick: dict[int, int] = {}
+    plant_ms = (
+        None if plant_tick is None else time_ms(plant_tick, context.freeze_end_tick)
+    )
 
     for tick in moments:
         players_at_tick = round_ticks[round_ticks["tick"] == tick]
@@ -111,10 +102,10 @@ def build_round_snapshots(
             real_players=real_players,
             label=context.label,
         )
-        planted, pre_plant, post_plant = objective_clock(
-            tick, plant_tick, context.freeze_end_tick
-        )
         round_time_ms = time_ms(tick, context.freeze_end_tick)
+        planted, pre_plant, post_plant = objective_clock(
+            round_time_ms, plant_ms, ROUND_TIME, BOMB_TIME_SEC
+        )
         step_idx = len(snapshots)
 
         snapshots.append(

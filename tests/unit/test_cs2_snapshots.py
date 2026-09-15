@@ -1,14 +1,13 @@
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.constants import ROUND_TIME, TICKRATE
+from winprob.adapters.cs2.constants import ROUND_TIME
 from winprob.adapters.cs2.rounds import RoundContext
 from winprob.adapters.cs2.snapshots import (
     NoPlayersAlive,
     SideTotals,
     TooManyPlayersAlive,
     build_round_snapshots,
-    objective_clock,
     side_totals,
     verify_alive_counts,
 )
@@ -66,23 +65,6 @@ def test_empty_side_totals_are_plain_zeros():
     assert totals == SideTotals(alive=0, equipment=0, health=0)
     values = (totals.alive, totals.equipment, totals.health)
     assert all(type(value) is int for value in values)
-
-
-@pytest.mark.parametrize(
-    ("tick", "plant_tick", "expected"),
-    [
-        (1000, None, (False, ROUND_TIME, 0)),
-        (1000 + 120 * TICKRATE, None, (False, 0, 0)),
-        (1000 + 10 * TICKRATE - 1, 1000 + 10 * TICKRATE, (False, ROUND_TIME - 9, 0)),
-        (1000 + 10 * TICKRATE, 1000 + 10 * TICKRATE, (True, 0, 40)),
-        (1000 + 55 * TICKRATE, 1000 + 10 * TICKRATE, (True, 0, 0)),
-    ],
-)
-def test_objective_clock(tick: int, plant_tick: int | None, expected: tuple) -> None:
-    result = objective_clock(tick, plant_tick, 1000)
-    assert result == expected
-    assert type(result[0]) is bool
-    assert type(result[1]) is int and type(result[2]) is int
 
 
 def test_nobody_alive_before_round_end_is_an_engine_error():

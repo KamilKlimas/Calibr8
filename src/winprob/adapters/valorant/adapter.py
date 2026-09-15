@@ -15,6 +15,7 @@ from winprob.adapters.valorant.timeline import (
     reconstruct_alive,
     resolve_round_end,
 )
+from winprob.core.clock import objective_clock
 from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.state import RoundSnapshot
 from winprob.errors import EngineError, InputRejected
@@ -113,15 +114,9 @@ def build_round_snapshots(
             loadouts[p] for p in alive_state.players if player_map[p] == def_team
         )
 
-        if plant_time_ms is None or moment_ms < plant_time_ms:
-            objective_planted = False
-            pre_plant_time_left = max(0, ROUND_TIME_SEC - r_sec)
-            post_plant_time_left = 0
-        else:
-            objective_planted = True
-            pre_plant_time_left = 0
-            plant_sec = plant_time_ms // 1000
-            post_plant_time_left = max(0, SPIKE_TIMER_SEC - (r_sec - plant_sec))
+        planted, pre_plant, post_plant = objective_clock(
+            moment_ms, plant_time_ms, ROUND_TIME_SEC, SPIKE_TIMER_SEC
+        )
 
         snapshot = RoundSnapshot(
             id_match=id_match,
@@ -137,9 +132,9 @@ def build_round_snapshots(
             health_def=0,
             eq_value_att=eq_value_att,
             eq_value_def=eq_value_def,
-            pre_plant_time_left=pre_plant_time_left,
-            post_plant_time_left=post_plant_time_left,
-            objective_planted=objective_planted,
+            pre_plant_time_left=pre_plant,
+            post_plant_time_left=post_plant,
+            objective_planted=planted,
         )
         snapshots.append(snapshot)
 
