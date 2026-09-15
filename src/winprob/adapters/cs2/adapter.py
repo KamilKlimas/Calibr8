@@ -65,24 +65,22 @@ def parse_demo(
         context = RoundContext.from_bounds(
             rnd, match_id=match_id, game_id=game_id, label=label
         )
-        freeze_end_tick = context.freeze_end_tick
-        end_tick = context.end_tick
-        id_round = context.id_round
-
-        round_frames = slice_round(frames, freeze_end_tick, end_tick)
+        round_frames = slice_round(frames, context.freeze_end_tick, context.end_tick)
         round_ticks = round_frames.ticks
 
         if round_ticks.empty:
-            report.empty_ticks.append((game_id, id_round))
+            report.empty_ticks.append((game_id, context.id_round))
             continue
 
-        if is_round_too_long(freeze_end_tick, end_tick):
-            report.too_long.append((game_id, id_round))
+        if is_round_too_long(context.freeze_end_tick, context.end_tick):
+            report.too_long.append((game_id, context.id_round))
             continue
 
         round_events_df = build_round_events(round_frames)
         side_map = build_side_map(round_ticks, real_players)
-        moments = build_sampling_moments(freeze_end_tick, end_tick, round_frames)
+        moments = build_sampling_moments(
+            context.freeze_end_tick, context.end_tick, round_frames
+        )
 
         snaps_per_round, step_dict_by_tick = build_round_snapshots(
             round_ticks,
@@ -93,7 +91,7 @@ def parse_demo(
         )
 
         if not has_monotonic_alive_count(snaps_per_round):
-            report.non_monotonic.append((game_id, id_round))
+            report.non_monotonic.append((game_id, context.id_round))
             continue
 
         snapshots.extend(snaps_per_round)
