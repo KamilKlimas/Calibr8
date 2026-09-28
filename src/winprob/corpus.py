@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import pandas as pd
 
@@ -21,9 +22,9 @@ def read_cs2_manifest(manifest_path: Path, demos_dir: Path) -> list[ManifestEntr
     manifest = pd.read_csv(manifest_path, sep=";")
     return [
         ManifestEntry(
-            source=str(demos_dir / row.demo_file),
-            match_id=int(row.match_id),
-            game_id=int(row.game_id),
+            source=str(demos_dir / cast(str, row.demo_file)),
+            match_id=int(cast(int, row.match_id)),
+            game_id=int(cast(int, row.game_id)),
         )
         for row in manifest.itertuples(index=False)
     ]
@@ -34,8 +35,8 @@ def read_valorant_manifest(manifest_path: Path) -> list[ManifestEntry]:
     return [
         ManifestEntry(
             source=str(row.match_uuid),
-            match_id=int(row.id_match),
-            game_id=int(row.id_game),
+            match_id=int(cast(int, row.id_match)),
+            game_id=int(cast(int, row.id_game)),
         )
         for row in manifest.itertuples(index=False)
     ]

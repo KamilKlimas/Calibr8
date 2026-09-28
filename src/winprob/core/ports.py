@@ -16,9 +16,11 @@ class MatchAdapter(Protocol):
         game_id: int,
     ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
         """`source` is a demo path for CS2 and a match id for Valorant."""
+        ...
 
 
 @runtime_checkable
 class WinProbModel(Protocol):
     def predict_round(self, round_df: pd.DataFrame) -> np.ndarray:
         """One win probability per snapshot, in `r_step_idx` order."""
+        ...
