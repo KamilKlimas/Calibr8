@@ -1,10 +1,3 @@
-"""Saving, loading and indexing one model artifact per fold.
-
-The scaler is stored as two plain lists rather than a pickled sklearn object.
-That is what lets torch.load run with weights_only=True, and it keeps the file
-readable after sklearn changes version.
-"""
-
 from pathlib import Path
 from typing import Any
 
@@ -85,23 +78,21 @@ def load_fold_artifact(path: str | Path) -> tuple[SequenceModel, dict[str, Any]]
     return model, payload
 
 
+def sorted_fold_artifacts(models_dir: str | Path) -> list[Path]:
+    return sorted(
+        Path(models_dir).glob("fold_*.pt"),
+        key=lambda path: int(path.stem.split("_")[1]),
+    )
+
+
 def build_fold_index(
     models_dir: str | Path,
     df: pd.DataFrame,
 ) -> dict[int, tuple[SequenceModel, dict[str, Any]]]:
-    """Maps every id_match to the artifact whose training set excluded it.
-
-    This is the mechanism that makes inference out-of-fold. Without it a round could
-    be scored by a model that trained on its own match, and nothing downstream would
-    notice.
-    """
+    """Maps each `id_match` to the fold artifact that never trained on it."""
     index = {}
-    models_path = Path(models_dir)
     expected_rows = len(df)
-    sorted_models = sorted(
-        models_path.glob("fold_*.pt"), key=lambda p: int(p.stem.split("_")[1])
-    )
-    for path in sorted_models:
+    for path in sorted_fold_artifacts(models_dir):
         model, payload = load_fold_artifact(path)
         meta = payload["meta"]
 

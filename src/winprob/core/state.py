@@ -1,9 +1,3 @@
-"""Canonical game-state schema — the contract between adapters and the model.
-
-Both the CS2 and the Valorant adapter have to produce exactly this, which is why
-nothing game-specific appears here.
-"""
-
 from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -18,27 +12,12 @@ FEATURE_COLUMNS = [
     "objective_planted",
     "r_sec",
 ]
-"""The eight model inputs, in tensor order.
-
-Order matters here in a way it does not for a tree model: this list is the column
-axis of every feature tensor, so a fitted scaler and a saved checkpoint are both tied
-to it. `winprob.seq.inference` refuses to run an artifact whose recorded feature list
-does not match.
-
-'winprob.seval.run' and 'winprob.seq' import this list from here.
-"""
+"""Model inputs in tensor order; saved scalers and checkpoints depend on it."""
 
 
 class RoundSnapshot(BaseModel):
     # Identity and grouping keys.
-    """One step of one round.
-
-    The framing is always attacker/defender, never T/CT, so a row means the same
-    thing in both games. Two things are easy to get wrong: id_round is unique only
-    within a game, not across the dataset, and r_step_idx is guaranteed gapless, so
-    it can be used as a position. health_att and health_def are collected but are not
-    model inputs - FEATURE_COLUMNS below is what decides that.
-    """
+    """One step of one round. `id_round` is unique only within a game."""
 
     id_match: int = Field(gt=0)
     id_round: int = Field(ge=0)

@@ -1,9 +1,3 @@
-"""Canonical event schema, shared by every game adapter.
-
-An adapter's job is to produce these. core/ never sees a demo file or an API
-payload, only finished RoundEvents.
-"""
-
 from enum import StrEnum
 from typing import Self
 
@@ -43,10 +37,6 @@ class RoundEvent(BaseModel):
 
     @model_validator(mode="after")
     def validate_actor_fields_by_event_type(self) -> Self:
-        """Which actor and victim fields each event type is required to carry.
-
-        KILL needs both, PLANT and DEFUSE need an actor only, EXPLODE has neither.
-        """
         if self.event_type is EventType.KILL:
             if (
                 self.actor_id is None

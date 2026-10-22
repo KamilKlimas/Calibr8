@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+
+import numpy as np
 import pandas as pd
 
 
@@ -20,3 +23,13 @@ def predict_baseline(
     probs = probs.fillna(fallback)
 
     return probs
+
+
+@dataclass(frozen=True)
+class BaselineModel:
+    table: pd.Series
+    fallback: float
+
+    def predict_round(self, round_df: pd.DataFrame) -> np.ndarray:
+        ordered = round_df.sort_values("r_step_idx")
+        return predict_baseline(ordered, self.table, self.fallback).to_numpy()

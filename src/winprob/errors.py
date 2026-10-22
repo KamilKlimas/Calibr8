@@ -1,17 +1,14 @@
-"""Exception categories shared by the whole engine."""
-
-
 class WinprobError(Exception):
-    """Root of every error this project raises deliberately."""
+    pass
 
 
 class InputRejected(WinprobError):
-    """The match data cannot be used, and the caller is who can fix it."""
+    pass
 
 
 class EngineError(WinprobError):
-    """An invariant the engine guarantees was violated."""
+    pass
 
 
 class ArtifactError(WinprobError):
-    """A stored model, scaler or its metadata cannot be used as saved."""
+    pass

@@ -13,8 +13,6 @@ from winprob.adapters.valorant.adapter import (
 from winprob.adapters.valorant.timeline import AliveState, UnresolvedFirstHalfAttacker
 from winprob.core.events import EventType
 
-logger = logging.getLogger(__name__)
-
 
 def get_standard_player_map():
     pm = {f"b{i}": "Blue" for i in range(5)}

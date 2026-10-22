@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -13,14 +14,7 @@ def predict_round_curve(
     model: SequenceModel,
     payload: dict[str, Any],
 ) -> np.ndarray:
-    """Scores one round and returns its win-probability curve.
-
-    Scaling is reapplied by hand as (x - mean) / scale, which reproduces
-    StandardScaler.transform only while the scaler keeps its default with_mean and
-    with_std. The logits are then divided by the artifact's temperature before the
-    sigmoid; an artifact saved before calibration existed has no temperature and
-    raises here, which is intended.
-    """
+    """Win-probability curve of exactly one round, in `r_step_idx` order."""
     unique_rounds = df_round[["id_game", "id_round"]].drop_duplicates()
     if len(unique_rounds) != 1:
         raise ValueError(
@@ -63,12 +57,7 @@ def attach_curves(
     fold_index: dict[int, tuple[SequenceModel, dict[str, Any]]],
     prob_col: str = "win_prob",
 ) -> pd.DataFrame:
-    """Scores a whole dataset, routing each round to the fold that held its match out.
-
-    Requires a unique index. Probabilities are written back through a step-sorted
-    selection, which picks up more rows than there are values if index labels
-    repeat.
-    """
+    """Scores every round out of fold. `df` must have a unique index."""
     df = df.copy()
     df[prob_col] = np.nan
 
@@ -84,3 +73,12 @@ def attach_curves(
         raise ValueError("Some rows are missing predicted probabilities.")
 
     return df
+
+
+@dataclass(frozen=True)
+class FoldPredictor:
+    model: SequenceModel
+    payload: dict[str, Any]
+
+    def predict_round(self, round_df: pd.DataFrame) -> np.ndarray:
+        return predict_round_curve(round_df, self.model, self.payload)

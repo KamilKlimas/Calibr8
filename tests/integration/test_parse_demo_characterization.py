@@ -10,7 +10,8 @@ from tests.support.parse_demo_golden import (
     events_to_frame,
     snapshots_to_frame,
 )
-from winprob.adapters.cs2.adapter import MatchStartMissing, parse_demo
+from winprob.adapters.cs2.adapter import parse_demo
+from winprob.adapters.cs2.validation import MatchStartMissing
 from winprob.paths import DEMO_DIR, PROJECT_ROOT
 
 

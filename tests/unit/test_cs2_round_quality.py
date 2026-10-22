@@ -1,6 +1,6 @@
 import pytest
 
-from winprob.adapters.cs2.adapter import has_monotonic_alive_count
+from winprob.adapters.cs2.rounds import has_monotonic_alive_count
 from winprob.core.state import RoundSnapshot
 
 

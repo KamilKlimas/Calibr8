@@ -9,6 +9,7 @@ from winprob.seq.artifacts import (
     build_fold_index,
     load_fold_artifact,
     save_fold_artifact,
+    sorted_fold_artifacts,
 )
 from winprob.seq.model import SequenceModel
 
@@ -220,3 +221,14 @@ def test_a_match_with_no_artifact_is_rejected(tmp_path):
 def test_an_empty_models_directory_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="No models found"):
         build_fold_index(tmp_path, make_df([1]))
+
+
+def test_fold_artifacts_sort_numerically(tmp_path):
+    for fold in (10, 2, 1):
+        (tmp_path / f"fold_{fold}.pt").write_bytes(b"")
+    (tmp_path / "notes.txt").write_bytes(b"")
+    assert [path.name for path in sorted_fold_artifacts(tmp_path)] == [
+        "fold_1.pt",
+        "fold_2.pt",
+        "fold_10.pt",
+    ]

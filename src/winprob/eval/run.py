@@ -44,11 +44,6 @@ def evaluate_model(
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
-    """XGBoost on the same eight features, deliberately untuned.
-
-    The question being asked is what the features are worth, not what XGBoost is
-    worth after a hyperparameter search.
-    """
     all_true = []
     all_prob = []
 
@@ -91,12 +86,6 @@ def evaluate_model_calibrated(
     reports_dir: Path = REPORTS_DIR,
     plot_filename: str = "XGBoost_calibrated_reliability.png",
 ) -> tuple[dict[str, float], dict[str, float], pd.Series, pd.Series]:
-    """The same model with isotonic calibration fitted on a held-out match.
-
-    Every training fold gives up one whole id_match so the calibrator never sees
-    predictions made on data the model trained on. Which match is arbitrary -
-    whichever the fold happens to list first - so its size varies between folds.
-    """
     all_true = []
     all_prob = []
 

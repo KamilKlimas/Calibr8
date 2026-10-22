@@ -38,15 +38,6 @@ def brier_decomposition(
     y_prob: npt.ArrayLike,
     n_bins: int = 10,
 ) -> dict[str, float]:
-    """Murphy decomposition: brier = reliability - resolution + uncertainty.
-
-    Note the minus sign: better resolution lowers the score. Uncertainty depends on
-    the labels alone, so it is identical for every model on the same data.
-
-    brier_reconstructed will not exactly match the real Brier score, because the
-    decomposition is computed over bins and the score is not. That gap is binning
-    error, and it grows when predictions cluster together.
-    """
     d = pd.DataFrame({"true": np.asarray(y_true), "prob": np.asarray(y_prob)})
 
     d["bin"] = pd.cut(d["prob"], bins=n_bins)

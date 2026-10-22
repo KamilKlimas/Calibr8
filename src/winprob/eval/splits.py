@@ -9,13 +9,6 @@ def group_kfold_split(
     df: pd.DataFrame,
     n_splits: int,
 ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Out-of-fold splits grouped by id_match.
-
-    Grouping by match, rather than by round or by snapshot, is the whole point.
-    Rounds inside one match share economy, players and momentum, so a split that cuts
-    through a match leaks the answer into training and every metric comes out looking
-    better than it is.
-    """
     groups = df["id_match"]
 
     splitter = GroupKFold(n_splits)

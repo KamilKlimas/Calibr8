@@ -1,16 +1,5 @@
-"""Extends data/manifest.csv with demo files that are not listed yet.
-
-Existing rows are copied through byte-for-byte: match_id and game_id already
-live inside saved model artifacts and in every published Phase 2-4 number, so
-renumbering them would silently invalidate those results.
-"""
-
-import argparse
 import csv
 import re
-from pathlib import Path
-
-from winprob.paths import DATA_DIR, DEMO_DIR
 
 FIELDS = ["demo_file", "match_id", "game_id", "event", "team_a", "team_b", "map"]
 PATTERN = re.compile(r"^(.+?)-vs-(.+?)-m(\d+)-([a-z0-9]+)(?:-p(\d+))?\.dem$")
@@ -40,6 +29,7 @@ def read_manifest(path):
 
 
 def build_manifest(manifest_path, demos_dir, event):
+    """Appends unlisted demos to the manifest in place; existing ids never change."""
     existing = read_manifest(manifest_path)
     known = {row["demo_file"] for row in existing}
 
@@ -83,44 +73,3 @@ def build_manifest(manifest_path, demos_dir, event):
         writer.writerows(rows)
 
     return rows, added, missing
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Add unlisted demo files to the CS2 manifest, keeping existing ids."
-    )
-    parser.add_argument("--manifest", default=DATA_DIR / "manifest.csv", type=Path)
-    parser.add_argument("--demos", default=DEMO_DIR, type=Path)
-    parser.add_argument(
-        "--event",
-        default="",
-        help="Event name written into the new rows. Left blank if not given.",
-    )
-    args = parser.parse_args()
-
-    rows, added, missing = build_manifest(args.manifest, args.demos, args.event)
-
-    print(f"rows in manifest: {len(rows)} (added {len(added)})")
-    print(f"match_id: {len({r['match_id'] for r in rows})} | game_id: {len(rows)}")
-    if missing:
-        print(f"\nWARNING: listed in the manifest but absent from {args.demos}:")
-        for name in missing:
-            print(f"  {name}")
-
-    blank_event = [r["demo_file"] for r in rows if not r["event"]]
-    if blank_event:
-        print(
-            f"\n{len(blank_event)} rows have an empty 'event' column - fill it by hand."
-        )
-
-    parts = [r["demo_file"] for r in rows if parse_demo_name(r["demo_file"])["part"]]
-    if parts:
-        print(
-            f"\n{len(parts)} files are split halves (-p1/-p2) and got separate game_id:"
-        )
-        for name in parts:
-            print(f"  {name}")
-
-
-if __name__ == "__main__":
-    main()
