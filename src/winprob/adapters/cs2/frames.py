@@ -4,7 +4,12 @@ import pandas as pd
 from demoparser2 import DemoParser
 
 from winprob.adapters.cs2.constants import DEMO_EVENTS, TICK_COLUMNS, TICKRATE
-from winprob.adapters.cs2.validation import DemoUnreadable, verify_demo_header
+from winprob.adapters.cs2.validation import verify_demo_header
+from winprob.errors import InputRejected
+
+
+class DemoUnreadable(InputRejected):
+    pass
 
 
 @dataclass(frozen=True)

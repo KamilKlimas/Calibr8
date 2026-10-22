@@ -4,9 +4,8 @@ import pandas as pd
 import pytest
 
 from winprob.adapters.cs2.constants import BOMB_TIME_SEC, DEMO_MAGIC, TICKRATE
-from winprob.adapters.cs2.frames import load_demo_frames
+from winprob.adapters.cs2.frames import DemoUnreadable, load_demo_frames
 from winprob.adapters.cs2.validation import (
-    DemoUnreadable,
     MatchStartMissing,
     NotADemo,
     TickrateMismatch,

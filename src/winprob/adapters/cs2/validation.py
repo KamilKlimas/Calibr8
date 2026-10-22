@@ -19,10 +19,6 @@ class TruncatedDemo(InputRejected):
     pass
 
 
-class DemoUnreadable(InputRejected):
-    pass
-
-
 class MatchStartMissing(InputRejected):
     pass
 
