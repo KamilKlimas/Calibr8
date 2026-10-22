@@ -6,6 +6,8 @@ from winprob.core.events import EventType, Side
 
 GameName = Literal["cs2", "valorant"]
 
+Routing = Literal["out_of_fold", "fixed_fold"]
+
 
 class ReportModel(BaseModel):
     # NaN from pandas would otherwise pass and serialize as null.
@@ -21,7 +23,7 @@ class Calibration(ReportModel):
 
 class ModelProvenance(ReportModel):
     fold: int = Field(ge=0)
-    routing: Literal["out_of_fold", "fixed_fold"]
+    routing: Routing
     temperature: float = Field(gt=0)
     calibration: Calibration
 

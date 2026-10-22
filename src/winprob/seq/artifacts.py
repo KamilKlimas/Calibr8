@@ -18,6 +18,8 @@ REQUIRED_META_KEYS = {
     "temperature",
 }
 
+FoldArtifact = tuple[SequenceModel, dict[str, Any]]
+
 
 def save_fold_artifact(
     model: SequenceModel,
@@ -59,7 +61,7 @@ def save_fold_artifact(
     return path
 
 
-def load_fold_artifact(path: str | Path) -> tuple[SequenceModel, dict[str, Any]]:
+def load_fold_artifact(path: str | Path) -> FoldArtifact:
     payload = torch.load(path, weights_only=True)
 
     weights = payload["weights"]
@@ -78,20 +80,17 @@ def load_fold_artifact(path: str | Path) -> tuple[SequenceModel, dict[str, Any]]
     return model, payload
 
 
+def fold_number(path: Path) -> int:
+    return int(path.stem.split("_")[1])
+
+
 def sorted_fold_artifacts(models_dir: str | Path) -> list[Path]:
-    return sorted(
-        Path(models_dir).glob("fold_*.pt"),
-        key=lambda path: int(path.stem.split("_")[1]),
-    )
+    return sorted(Path(models_dir).glob("fold_*.pt"), key=fold_number)
 
 
-def build_fold_index(
-    models_dir: str | Path,
-    df: pd.DataFrame,
-) -> dict[int, tuple[SequenceModel, dict[str, Any]]]:
-    """Maps each `id_match` to the fold artifact that never trained on it."""
-    index = {}
-    expected_rows = len(df)
+def load_fold_artifacts(models_dir: str | Path) -> dict[int, FoldArtifact]:
+    """Every artifact under the number in its file name, not its position."""
+    artifacts = {}
     for path in sorted_fold_artifacts(models_dir):
         model, payload = load_fold_artifact(path)
         meta = payload["meta"]
@@ -104,44 +103,69 @@ def build_fold_index(
                 f"Models are outdated or dataset changed"
             )
 
-        if meta["n_rows"] != expected_rows:
-            raise ValueError(
-                f"Dataset footprint mismatch (Fail-Loud)!\n"
-                f"Artifact {path.name} was trained on {meta['n_rows']} rows, "
-                f"but current dataset has {expected_rows} rows. "
-                f"Models are outdated or dataset changed!"
-            )
+        artifacts[fold_number(path)] = (model, payload)
 
-        test_match_ids = meta["test_match_ids"]
-
-        for match_id in test_match_ids:
-            if match_id in index:
-                raise ValueError(
-                    f"Integrity violation (Fail-Loud): match ID {match_id} "
-                    f"appears in multiple artifacts (detected in {path.name}). "
-                    f"The models directory likely contains leftovers from previous runs"
-                )
-
-            index[match_id] = (model, payload)
-
-    if not index:
+    if not artifacts:
         raise ValueError(
             f"No models found. Directory '{models_dir}' "
             f"is empty or does not contain any 'fold_*.pt' files."
         )
 
-    df_match_ids = set(df["id_match"].unique())
-    index_match_ids = set(index.keys())
+    return artifacts
 
-    missing_in_index = df_match_ids - index_match_ids
-    if missing_in_index:
-        extra_in_index = index_match_ids - df_match_ids
+
+def holdout_folds(
+    artifacts: dict[int, FoldArtifact],
+    df: pd.DataFrame,
+) -> dict[int, int]:
+    """Maps each `id_match` to the number of the fold that never trained on it."""
+    fold_by_match = {}
+    expected_rows = len(df)
+    for fold, (_, payload) in artifacts.items():
+        meta = payload["meta"]
+
+        if meta["n_rows"] != expected_rows:
+            raise ValueError(
+                f"Dataset footprint mismatch (Fail-Loud)!\n"
+                f"Artifact fold_{fold}.pt was trained on {meta['n_rows']} rows, "
+                f"but current dataset has {expected_rows} rows. "
+                f"Models are outdated or dataset changed!"
+            )
+
+        for match_id in meta["test_match_ids"]:
+            if match_id in fold_by_match:
+                raise ValueError(
+                    f"Integrity violation (Fail-Loud): match ID {match_id} "
+                    f"appears in multiple artifacts (detected in fold_{fold}.pt). "
+                    f"The models directory likely contains leftovers from previous runs"
+                )
+
+            fold_by_match[match_id] = fold
+
+    df_match_ids = {int(match_id) for match_id in df["id_match"].unique()}
+    covered_match_ids = set(fold_by_match)
+
+    missing = df_match_ids - covered_match_ids
+    if missing:
+        extra = covered_match_ids - df_match_ids
         error_msg = (
-            f"Integrity violation: matches {sorted(missing_in_index)} "
-            f"are in the dataset but not covered by any artifact in '{models_dir}'."
+            f"Integrity violation: matches {sorted(missing)} "
+            f"are in the dataset but not covered by any fold artifact."
         )
-        if extra_in_index:
-            error_msg += f" The directory covers {sorted(extra_in_index)} instead."
+        if extra:
+            error_msg += f" The artifacts cover {sorted(extra)} instead."
         raise ValueError(error_msg)
 
-    return index
+    return fold_by_match
+
+
+def build_fold_index(
+    models_dir: str | Path,
+    df: pd.DataFrame,
+) -> dict[int, FoldArtifact]:
+    """Maps each `id_match` to the fold artifact that never trained on it."""
+    artifacts = load_fold_artifacts(models_dir)
+    return {
+        match_id: artifacts[fold]
+        for match_id, fold in holdout_folds(artifacts, df).items()
+    }
