@@ -68,8 +68,7 @@ class ReportEvent(ReportModel):
 
 
 class Round(ReportModel):
-    id_round: int = Field(ge=0)
-    number: int = Field(ge=1)
+    id_round: int = Field(ge=1)
     attacking_team_id: str
     attackers_won: bool
     curve: list[CurvePoint] = Field(min_length=1)
@@ -103,10 +102,7 @@ class Report(ReportModel):
 
     @model_validator(mode="after")
     def validate_play_order(self) -> Self:
-        numbers = [round_.number for round_ in self.rounds]
-        if numbers != list(range(1, len(numbers) + 1)):
-            raise ValueError("Round numbers must run 1..n in play order.")
-
+        # Gaps are allowed: a missing id_round is a round the adapter rejected.
         id_rounds = [round_.id_round for round_ in self.rounds]
         if id_rounds != sorted(set(id_rounds)):
             raise ValueError("Rounds must be in play order, with unique id_round.")

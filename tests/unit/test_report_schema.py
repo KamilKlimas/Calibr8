@@ -35,10 +35,9 @@ def explosion(event_id: int) -> dict[str, Any]:
     }
 
 
-def round_data(number: int, id_round: int, first_event_id: int) -> dict[str, Any]:
+def round_data(id_round: int, first_event_id: int) -> dict[str, Any]:
     return {
         "id_round": id_round,
-        "number": number,
         "attacking_team_id": "red",
         "attackers_won": True,
         "curve": [
@@ -73,7 +72,7 @@ def report_data() -> dict[str, Any]:
             "p1": {"name": "alpha", "team_id": "red"},
             "p2": {"name": "bravo", "team_id": "blue"},
         },
-        "rounds": [round_data(1, 2, 0), round_data(2, 3, 2)],
+        "rounds": [round_data(1, 0), round_data(2, 2)],
     }
 
 
@@ -146,12 +145,16 @@ def test_highlights_must_be_distinct_events_of_the_round(
     rejected(data, "distinct event_ids of this round")
 
 
-@pytest.mark.parametrize("numbers", [(0, 1), (1, 3), (2, 1)])
-def test_round_numbers_must_run_from_one(numbers: tuple[int, int]) -> None:
+def test_rejected_round_leaves_a_gap_in_id_round():
     data = report_data()
-    for round_, number in zip(data["rounds"], numbers, strict=True):
-        round_["number"] = number
-    rejected(data, "number")
+    data["rounds"][1]["id_round"] = 3
+    assert [r.id_round for r in Report.model_validate(data).rounds] == [1, 3]
+
+
+def test_round_numbers_start_at_one():
+    data = report_data()
+    data["rounds"][0]["id_round"] = 0
+    rejected(data, "id_round")
 
 
 @pytest.mark.parametrize("id_rounds", [(3, 2), (2, 2)])
@@ -189,7 +192,7 @@ def test_attacking_team_must_be_known():
 
 def test_event_ids_are_unique_across_rounds():
     data = report_data()
-    data["rounds"][1] = round_data(2, 3, 0)
+    data["rounds"][1] = round_data(2, 0)
     rejected(data, "unique across the report")
 
 
