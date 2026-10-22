@@ -49,6 +49,7 @@ class RoundContext:
 @dataclass
 class RejectionReport:
     deaths_without_victim: int = 0
+    aborted: list[int] = field(default_factory=list)
     missing_freeze_end: list[tuple[int, int]] = field(default_factory=list)
     multiple_freeze_end_candidates: int = 0
     empty_ticks: list[tuple[int, int]] = field(default_factory=list)
@@ -56,6 +57,11 @@ class RejectionReport:
     non_monotonic: list[tuple[int, int]] = field(default_factory=list)
 
     def log(self, label: str) -> None:
+        if self.aborted:
+            logger.info(
+                f"{label} Rejected (aborted, no winner) at round_end ticks: "
+                f"{self.aborted}"
+            )
         if self.missing_freeze_end:
             logger.info(
                 f"{label} Rejected (missing round_freeze_end): "
@@ -79,29 +85,48 @@ def get_round_bounds(
     df_round_freeze_end: pd.DataFrame,
     df_round_end: pd.DataFrame,
     match_start_tick: int | None = None,
-) -> tuple[list[dict[str, Any]], list[tuple[int, int]], int]:
-    """Round bounds, rounds lacking a freeze end, and how many had several.
+) -> tuple[list[dict[str, Any]], list[tuple[int, int]], int, list[int]]:
+    """Round bounds, rounds lacking a freeze end, how many had several, and
+    the end ticks of aborted rounds.
 
-    `id_round` counts `round_start` events, not the round number the game shows.
+    `id_round` counts decided rounds since the match start: the scoreboard number.
     """
+
+    n_pre_match = 0
+    if match_start_tick is not None:
+        n_pre_match = len(df_round_start[df_round_start["tick"] < match_start_tick])
 
     bounds = []
     missing_freeze_end_rounds = []
     multiple_freeze_end_rounds = 0
+    aborted_round_ticks = []
+    decided_rounds = 0
 
     for _, end_row in df_round_end.iterrows():
         end_tick = int(end_row["tick"])
         starts_before = df_round_start[df_round_start["tick"] < end_tick]
-        winner = end_row["winner"]
+        if starts_before.empty:
+            continue
 
-        if starts_before.empty or pd.isna(winner):
+        winner = end_row["winner"]
+        in_match = len(starts_before) >= n_pre_match
+
+        # A round restarted mid-play ends with no winner and is not on the
+        # scoreboard, so it must not advance the count.
+        if pd.isna(winner):
+            if in_match:
+                aborted_round_ticks.append(end_tick)
             continue
 
         if winner not in ("T", "CT"):
             raise UnexpectedWinner(f"Unexpected winner value: {winner}")
 
+        if not in_match:
+            continue
+
+        decided_rounds += 1
+        id_round = decided_rounds
         start_tick = int(starts_before.iloc[-1]["tick"])
-        id_round = len(starts_before)
 
         freeze_end_candidates = df_round_freeze_end[
             (df_round_freeze_end["tick"] > start_tick)
@@ -127,18 +152,12 @@ def get_round_bounds(
             }
         )
 
-    if match_start_tick is not None:
-        n = len(df_round_start[df_round_start["tick"] < match_start_tick])
-
-        filtered_bounds = []
-        for bound in bounds:
-            if bound["id_round"] >= n:
-                bound["id_round"] -= n - 1
-                filtered_bounds.append(bound)
-
-        bounds = filtered_bounds
-
-    return bounds, missing_freeze_end_rounds, multiple_freeze_end_rounds
+    return (
+        bounds,
+        missing_freeze_end_rounds,
+        multiple_freeze_end_rounds,
+        aborted_round_ticks,
+    )
 
 
 def is_round_too_long(freeze_end_tick: int, end_tick: int) -> bool:

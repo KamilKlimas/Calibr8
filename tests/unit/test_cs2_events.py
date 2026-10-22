@@ -134,12 +134,13 @@ def bounds_frames(winner: object):
 
 
 def test_rounds_pair_start_freeze_end_and_end():
-    bounds, missing, multiple = get_round_bounds(*bounds_frames("T"))
+    bounds, missing, multiple, aborted = get_round_bounds(*bounds_frames("T"))
     assert [(b["start_tick"], b["freeze_end_tick"], b["end_tick"]) for b in bounds] == [
         (100, 200, 500)
     ]
     assert missing == []
     assert multiple == 0
+    assert aborted == []
 
 
 def test_unexpected_winner_is_rejected():
@@ -148,6 +149,42 @@ def test_unexpected_winner_is_rejected():
     assert issubclass(UnexpectedWinner, InputRejected)
 
 
-def test_missing_winner_skips_the_round():
-    bounds, _, _ = get_round_bounds(*bounds_frames(float("nan")))
+def test_missing_winner_skips_the_round_and_reports_it():
+    bounds, _, _, aborted = get_round_bounds(*bounds_frames(float("nan")))
     assert bounds == []
+    assert aborted == [500]
+
+
+def match(winners: list[object], freeze_ends: list[int] | None = None):
+    starts = [1000 * i + 100 for i in range(len(winners))]
+    return (
+        pd.DataFrame({"tick": starts}),
+        pd.DataFrame(
+            {"tick": freeze_ends or [start + 100 for start in starts]},
+        ),
+        pd.DataFrame({"tick": [s + 500 for s in starts], "winner": winners}),
+    )
+
+
+def test_aborted_round_does_not_shift_later_rounds():
+    nan = float("nan")
+    bounds, _, _, aborted = get_round_bounds(*match(["T", nan, "CT", "T"]))
+    assert [b["id_round"] for b in bounds] == [1, 2, 3]
+    assert aborted == [1600]
+
+
+def test_round_without_freeze_end_still_takes_its_number():
+    bounds, missing, _, _ = get_round_bounds(
+        *match(["T", "CT", "T"], freeze_ends=[200, 2200])
+    )
+    assert [b["id_round"] for b in bounds] == [1, 3]
+    assert missing == [(2, 1100)]
+
+
+def test_numbering_starts_at_the_match_start():
+    nan = float("nan")
+    bounds, _, _, aborted = get_round_bounds(
+        *match(["T", nan, "CT", "T"]), match_start_tick=2300
+    )
+    assert [(b["id_round"], b["start_tick"]) for b in bounds] == [(1, 2100), (2, 3100)]
+    assert aborted == []

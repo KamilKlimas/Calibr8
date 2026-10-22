@@ -94,6 +94,7 @@ def test_freeze_end_candidates_are_logged_only_when_present(caplog):
 
 def test_report_logs_each_reason_in_order(caplog):
     report = RejectionReport(
+        aborted=[700],
         missing_freeze_end=[(2, 3)],
         multiple_freeze_end_candidates=1,
         empty_ticks=[(2, 4)],
@@ -101,6 +102,7 @@ def test_report_logs_each_reason_in_order(caplog):
         non_monotonic=[(2, 5)],
     )
     assert logged(caplog, report) == [
+        "[M:1 G:2] Rejected (aborted, no winner) at round_end ticks: [700]",
         "[M:1 G:2] Rejected (missing round_freeze_end): [(2, 3)]",
         "[M:1 G:2] Rounds with multiple round_freeze_end candidates: 1",
         "[M:1 G:2] Rejected (tick): [(2, 4)]",

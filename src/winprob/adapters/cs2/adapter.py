@@ -51,6 +51,7 @@ def parse_demo(
         bounds,
         report.missing_freeze_end,
         report.multiple_freeze_end_candidates,
+        report.aborted,
     ) = get_round_bounds(
         frames.round_start,
         frames.round_freeze_end,
