@@ -4,6 +4,7 @@ import pandas as pd
 from demoparser2 import DemoParser
 
 from winprob.adapters.cs2.constants import DEMO_EVENTS, TICK_COLUMNS, TICKRATE
+from winprob.adapters.cs2.validation import DemoUnreadable, verify_demo_header
 
 
 @dataclass(frozen=True)
@@ -45,10 +46,14 @@ class RoundFrames:
 
 
 def load_demo_frames(demo_path: str) -> DemoFrames:
+    verify_demo_header(demo_path)
     parser = DemoParser(demo_path)
 
-    ticks = parser.parse_ticks(list(TICK_COLUMNS))
-    events = dict(parser.parse_events(list(DEMO_EVENTS)))
+    try:
+        ticks = parser.parse_ticks(list(TICK_COLUMNS))
+        events = dict(parser.parse_events(list(DEMO_EVENTS)))
+    except Exception as error:
+        raise DemoUnreadable(f"Demo could not be parsed: {error}") from error
 
     def frame(event_type: str) -> pd.DataFrame:
         return events.get(event_type, pd.DataFrame())

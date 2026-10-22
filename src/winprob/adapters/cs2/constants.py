@@ -1,5 +1,8 @@
 from winprob.core.events import Side
 
+DEMO_MAGIC = b"PBDEMS2\x00"
+"""First 8 bytes of a CS2 demo; the next 4 hold the file-info offset."""
+
 SIDE_BY_TEAM = {2: "T", 3: "CT"}
 
 CANONICAL_SIDE_BY_TEAM = {

@@ -1,16 +1,36 @@
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.constants import BOMB_TIME_SEC, TICKRATE
+from winprob.adapters.cs2.constants import BOMB_TIME_SEC, DEMO_MAGIC, TICKRATE
+from winprob.adapters.cs2.frames import load_demo_frames
 from winprob.adapters.cs2.validation import (
+    DemoUnreadable,
     MatchStartMissing,
+    NotADemo,
     TickrateMismatch,
+    TruncatedDemo,
     resolve_match_start_tick,
+    verify_demo_header,
     verify_tickrate,
 )
 from winprob.errors import InputRejected
 
 LABEL = "[M:1 G:2]"
+
+BODY = bytes(48)
+SIZE = 16 + len(BODY)
+
+
+def write(tmp_path: Path, content: bytes) -> str:
+    path = tmp_path / "upload.dem"
+    path.write_bytes(content)
+    return str(path)
+
+
+def demo(file_info_offset: int, body: bytes = BODY) -> bytes:
+    return DEMO_MAGIC + file_info_offset.to_bytes(4, "little") + bytes(4) + body
 
 
 def clock(rate: float, n_ticks: int = 400, players: int = 2) -> pd.DataFrame:
@@ -113,3 +133,42 @@ def test_bomb_check_samples_only_the_first_explosion():
     planted = at(1000, 20000)
     exploded = at(1000 + BOMB_TIME_SEC * TICKRATE, 20000 + BOMB_TIME_SEC * 128)
     check(clock(TICKRATE), planted, exploded)
+
+
+def test_header_pointing_inside_the_file_passes(tmp_path):
+    verify_demo_header(write(tmp_path, demo(SIZE - 18)))
+
+
+@pytest.mark.parametrize("offset", [0, SIZE, SIZE + 1, 2**32 - 1])
+def test_file_info_outside_the_file_means_truncated(tmp_path, offset: int) -> None:
+    with pytest.raises(TruncatedDemo, match="^Demo is truncated"):
+        verify_demo_header(write(tmp_path, demo(offset)))
+
+
+def test_magic_without_the_offset_is_truncated(tmp_path):
+    with pytest.raises(TruncatedDemo):
+        verify_demo_header(write(tmp_path, DEMO_MAGIC + b"\x01"))
+
+
+@pytest.mark.parametrize("content", [b"", b"PBDEM", b"PK\x03\x04" + bytes(60)])
+def test_file_without_the_magic_is_not_a_demo(tmp_path, content: bytes) -> None:
+    with pytest.raises(NotADemo):
+        verify_demo_header(write(tmp_path, content))
+
+
+def test_missing_file_is_an_os_error_not_a_rejection(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        verify_demo_header(str(tmp_path / "missing.dem"))
+
+
+def test_parser_failure_becomes_unreadable_demo(tmp_path):
+    body = b"\xff" * 256
+    path = write(tmp_path, demo(16 + len(body) - 18, body))
+    with pytest.raises(DemoUnreadable, match="^Demo could not be parsed"):
+        load_demo_frames(path)
+
+
+def test_file_errors_are_input_rejected():
+    assert issubclass(NotADemo, InputRejected)
+    assert issubclass(TruncatedDemo, InputRejected)
+    assert issubclass(DemoUnreadable, InputRejected)

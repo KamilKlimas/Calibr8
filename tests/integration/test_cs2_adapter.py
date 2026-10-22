@@ -1,4 +1,7 @@
+import pytest
+
 from winprob.adapters.cs2.adapter import parse_demo
+from winprob.adapters.cs2.validation import TruncatedDemo
 
 
 def test_parse_demo(demo_path):
@@ -8,3 +11,12 @@ def test_parse_demo(demo_path):
     assert len({s.id_round for s in snaps}) > 1
     assert len(events) > 0
     assert all(ev.id_match == 42 for ev in events)
+
+
+def test_truncated_demo_is_rejected_instead_of_parsed(demo_path, tmp_path):
+    truncated = tmp_path / "truncated.dem"
+    with demo_path.open("rb") as source:
+        truncated.write_bytes(source.read(50_000_000))
+
+    with pytest.raises(TruncatedDemo):
+        parse_demo(str(truncated), match_id=42, game_id=1)

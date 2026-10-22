@@ -1,7 +1,26 @@
+from pathlib import Path
+
 import pandas as pd
 
-from winprob.adapters.cs2.constants import BOMB_TIME_SEC, TICKRATE, TICKRATE_TOLERANCE
+from winprob.adapters.cs2.constants import (
+    BOMB_TIME_SEC,
+    DEMO_MAGIC,
+    TICKRATE,
+    TICKRATE_TOLERANCE,
+)
 from winprob.errors import InputRejected
+
+
+class NotADemo(InputRejected):
+    pass
+
+
+class TruncatedDemo(InputRejected):
+    pass
+
+
+class DemoUnreadable(InputRejected):
+    pass
 
 
 class MatchStartMissing(InputRejected):
@@ -14,6 +33,24 @@ class TickrateMismatch(InputRejected):
 
 class NoPlayersFound(InputRejected):
     pass
+
+
+def verify_demo_header(demo_path: str) -> None:
+    path = Path(demo_path)
+    size = path.stat().st_size
+    with path.open("rb") as demo:
+        magic = demo.read(len(DEMO_MAGIC))
+        offset_bytes = demo.read(4)
+
+    if magic != DEMO_MAGIC:
+        raise NotADemo("Not a CS2 demo: the file does not start with PBDEMS2.")
+
+    file_info_offset = int.from_bytes(offset_bytes, "little")
+    if len(offset_bytes) < 4 or not 0 < file_info_offset < size:
+        raise TruncatedDemo(
+            f"Demo is truncated: {size} bytes, "
+            f"file info expected at byte {file_info_offset}."
+        )
 
 
 def resolve_match_start_tick(match_start: pd.DataFrame, *, label: str) -> int:
