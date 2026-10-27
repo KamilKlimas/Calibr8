@@ -109,6 +109,16 @@ def test_side_map_keys_are_strings_even_for_numeric_steamids():
     }
 
 
+def test_side_map_values_are_side_members_not_plain_strings():
+    frame = ticks(
+        {"steamid": 1, "team_num": 2, "is_coach_team": 0},
+        {"steamid": 2, "team_num": 3, "is_coach_team": 0},
+    )
+    side_map = build_side_map(frame, {"1", "2"})
+    assert side_map["1"] is Side.ATTACKERS
+    assert side_map["2"] is Side.DEFENDERS
+
+
 def test_player_on_two_teams_is_rejected():
     frame = ticks(
         {"steamid": "1", "team_num": 2, "is_coach_team": 0},

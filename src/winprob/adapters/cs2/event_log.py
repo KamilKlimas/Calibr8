@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import cast
 
 import pandas as pd
 
@@ -63,7 +62,7 @@ def build_side_map(
             f"{player_side[player_side.isna()].index.tolist()}"
         )
 
-    return cast(dict[str, Side], player_side.to_dict())
+    return {str(player): Side(side) for player, side in player_side.items()}
 
 
 def _get_steamid(row: pd.Series, col: str) -> str | None:
