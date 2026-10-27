@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from winprob.core.metadata import GameMetadata
+from winprob.core.metadata import GameMetadata, RoundInfo
 
 
 def metadata_data() -> dict[str, Any]:
@@ -61,6 +61,21 @@ def test_attacking_team_must_be_known():
 
     with pytest.raises(ValidationError, match=r"Unknown team_ids: \['C'\]"):
         GameMetadata.model_validate(data)
+
+
+def test_misspelled_field_is_rejected_by_name():
+    data = {"attacking_team": "A", "roster": set(), "rooster": set()}
+
+    with pytest.raises(ValidationError, match="rooster"):
+        RoundInfo.model_validate(data)
+
+
+def test_metadata_cannot_be_edited_after_the_adapter_built_it():
+    metadata = GameMetadata.model_validate(metadata_data())
+
+    with pytest.raises(ValidationError):
+        metadata.rounds[1].attacking_team = "B"
+    assert isinstance(metadata.rounds[1].roster, frozenset)
 
 
 def test_roster_must_list_known_players():

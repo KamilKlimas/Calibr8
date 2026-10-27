@@ -1,25 +1,31 @@
 from typing import Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class TeamInfo(BaseModel):
+class MetadataModel(BaseModel):
+    # A contract between adapter and report builder: a misspelled field must
+    # fail by name, and nobody downstream may edit what the adapter saw.
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class TeamInfo(MetadataModel):
     team_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
 
 
-class PlayerInfo(BaseModel):
+class PlayerInfo(MetadataModel):
     name: str
     team_id: str
 
 
-class RoundInfo(BaseModel):
+class RoundInfo(MetadataModel):
     attacking_team: str
-    roster: set[str]
+    roster: frozenset[str]
     """Everyone who played the round, not only those who left an event."""
 
 
-class GameMetadata(BaseModel):
+class GameMetadata(MetadataModel):
     """Who played. Lives next to the snapshots, never inside them."""
 
     teams: tuple[TeamInfo, TeamInfo]
