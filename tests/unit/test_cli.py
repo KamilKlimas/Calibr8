@@ -40,14 +40,17 @@ def capture_corpus(monkeypatch, reader: str) -> dict:
         calls["reader_args"] = args
         return ["entry"]
 
-    def fake_build_corpus(adapter, entries, output_snaps, output_events):
+    def fake_build_corpus(
+        adapter, entries, output_snaps, output_events, output_rosters
+    ):
         calls.update(
             adapter=adapter,
             entries=entries,
             output_snaps=output_snaps,
             output_events=output_events,
+            output_rosters=output_rosters,
         )
-        return pd.DataFrame(), pd.DataFrame(), []
+        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), []
 
     monkeypatch.setattr(f"winprob.corpus.{reader}", fake_reader)
     monkeypatch.setattr("winprob.corpus.build_corpus", fake_build_corpus)
@@ -62,6 +65,7 @@ def test_cs2_dataset_uses_the_cs2_defaults(monkeypatch):
     assert calls["entries"] == ["entry"]
     assert calls["output_snaps"] == DATA_DIR / "dataset.parquet"
     assert calls["output_events"] == DATA_DIR / "dataset_events.parquet"
+    assert calls["output_rosters"] == DATA_DIR / "dataset_rosters.parquet"
 
 
 def test_valorant_dataset_uses_the_valorant_defaults(monkeypatch):
@@ -72,6 +76,7 @@ def test_valorant_dataset_uses_the_valorant_defaults(monkeypatch):
     assert calls["adapter"].matches_dir == RAW_MATCHES_DIR
     assert calls["output_snaps"] == DATA_DIR / "dataset_valorant.parquet"
     assert calls["output_events"] == DATA_DIR / "dataset_valorant_events.parquet"
+    assert calls["output_rosters"] == DATA_DIR / "dataset_valorant_rosters.parquet"
 
 
 def test_explicit_dataset_paths_override_the_defaults(monkeypatch, tmp_path):
@@ -89,11 +94,14 @@ def test_explicit_dataset_paths_override_the_defaults(monkeypatch, tmp_path):
             str(tmp_path / "s.parquet"),
             "--output-events",
             str(tmp_path / "e.parquet"),
+            "--output-rosters",
+            str(tmp_path / "r.parquet"),
         ]
     )
     assert calls["reader_args"] == (tmp_path / "m.csv", tmp_path / "demos")
     assert calls["output_snaps"] == tmp_path / "s.parquet"
     assert calls["output_events"] == tmp_path / "e.parquet"
+    assert calls["output_rosters"] == tmp_path / "r.parquet"
 
 
 def test_train_forwards_every_hyperparameter(monkeypatch, tmp_path):

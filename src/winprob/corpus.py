@@ -5,7 +5,8 @@ from typing import cast
 
 import pandas as pd
 
-from winprob.core.ports import MatchAdapter
+from winprob.core.events import Side
+from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.errors import InputRejected
 
 logger = logging.getLogger(__name__)
@@ -42,15 +43,38 @@ def read_valorant_manifest(manifest_path: Path) -> list[ManifestEntry]:
     ]
 
 
+def roster_rows(parsed: ParsedGame, entry: ManifestEntry) -> list[dict]:
+    """One row per player per round, everyone who played and not only the active."""
+    metadata = parsed.metadata
+    rows = []
+    for id_round, info in sorted(metadata.rounds.items()):
+        for player_id in sorted(info.roster):
+            team_id = metadata.players[player_id].team_id
+            attacks = team_id == info.attacking_team
+            rows.append(
+                {
+                    "id_match": entry.match_id,
+                    "id_game": entry.game_id,
+                    "id_round": id_round,
+                    "player_id": player_id,
+                    "team_id": team_id,
+                    "side": (Side.ATTACKERS if attacks else Side.DEFENDERS).value,
+                }
+            )
+    return rows
+
+
 def build_corpus(
     adapter: MatchAdapter,
     entries: list[ManifestEntry],
     output_snaps: Path,
     output_events: Path,
-) -> tuple[pd.DataFrame, pd.DataFrame, list[ManifestEntry]]:
-    """Writes both datasets; skips and returns entries raising `InputRejected`."""
+    output_rosters: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, list[ManifestEntry]]:
+    """Writes all three datasets; skips and returns entries raising `InputRejected`."""
     snapshot_rows: list[dict] = []
     event_rows: list[dict] = []
+    rosters: list[dict] = []
     skipped: list[ManifestEntry] = []
 
     for entry in entries:
@@ -64,14 +88,19 @@ def build_corpus(
             continue
         snapshot_rows.extend(snapshot.model_dump() for snapshot in parsed.snapshots)
         event_rows.extend(event.model_dump() for event in parsed.events)
+        rosters.extend(roster_rows(parsed, entry))
 
     df_snaps = pd.DataFrame(snapshot_rows)
     df_events = pd.DataFrame(event_rows)
-    if not entries or df_snaps.empty or df_events.empty:
+    df_rosters = pd.DataFrame(rosters)
+    if not entries or df_snaps.empty or df_events.empty or df_rosters.empty:
         logger.warning("One of the datasets is empty. Check the manifest and sources.")
 
-    output_snaps.parent.mkdir(parents=True, exist_ok=True)
-    output_events.parent.mkdir(parents=True, exist_ok=True)
-    df_snaps.to_parquet(output_snaps, index=False)
-    df_events.to_parquet(output_events, index=False)
-    return df_snaps, df_events, skipped
+    for frame, path in (
+        (df_snaps, output_snaps),
+        (df_events, output_events),
+        (df_rosters, output_rosters),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(path, index=False)
+    return df_snaps, df_events, df_rosters, skipped

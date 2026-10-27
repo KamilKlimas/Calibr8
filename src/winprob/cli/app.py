@@ -21,6 +21,7 @@ class GameDefaults:
     sources: Path
     snapshots: Path
     events: Path
+    rosters: Path
     log_name: str
 
 
@@ -30,6 +31,7 @@ GAMES = {
         sources=DEMO_DIR,
         snapshots=DATA_DIR / "dataset.parquet",
         events=DATA_DIR / "dataset_events.parquet",
+        rosters=DATA_DIR / "dataset_rosters.parquet",
         log_name="build_dataset.log",
     ),
     "valorant": GameDefaults(
@@ -37,6 +39,7 @@ GAMES = {
         sources=RAW_MATCHES_DIR,
         snapshots=DATA_DIR / "dataset_valorant.parquet",
         events=DATA_DIR / "dataset_valorant_events.parquet",
+        rosters=DATA_DIR / "dataset_valorant_rosters.parquet",
         log_name="build_valorant_dataset.log",
     ),
 }
@@ -101,14 +104,16 @@ def run_build_dataset(args: argparse.Namespace) -> None:
         adapter = ValorantAdapter(sources)
         entries = read_valorant_manifest(manifest)
 
-    df_snaps, df_events, skipped = build_corpus(
+    df_snaps, df_events, df_rosters, skipped = build_corpus(
         adapter,
         entries,
         args.output_snaps or defaults.snapshots,
         args.output_events or defaults.events,
+        args.output_rosters or defaults.rosters,
     )
     logger.info("Number of snapshots: %s", len(df_snaps))
     logger.info("Number of events: %s", len(df_events))
+    logger.info("Number of roster rows: %s", len(df_rosters))
     logger.info("Skipped matches: %s", len(skipped))
 
 
@@ -205,6 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     dataset.add_argument("--output-snaps", type=Path)
     dataset.add_argument("--output-events", type=Path)
+    dataset.add_argument("--output-rosters", type=Path)
     dataset.set_defaults(handler=run_build_dataset)
 
     train = commands.add_parser(
