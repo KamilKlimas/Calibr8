@@ -18,12 +18,14 @@ class Route:
     fold: int
     routing: Routing
     predictor: WinProbModel
+    temperature: float
 
 
 @dataclass(frozen=True)
 class FoldRouter:
     predictors: dict[int, WinProbModel]
     holdout_fold: dict[int, int]
+    temperatures: dict[int, float]
 
     def __post_init__(self) -> None:
         if FIXED_FOLD not in self.predictors:
@@ -31,16 +33,20 @@ class FoldRouter:
                 f"Fold {FIXED_FOLD} is missing, "
                 f"and it scores every game outside the corpus."
             )
+        if self.temperatures.keys() != self.predictors.keys():
+            raise ArtifactError("Every fold needs exactly one temperature.")
 
     def route(self, corpus_match_id: int | None) -> Route:
         if corpus_match_id is None:
-            return Route(FIXED_FOLD, "fixed_fold", self.predictors[FIXED_FOLD])
+            return self._route(FIXED_FOLD, "fixed_fold")
 
         if corpus_match_id not in self.holdout_fold:
             raise EngineError(f"Match {corpus_match_id} is not covered by any fold.")
 
-        fold = self.holdout_fold[corpus_match_id]
-        return Route(fold, "out_of_fold", self.predictors[fold])
+        return self._route(self.holdout_fold[corpus_match_id], "out_of_fold")
+
+    def _route(self, fold: int, routing: Routing) -> Route:
+        return Route(fold, routing, self.predictors[fold], self.temperatures[fold])
 
 
 def load_fold_router(models_dir: str | Path, corpus: pd.DataFrame) -> FoldRouter:
@@ -51,4 +57,8 @@ def load_fold_router(models_dir: str | Path, corpus: pd.DataFrame) -> FoldRouter
             for fold, (model, payload) in artifacts.items()
         },
         holdout_fold=holdout_folds(artifacts, corpus),
+        temperatures={
+            fold: float(payload["meta"]["temperature"])
+            for fold, (_, payload) in artifacts.items()
+        },
     )

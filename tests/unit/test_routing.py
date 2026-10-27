@@ -61,7 +61,24 @@ def test_artifacts_without_the_fixed_fold_are_rejected(tmp_path):
 
 def test_router_without_the_fixed_fold_cannot_be_built_by_hand():
     with pytest.raises(ArtifactError):
-        FoldRouter(predictors={}, holdout_fold={})
+        FoldRouter(predictors={}, holdout_fold={}, temperatures={})
+
+
+def test_route_carries_the_temperature_of_its_own_fold(tmp_path):
+    for fold, match_ids in HOLDOUT.items():
+        save_fold(tmp_path, fold, match_ids, n_rows=len(CORPUS), temperature=1 + fold)
+    router = load_fold_router(tmp_path, CORPUS)
+
+    assert router.route(4).temperature == 8.0
+    assert router.route(None).temperature == 1.0
+
+
+def test_every_fold_needs_a_temperature(tmp_path):
+    save_folds(tmp_path)
+    router = load_fold_router(tmp_path, CORPUS)
+
+    with pytest.raises(ArtifactError, match="temperature"):
+        FoldRouter(router.predictors, router.holdout_fold, temperatures={0: 1.0})
 
 
 def test_router_keeps_the_corpus_coverage_check(tmp_path):

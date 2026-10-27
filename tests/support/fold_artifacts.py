@@ -36,6 +36,12 @@ def make_meta(test_match_ids, n_rows, hidden_size=8, num_layers=1, temperature=1
     }
 
 
-def save_fold(models_dir: Path, fold: int, test_match_ids: list[int], n_rows: int):
-    meta = make_meta(test_match_ids, n_rows=n_rows)
+def save_fold(
+    models_dir: Path,
+    fold: int,
+    test_match_ids: list[int],
+    n_rows: int,
+    temperature: float = 1.0,
+):
+    meta = make_meta(test_match_ids, n_rows=n_rows, temperature=temperature)
     return save_fold_artifact(make_model(), make_scaler(), fold, models_dir, meta)
