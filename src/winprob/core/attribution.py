@@ -7,6 +7,8 @@ from winprob.core.events import EventType, Role, Side
 
 logger = logging.getLogger(__name__)
 
+PLAYER_ROUND = ["player_id", "id_game", "id_round"]
+
 
 def compute_event_wpa(
     df_snap: pd.DataFrame,
@@ -236,23 +238,38 @@ def find_round_highlights(
     return final_highlights
 
 
-def aggregate_player_totals(contributions: pd.DataFrame) -> pd.DataFrame:
-    """Per-player totals; `rounds_played` counts only rounds with an event."""
-    df = contributions.copy()
-    df["round_key"] = list(zip(df["id_game"], df["id_round"], strict=True))
-
+def aggregate_player_totals(
+    contributions: pd.DataFrame,
+    rosters: pd.DataFrame,
+) -> pd.DataFrame:
+    """Per-player totals over every round each player played, with an event or not."""
     round_stats = (
-        df.groupby(["player_id", "round_key"])
+        contributions.groupby(PLAYER_ROUND)
         .agg(round_wpa=("value", "sum"), round_events=("event_id", "count"))
         .reset_index()
     )
 
+    played = rosters[PLAYER_ROUND].drop_duplicates()
+    per_round = played.merge(round_stats, on=PLAYER_ROUND, how="outer", indicator=True)
+    outside = per_round["_merge"] == "right_only"
+    if outside.any():
+        raise ValueError(
+            "Contributions in rounds the roster does not list: "
+            f"{per_round.loc[outside, PLAYER_ROUND].head().to_dict('records')}"
+        )
+
+    # A round the player played without an event is worth zero, not missing
+    per_round["round_wpa"] = per_round["round_wpa"].fillna(0.0)
+    per_round["round_events"] = per_round["round_events"].fillna(0).astype(int)
+    per_round["had_event"] = per_round["round_events"] > 0
+
     player_totals = (
-        round_stats.groupby("player_id")
+        per_round.groupby("player_id")
         .agg(
             total_wpa=("round_wpa", "sum"),
             total_events=("round_events", "sum"),
-            rounds_played=("round_key", "count"),
+            rounds_played=("round_wpa", "size"),
+            rounds_with_event=("had_event", "sum"),
             wpa_std=("round_wpa", "std"),
         )
         .reset_index()
@@ -265,9 +282,10 @@ def aggregate_player_totals(contributions: pd.DataFrame) -> pd.DataFrame:
     player_totals["wpa_per_round"] = (
         player_totals["total_wpa"] / player_totals["rounds_played"]
     )
-    player_totals["wpa_per_event"] = (
-        player_totals["total_wpa"] / player_totals["total_events"]
-    )
+    has_events = player_totals["total_events"] > 0
+    player_totals["wpa_per_event"] = player_totals["total_wpa"] / player_totals[
+        "total_events"
+    ].where(has_events)
 
     sorted_totals = player_totals.sort_values("total_wpa", ascending=False).reset_index(
         drop=True

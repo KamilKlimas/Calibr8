@@ -48,6 +48,12 @@ def make_event(
     }
 
 
+def roster(*players: str, id_round: int = 1, id_game: int = 1) -> pd.DataFrame:
+    return pd.DataFrame(
+        {"player_id": list(players), "id_game": id_game, "id_round": id_round}
+    )
+
+
 def balance_of(df_snap, df_events):
     df_wpa = compute_event_wpa(df_snap, df_events)
     deltas = prepare_step_deltas(df_snap, df_wpa)
@@ -332,7 +338,10 @@ def test_player_totals_equal_the_sum_of_their_contributions():
     )
 
     contributions = build_contribution_table(compute_event_wpa(df_snap, df_events))
-    totals = aggregate_player_totals(contributions).set_index("player_id")
+    rosters = pd.concat(
+        [roster("A1", "D1", id_round=1), roster("A1", "D1", id_round=2)]
+    )
+    totals = aggregate_player_totals(contributions, rosters).set_index("player_id")
 
     expected: dict[str, float] = {}
     for player, value in zip(
@@ -344,7 +353,7 @@ def test_player_totals_equal_the_sum_of_their_contributions():
         assert totals.at[player, "total_wpa"] == pytest.approx(total, abs=TOL)
 
 
-def test_rounds_played_counts_distinct_rounds_not_events():
+def test_rounds_count_distinct_rounds_not_events():
     df_snap = make_snapshots([0.5, 0.6, 0.7])
     df_events = pd.DataFrame(
         [
@@ -354,7 +363,58 @@ def test_rounds_played_counts_distinct_rounds_not_events():
     )
 
     contributions = build_contribution_table(compute_event_wpa(df_snap, df_events))
-    totals = aggregate_player_totals(contributions).set_index("player_id")
+    rosters = roster("A1", "D1", "D2")
+    totals = aggregate_player_totals(contributions, rosters).set_index("player_id")
 
     assert totals.at["A1", "rounds_played"] == 1
+    assert totals.at["A1", "rounds_with_event"] == 1
     assert totals.at["A1", "total_events"] == 2
+
+
+def two_rounds_one_kill():
+    df_snap = pd.concat(
+        [
+            make_snapshots([0.5, 0.7], id_round=1),
+            make_snapshots([0.5, 0.5], id_round=2),
+        ],
+        ignore_index=True,
+    )
+    df_events = pd.DataFrame([make_event(1, id_round=1, actor_id="A1")])
+    return build_contribution_table(compute_event_wpa(df_snap, df_events))
+
+
+def test_a_silent_round_still_counts_as_played():
+    contributions = two_rounds_one_kill()
+    rosters = pd.concat(
+        [roster("A1", "D1", id_round=1), roster("A1", "D1", id_round=2)]
+    )
+
+    totals = aggregate_player_totals(contributions, rosters).set_index("player_id")
+
+    assert totals.at["A1", "rounds_played"] == 2
+    assert totals.at["A1", "rounds_with_event"] == 1
+    assert totals.at["A1", "wpa_per_round"] == pytest.approx(0.2 / 2, abs=TOL)
+    assert totals.at["A1", "wpa_std"] == pytest.approx(
+        pd.Series([0.2, 0.0]).std(), abs=TOL
+    )
+
+
+def test_a_player_without_any_event_still_appears():
+    contributions = two_rounds_one_kill()
+    rosters = pd.concat(
+        [roster("A1", "D1", "P9", id_round=1), roster("A1", "D1", id_round=2)]
+    )
+
+    totals = aggregate_player_totals(contributions, rosters).set_index("player_id")
+
+    assert totals.at["P9", "total_wpa"] == 0.0
+    assert totals.at["P9", "rounds_played"] == 1
+    assert totals.at["P9", "total_events"] == 0
+    assert pd.isna(totals.at["P9", "wpa_per_event"])
+
+
+def test_a_contribution_outside_the_roster_is_rejected():
+    contributions = two_rounds_one_kill()
+
+    with pytest.raises(ValueError, match="roster does not list"):
+        aggregate_player_totals(contributions, roster("A1", id_round=1))
