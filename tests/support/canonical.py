@@ -3,14 +3,20 @@ from winprob.core.metadata import GameMetadata, PlayerInfo, RoundInfo, TeamInfo
 from winprob.core.state import RoundSnapshot
 
 
-def snapshot(match_id: int, game_id: int, id_round: int = 1) -> RoundSnapshot:
+def snapshot(
+    match_id: int,
+    game_id: int,
+    id_round: int = 1,
+    r_step_idx: int = 0,
+    attackers_won: bool = True,
+) -> RoundSnapshot:
     return RoundSnapshot(
         id_match=match_id,
         id_round=id_round,
         id_game=game_id,
-        round_time_ms=0,
-        r_step_idx=0,
-        r_sec=0,
+        round_time_ms=r_step_idx * 1000,
+        r_step_idx=r_step_idx,
+        r_sec=r_step_idx,
         health_att=500,
         health_def=500,
         players_alive_att=5,
@@ -20,7 +26,7 @@ def snapshot(match_id: int, game_id: int, id_round: int = 1) -> RoundSnapshot:
         pre_plant_time_left=115,
         post_plant_time_left=0,
         objective_planted=False,
-        attackers_won=True,
+        attackers_won=attackers_won,
     )
 
 
@@ -35,17 +41,23 @@ def explosion(match_id: int, game_id: int) -> RoundEvent:
     )
 
 
-def kill(actor: str, victim: str) -> RoundEvent:
+def kill(
+    actor: str,
+    victim: str,
+    id_round: int = 1,
+    r_step_idx: int = 0,
+    actor_side: Side = Side.ATTACKERS,
+) -> RoundEvent:
     return RoundEvent(
         id_match=1,
-        id_round=1,
+        id_round=id_round,
         id_game=1,
-        round_time_ms=0,
-        r_step_idx=0,
+        round_time_ms=r_step_idx * 1000,
+        r_step_idx=r_step_idx,
         event_type=EventType.KILL,
         actor_id=actor,
         victim_id=victim,
-        actor_side=Side.ATTACKERS,
+        actor_side=actor_side,
     )
 
 
