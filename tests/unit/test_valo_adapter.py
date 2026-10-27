@@ -9,6 +9,7 @@ from winprob.adapters.valorant.adapter import (
     build_roster,
     build_round,
     parse_match,
+    parse_match_with_metadata,
 )
 from winprob.adapters.valorant.timeline import AliveState, UnresolvedFirstHalfAttacker
 from winprob.core.events import EventType
@@ -168,7 +169,7 @@ def test_snapshots_basic_shape():
     ]
     round_obj = make_round(0, "elimination", "Blue", player_map)
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     for i, snap in enumerate(snapshots):
         assert snap.r_step_idx == i
@@ -216,7 +217,7 @@ def test_snapshots_alive_drops():
     ]
     round_obj = make_round(0, "elimination", "Blue", player_map)
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     assert snapshots[0].round_time_ms == 0
     assert snapshots[0].players_alive_att == 5
@@ -242,11 +243,11 @@ def test_attackers_won_label():
     round_obj_att_wins = make_round(0, "elimination", "Blue", player_map)
     round_obj_def_wins = make_round(0, "elimination", "Red", player_map)
 
-    snaps_att, _ = build_round(round_obj_att_wins, kills, player_map, "Blue", 1, 1)
+    snaps_att, _, _ = build_round(round_obj_att_wins, kills, player_map, "Blue", 1, 1)
     for snap in snaps_att:
         assert snap.attackers_won is True
 
-    snaps_def, _ = build_round(round_obj_def_wins, kills, player_map, "Blue", 1, 1)
+    snaps_def, _, _ = build_round(round_obj_def_wins, kills, player_map, "Blue", 1, 1)
     for snap in snaps_def:
         assert snap.attackers_won is False
 
@@ -256,7 +257,7 @@ def test_no_plant_timers():
     kills = []
     round_obj = make_round(0, "", "Red", player_map)
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     snap_0 = snapshots[0]
     assert snap_0.objective_planted is False
@@ -280,7 +281,7 @@ def test_plant_state_and_pre_plant_timer():
         plant={"round_time_in_ms": 42000, "player": {"puuid": "b0", "team": "Blue"}},
     )
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     snap_pre = next(s for s in snapshots if s.round_time_ms == 41000)
     assert snap_pre.objective_planted is False
@@ -302,7 +303,7 @@ def test_post_plant_timer():
         plant={"round_time_in_ms": 30000, "player": {"puuid": "b0", "team": "Blue"}},
     )
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     snap_plant = next(s for s in snapshots if s.round_time_ms == 30000)
     assert snap_plant.post_plant_time_left == 45
@@ -334,7 +335,7 @@ def test_equipment_value_drops_on_death():
         defuse={"round_time_in_ms": 30000, "player": {"puuid": "r0", "team": "Red"}},
     )
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     snap_before = next(s for s in snapshots if s.round_time_ms == 14000)
     assert snap_before.eq_value_att == 9000
@@ -348,7 +349,7 @@ def test_pre_plant_timer_boundary():
     kills = []
     round_obj = make_round(0, "", "Red", player_map)
 
-    snapshots, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
+    snapshots, _, _ = build_round(round_obj, kills, player_map, "Blue", 1, 1)
 
     snap_100 = next(s for s in snapshots if s.round_time_ms == 100000)
     assert snap_100.pre_plant_time_left == 0
@@ -535,3 +536,57 @@ def test_parse_match_rejects_missing_first_half_plant():
 
     with pytest.raises(UnresolvedFirstHalfAttacker):
         parse_match(payload, match_id=1, game_id=1)
+
+
+def planted_round(round_id, team, player_map):
+    return make_round(
+        round_id,
+        "detonate",
+        team,
+        player_map,
+        plant={"round_time_in_ms": 20000, "player": {"team": team, "puuid": "x"}},
+    )
+
+
+def test_metadata_puts_the_first_half_attacker_first():
+    player_map = get_standard_player_map()
+    payload = make_payload(
+        player_map,
+        [planted_round(0, "Red", player_map), planted_round(12, "Blue", player_map)],
+        [],
+    )
+
+    _, _, metadata = parse_match_with_metadata(payload, match_id=1, game_id=1)
+
+    assert [team.team_id for team in metadata.teams] == ["Red", "Blue"]
+    assert metadata.rounds[1].attacking_team == "Red"
+    assert metadata.rounds[13].attacking_team == "Blue"
+
+
+def test_metadata_roster_lists_everyone_in_the_round_stats():
+    player_map = get_standard_player_map()
+    payload = make_payload(player_map, [planted_round(0, "Blue", player_map)], [])
+
+    _, _, metadata = parse_match_with_metadata(payload, match_id=1, game_id=1)
+
+    assert metadata.rounds[1].roster == set(player_map)
+    assert isinstance(metadata.rounds[1].roster, frozenset)
+
+
+def test_metadata_skips_rejected_rounds_and_names_players():
+    player_map = get_standard_player_map()
+    payload = make_payload(
+        player_map,
+        [
+            planted_round(0, "Blue", player_map),
+            make_round(5, "elimination", "Blue", player_map),
+        ],
+        [],
+    )
+    payload["players"][0]["name"] = "EP Lime"
+
+    _, _, metadata = parse_match_with_metadata(payload, match_id=1, game_id=1)
+
+    assert set(metadata.rounds) == {1}
+    assert metadata.players["b0"].name == "EP Lime"
+    assert metadata.players["b1"].name == "b1"

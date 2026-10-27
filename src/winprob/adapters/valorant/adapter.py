@@ -18,6 +18,7 @@ from winprob.adapters.valorant.timeline import (
 )
 from winprob.core.clock import objective_clock
 from winprob.core.events import EventType, RoundEvent, Side
+from winprob.core.metadata import GameMetadata, PlayerInfo, RoundInfo, TeamInfo
 from winprob.core.state import RoundSnapshot
 from winprob.errors import EngineError, InputRejected
 
@@ -161,7 +162,7 @@ def build_round(
     attacker_side: str,
     id_match: int,
     id_game: int,
-) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+) -> tuple[list[RoundSnapshot], list[RoundEvent], RoundContext]:
     round_end_ms = resolve_round_end(round_obj, kills, player_map)
     timeline = reconstruct_alive(kills, player_map)
 
@@ -188,7 +189,7 @@ def build_round(
     )
     events = emit_events(round_obj, kills, moments, context)
 
-    return snapshots, events
+    return snapshots, events, context
 
 
 def build_moments(
@@ -308,11 +309,45 @@ def emit_events(
     return events
 
 
+def build_game_metadata(
+    payload: dict[str, Any],
+    player_map: dict[str, str],
+    attacker_side: str,
+    rounds: dict[int, RoundInfo],
+) -> GameMetadata:
+    """Riot's team ids are kept; the first-half attacker comes first, as in CS2."""
+    defender_side = (set(player_map.values()) - {attacker_side}).pop()
+    names = {
+        player["puuid"]: player.get("name") or player["puuid"]
+        for player in payload["players"]
+    }
+    return GameMetadata(
+        teams=(
+            TeamInfo(team_id=attacker_side, name=attacker_side),
+            TeamInfo(team_id=defender_side, name=defender_side),
+        ),
+        players={
+            puuid: PlayerInfo(name=names[puuid], team_id=team)
+            for puuid, team in player_map.items()
+        },
+        rounds=rounds,
+    )
+
+
 def parse_match(
     payload: dict[str, Any],
     match_id: int,
     game_id: int,
 ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+    snapshots, events, _ = parse_match_with_metadata(payload, match_id, game_id)
+    return snapshots, events
+
+
+def parse_match_with_metadata(
+    payload: dict[str, Any],
+    match_id: int,
+    game_id: int,
+) -> tuple[list[RoundSnapshot], list[RoundEvent], GameMetadata]:
     _, player_map = build_roster(payload)
     attacker_side = first_half_attacker(payload["rounds"])
 
@@ -322,6 +357,7 @@ def parse_match(
 
     snapshots = []
     events = []
+    rounds: dict[int, RoundInfo] = {}
     rejected_no_round_end = []
 
     for round_obj in payload["rounds"]:
@@ -329,13 +365,19 @@ def parse_match(
         round_kills = kills_by_round[round_id]
 
         try:
-            round_snapshots, round_events = build_round(
+            round_snapshots, round_events, context = build_round(
                 round_obj, round_kills, player_map, attacker_side, match_id, game_id
             )
-            snapshots.extend(round_snapshots)
-            events.extend(round_events)
         except RoundEndUnresolved:
             rejected_no_round_end.append((game_id, round_id))
+            continue
+
+        snapshots.extend(round_snapshots)
+        events.extend(round_events)
+        rounds[context.id_round] = RoundInfo(
+            attacking_team=context.att_team,
+            roster=frozenset(stat["player"]["puuid"] for stat in round_obj["stats"]),
+        )
 
     if rejected_no_round_end:
         logger.info(
@@ -345,7 +387,8 @@ def parse_match(
             rejected_no_round_end,
         )
 
-    return snapshots, events
+    metadata = build_game_metadata(payload, player_map, attacker_side, rounds)
+    return snapshots, events, metadata
 
 
 class ValorantAdapter:
