@@ -1,9 +1,15 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pandas as pd
 from demoparser2 import DemoParser
 
-from winprob.adapters.cs2.constants import DEMO_EVENTS, TICK_COLUMNS, TICKRATE
+from winprob.adapters.cs2.constants import (
+    CLAN_COLUMNS,
+    DEMO_EVENTS,
+    TICK_COLUMNS,
+    TICKRATE,
+)
 from winprob.adapters.cs2.validation import verify_demo_header
 from winprob.errors import InputRejected
 
@@ -23,6 +29,7 @@ class DemoFrames:
     bomb_defused: pd.DataFrame
     bomb_exploded: pd.DataFrame
     match_start: pd.DataFrame
+    clans: pd.DataFrame
 
 
 def _first_tick(frame: pd.DataFrame) -> int | None:
@@ -50,18 +57,30 @@ class RoundFrames:
         return _first_tick(self.explosions)
 
 
+def _read[T](parse: Callable[[], T]) -> T:
+    """Wraps parser calls only, so a bug in code never reads as bad input."""
+    try:
+        return parse()
+    except Exception as error:
+        raise DemoUnreadable(f"Demo could not be parsed: {error}") from error
+
+
 def load_demo_frames(demo_path: str) -> DemoFrames:
     verify_demo_header(demo_path)
     parser = DemoParser(demo_path)
 
-    try:
-        ticks = parser.parse_ticks(list(TICK_COLUMNS))
-        events = dict(parser.parse_events(list(DEMO_EVENTS)))
-    except Exception as error:
-        raise DemoUnreadable(f"Demo could not be parsed: {error}") from error
+    ticks = _read(lambda: parser.parse_ticks(list(TICK_COLUMNS)))
+    events = dict(_read(lambda: parser.parse_events(list(DEMO_EVENTS))))
 
     def frame(event_type: str) -> pd.DataFrame:
         return events.get(event_type, pd.DataFrame())
+
+    freeze_end_ticks = [int(tick) for tick in frame("round_freeze_end").get("tick", [])]
+    clans = pd.DataFrame()
+    if freeze_end_ticks:
+        clans = _read(
+            lambda: parser.parse_ticks(list(CLAN_COLUMNS), ticks=freeze_end_ticks)
+        )
 
     return DemoFrames(
         ticks=ticks,
@@ -73,6 +92,7 @@ def load_demo_frames(demo_path: str) -> DemoFrames:
         bomb_defused=frame("bomb_defused"),
         bomb_exploded=frame("bomb_exploded"),
         match_start=frame("round_announce_match_start"),
+        clans=clans,
     )
 
 

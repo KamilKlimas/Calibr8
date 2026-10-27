@@ -42,6 +42,7 @@ def demo(**overrides: pd.DataFrame) -> DemoFrames:
             "bomb_defused",
             "bomb_exploded",
             "match_start",
+            "clans",
         )
     }
     fields.update(overrides)

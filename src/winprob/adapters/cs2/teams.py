@@ -1,4 +1,9 @@
+from collections import Counter
+
+import pandas as pd
+
 from winprob.core.events import Side
+from winprob.core.metadata import GameMetadata, PlayerInfo, RoundInfo, TeamInfo
 from winprob.errors import InputRejected
 
 TEAM_IDS = ("A", "B")
@@ -44,3 +49,44 @@ def assign_teams(
 
     player_team = {p: team for team, players in members.items() for p in players}
     return attacking_team, player_team
+
+
+def last_value_by_player(frame: pd.DataFrame, column: str) -> dict[str, str]:
+    """Keys are str, like the side map's"""
+    if frame.empty:
+        return {}
+    rows = frame.dropna(subset=[column]).drop_duplicates("steamid", keep="last")
+    return dict(zip(rows["steamid"].astype(str), rows[column].astype(str), strict=True))
+
+
+def build_game_metadata(
+    side_maps: list[tuple[int, dict[str, Side]]],
+    player_names: dict[str, str],
+    player_clans: dict[str, str],
+) -> GameMetadata:
+    attacking_team, player_team = assign_teams(side_maps)
+
+    teams = []
+    for team_id in TEAM_IDS:
+        clans = Counter(
+            player_clans.get(player, "")
+            for player, team in player_team.items()
+            if team == team_id
+        )
+        del clans[""]
+        name = clans.most_common(1)[0][0] if clans else f"Team {team_id}"
+        teams.append(TeamInfo(team_id=team_id, name=name))
+
+    return GameMetadata(
+        teams=(teams[0], teams[1]),
+        players={
+            player: PlayerInfo(name=player_names.get(player, player), team_id=team)
+            for player, team in player_team.items()
+        },
+        rounds={
+            id_round: RoundInfo(
+                attacking_team=attacking_team[id_round], roster=frozenset(sides)
+            )
+            for id_round, sides in side_maps
+        },
+    )

@@ -14,13 +14,15 @@ from winprob.adapters.cs2.rounds import (
     is_round_too_long,
 )
 from winprob.adapters.cs2.snapshots import build_round_snapshots
+from winprob.adapters.cs2.teams import build_game_metadata, last_value_by_player
 from winprob.adapters.cs2.validation import (
     collect_real_players,
     drop_deaths_without_victim,
     resolve_match_start_tick,
     verify_tickrate,
 )
-from winprob.core.events import RoundEvent
+from winprob.core.events import RoundEvent, Side
+from winprob.core.metadata import GameMetadata
 from winprob.core.state import RoundSnapshot
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,15 @@ def parse_demo(
     match_id: int,
     game_id: int,
 ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+    snapshots, events, _ = parse_demo_with_metadata(demo_path, match_id, game_id)
+    return snapshots, events
+
+
+def parse_demo_with_metadata(
+    demo_path: str,
+    match_id: int,
+    game_id: int,
+) -> tuple[list[RoundSnapshot], list[RoundEvent], GameMetadata]:
     frames = load_demo_frames(demo_path)
 
     label = f"[M:{match_id} G:{game_id}]"
@@ -61,6 +72,7 @@ def parse_demo(
 
     snapshots = []
     events = []
+    side_maps: list[tuple[int, dict[str, Side]]] = []
 
     for rnd in bounds:
         context = RoundContext.from_bounds(
@@ -100,10 +112,16 @@ def parse_demo(
         events.extend(
             emit_events(round_events_df, context, step_dict_by_tick, side_map)
         )
+        side_maps.append((context.id_round, side_map))
 
     report.log(label)
 
-    return snapshots, events
+    metadata = build_game_metadata(
+        side_maps,
+        player_names=last_value_by_player(ticks, "name"),
+        player_clans=last_value_by_player(frames.clans, "team_clan_name"),
+    )
+    return snapshots, events, metadata
 
 
 class Cs2Adapter:

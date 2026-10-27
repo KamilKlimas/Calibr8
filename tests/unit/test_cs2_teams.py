@@ -1,6 +1,13 @@
+import numpy as np
+import pandas as pd
 import pytest
 
-from winprob.adapters.cs2.teams import TeamsUnresolved, assign_teams
+from winprob.adapters.cs2.teams import (
+    TeamsUnresolved,
+    assign_teams,
+    build_game_metadata,
+    last_value_by_player,
+)
 from winprob.core.events import Side
 from winprob.errors import InputRejected
 
@@ -61,3 +68,52 @@ def test_no_rounds_is_rejected():
 
 def test_unresolved_teams_are_input_rejected():
     assert issubclass(TeamsUnresolved, InputRejected)
+
+
+CLANS = {"p1": "FURIA", "p2": "FURIA", "p3": "", "p4": "Vitality", "p5": "Vitality"}
+
+
+def test_metadata_names_teams_after_their_clans():
+    metadata = build_game_metadata([(1, FIRST_HALF)], {"p1": "FalleN"}, CLANS)
+
+    assert [(t.team_id, t.name) for t in metadata.teams] == [
+        ("A", "FURIA"),
+        ("B", "Vitality"),
+    ]
+
+
+def test_teams_without_a_clan_get_neutral_names():
+    metadata = build_game_metadata([(1, FIRST_HALF)], {}, {})
+
+    assert [t.name for t in metadata.teams] == ["Team A", "Team B"]
+
+
+def test_player_without_a_name_is_shown_by_id():
+    metadata = build_game_metadata([(1, FIRST_HALF)], {"p1": "FalleN"}, {})
+
+    assert metadata.players["p1"].name == "FalleN"
+    assert metadata.players["p6"].name == "p6"
+    assert metadata.players["p6"].team_id == "B"
+
+
+def test_metadata_keeps_every_round_with_its_attacker_and_full_roster():
+    metadata = build_game_metadata([(1, FIRST_HALF), (14, SECOND_HALF)], {}, CLANS)
+
+    assert metadata.rounds[1].attacking_team == "A"
+    assert metadata.rounds[14].attacking_team == "B"
+    assert metadata.rounds[14].roster == {"p1", "p2", "p3", "p4", "p5", "p6"}
+
+
+def test_last_value_wins_and_steamids_become_strings():
+    frame = pd.DataFrame(
+        {
+            "steamid": np.array([7, 7, 9], dtype=np.uint64),
+            "name": ["old", "new", np.nan],
+        }
+    )
+
+    assert last_value_by_player(frame, "name") == {"7": "new"}
+
+
+def test_empty_frame_gives_no_values():
+    assert last_value_by_player(pd.DataFrame(), "team_clan_name") == {}

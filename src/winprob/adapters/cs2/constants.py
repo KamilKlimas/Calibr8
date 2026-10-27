@@ -32,6 +32,9 @@ TICK_COLUMNS = (
     "health",
 )
 
+CLAN_COLUMNS = ("team_num", "team_clan_name")
+"""Read only at freeze-end ticks: a column on every tick costs ~160 MiB at peak."""
+
 DEMO_EVENTS = (
     "player_death",
     "bomb_planted",
