@@ -23,6 +23,7 @@ from winprob.adapters.cs2.validation import (
 )
 from winprob.core.events import RoundEvent, Side
 from winprob.core.metadata import GameMetadata
+from winprob.core.ports import ParsedGame
 from winprob.core.state import RoundSnapshot
 
 logger = logging.getLogger(__name__)
@@ -130,5 +131,5 @@ class Cs2Adapter:
         source: str,
         match_id: int,
         game_id: int,
-    ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
-        return parse_demo(source, match_id, game_id)
+    ) -> ParsedGame:
+        return ParsedGame(*parse_demo_with_metadata(source, match_id, game_id))

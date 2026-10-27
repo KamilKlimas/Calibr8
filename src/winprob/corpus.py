@@ -55,17 +55,15 @@ def build_corpus(
 
     for entry in entries:
         try:
-            snapshots, events = adapter.parse(
-                entry.source, entry.match_id, entry.game_id
-            )
+            parsed = adapter.parse(entry.source, entry.match_id, entry.game_id)
         except InputRejected as error:
             logger.warning(
                 "Skipping %s (%s): %s", entry.source, type(error).__name__, error
             )
             skipped.append(entry)
             continue
-        snapshot_rows.extend(snapshot.model_dump() for snapshot in snapshots)
-        event_rows.extend(event.model_dump() for event in events)
+        snapshot_rows.extend(snapshot.model_dump() for snapshot in parsed.snapshots)
+        event_rows.extend(event.model_dump() for event in parsed.events)
 
     df_snaps = pd.DataFrame(snapshot_rows)
     df_events = pd.DataFrame(event_rows)

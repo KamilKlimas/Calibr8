@@ -19,6 +19,7 @@ from winprob.adapters.valorant.timeline import (
 from winprob.core.clock import objective_clock
 from winprob.core.events import EventType, RoundEvent, Side
 from winprob.core.metadata import GameMetadata, PlayerInfo, RoundInfo, TeamInfo
+from winprob.core.ports import ParsedGame
 from winprob.core.state import RoundSnapshot
 from winprob.errors import EngineError, InputRejected
 
@@ -400,8 +401,8 @@ class ValorantAdapter:
         source: str,
         match_id: int,
         game_id: int,
-    ) -> tuple[list[RoundSnapshot], list[RoundEvent]]:
+    ) -> ParsedGame:
         match_path = self.matches_dir / f"{source}.json"
         with match_path.open("r", encoding="utf-8") as match_file:
             payload = json.load(match_file)
-        return parse_match(payload, match_id, game_id)
+        return ParsedGame(*parse_match_with_metadata(payload, match_id, game_id))

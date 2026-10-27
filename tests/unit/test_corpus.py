@@ -3,8 +3,8 @@ import logging
 import pandas as pd
 import pytest
 
-from winprob.core.events import EventType, RoundEvent
-from winprob.core.state import RoundSnapshot
+from tests.support.canonical import explosion, metadata_for, snapshot
+from winprob.core.ports import ParsedGame
 from winprob.corpus import (
     ManifestEntry,
     build_corpus,
@@ -18,38 +18,6 @@ class Rejected(InputRejected):
     pass
 
 
-def snapshot(match_id: int, game_id: int) -> RoundSnapshot:
-    return RoundSnapshot(
-        id_match=match_id,
-        id_round=1,
-        id_game=game_id,
-        round_time_ms=0,
-        r_step_idx=0,
-        r_sec=0,
-        health_att=500,
-        health_def=500,
-        players_alive_att=5,
-        players_alive_def=5,
-        eq_value_att=0,
-        eq_value_def=0,
-        pre_plant_time_left=115,
-        post_plant_time_left=0,
-        objective_planted=False,
-        attackers_won=True,
-    )
-
-
-def explosion(match_id: int, game_id: int) -> RoundEvent:
-    return RoundEvent(
-        id_match=match_id,
-        id_round=1,
-        id_game=game_id,
-        round_time_ms=0,
-        r_step_idx=0,
-        event_type=EventType.EXPLODE,
-    )
-
-
 class FakeAdapter:
     def __init__(self, failures: dict | None = None) -> None:
         self.failures = failures or {}
@@ -59,7 +27,11 @@ class FakeAdapter:
         self.calls.append(source)
         if source in self.failures:
             raise self.failures[source]
-        return [snapshot(match_id, game_id)], [explosion(match_id, game_id)]
+        return ParsedGame(
+            [snapshot(match_id, game_id)],
+            [explosion(match_id, game_id)],
+            metadata_for(rounds={1}),
+        )
 
 
 ENTRIES = [
