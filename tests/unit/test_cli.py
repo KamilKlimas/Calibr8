@@ -4,7 +4,14 @@ import pytest
 from winprob.adapters.cs2.adapter import Cs2Adapter
 from winprob.adapters.valorant.adapter import ValorantAdapter
 from winprob.cli import app
-from winprob.paths import DATA_DIR, DEMO_DIR, MODELS_DIR, RAW_MATCHES_DIR, REPORTS_DIR
+from winprob.paths import (
+    DATA_DIR,
+    DEMO_DIR,
+    MODELS_DIR,
+    RAW_MATCHES_DIR,
+    REPORTS_DIR,
+    VALORANT_MODELS_DIR,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -17,8 +24,29 @@ def test_help_lists_every_command(capsys):
         app.main(["--help"])
     assert exit_info.value.code == 0
     out = capsys.readouterr().out
-    for command in ("build-manifest", "build-dataset", "train", "evaluate-oof"):
+    for command in (
+        "build-manifest",
+        "build-dataset",
+        "train",
+        "evaluate-oof",
+        "export-report",
+    ):
         assert command in out
+
+
+def test_each_game_is_served_by_its_own_models():
+    assert app.GAMES["cs2"].models == MODELS_DIR
+    assert app.GAMES["valorant"].models == VALORANT_MODELS_DIR
+
+
+def test_export_of_a_game_outside_the_manifest_stops_before_loading_anything(
+    monkeypatch,
+):
+    monkeypatch.setattr("winprob.corpus.read_cs2_manifest", lambda *args: [])
+    monkeypatch.setattr("pandas.read_parquet", pytest.fail)
+
+    with pytest.raises(SystemExit, match="Game 7 is not in the cs2 manifest"):
+        app.main(["export-report", "--game", "cs2", "--game-id", "7"])
 
 
 def test_a_command_is_required():

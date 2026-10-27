@@ -10,6 +10,7 @@ from winprob.paths import (
     MODELS_DIR,
     RAW_MATCHES_DIR,
     REPORTS_DIR,
+    VALORANT_MODELS_DIR,
 )
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ class GameDefaults:
     snapshots: Path
     events: Path
     rosters: Path
+    models: Path
     log_name: str
 
 
@@ -32,6 +34,7 @@ GAMES = {
         snapshots=DATA_DIR / "dataset.parquet",
         events=DATA_DIR / "dataset_events.parquet",
         rosters=DATA_DIR / "dataset_rosters.parquet",
+        models=MODELS_DIR,
         log_name="build_dataset.log",
     ),
     "valorant": GameDefaults(
@@ -40,6 +43,7 @@ GAMES = {
         snapshots=DATA_DIR / "dataset_valorant.parquet",
         events=DATA_DIR / "dataset_valorant_events.parquet",
         rosters=DATA_DIR / "dataset_valorant_rosters.parquet",
+        models=VALORANT_MODELS_DIR,
         log_name="build_valorant_dataset.log",
     ),
 }
@@ -85,24 +89,29 @@ def run_build_manifest(args: argparse.Namespace) -> None:
             print(f"  {name}")
 
 
-def run_build_dataset(args: argparse.Namespace) -> None:
-    from winprob.corpus import build_corpus, read_cs2_manifest, read_valorant_manifest
+def adapter_and_entries(args: argparse.Namespace):
+    from winprob.corpus import read_cs2_manifest, read_valorant_manifest
 
     defaults = GAMES[args.game]
-    configure_logging(defaults.log_name)
     manifest = args.manifest or defaults.manifest
     sources = args.sources or defaults.sources
 
     if args.game == "cs2":
         from winprob.adapters.cs2.adapter import Cs2Adapter
 
-        adapter = Cs2Adapter()
-        entries = read_cs2_manifest(manifest, sources)
-    else:
-        from winprob.adapters.valorant.adapter import ValorantAdapter
+        return Cs2Adapter(), read_cs2_manifest(manifest, sources)
 
-        adapter = ValorantAdapter(sources)
-        entries = read_valorant_manifest(manifest)
+    from winprob.adapters.valorant.adapter import ValorantAdapter
+
+    return ValorantAdapter(sources), read_valorant_manifest(manifest)
+
+
+def run_build_dataset(args: argparse.Namespace) -> None:
+    from winprob.corpus import build_corpus
+
+    defaults = GAMES[args.game]
+    configure_logging(defaults.log_name)
+    adapter, entries = adapter_and_entries(args)
 
     df_snaps, df_events, df_rosters, skipped = build_corpus(
         adapter,
@@ -115,6 +124,52 @@ def run_build_dataset(args: argparse.Namespace) -> None:
     logger.info("Number of events: %s", len(df_events))
     logger.info("Number of roster rows: %s", len(df_rosters))
     logger.info("Skipped matches: %s", len(skipped))
+
+
+def run_export_report(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from winprob.report.build import build_report
+    from winprob.report.routing import load_fold_router
+    from winprob.report.sanity import END_AGREEMENT_FLOOR, end_agreement
+    from winprob.report.serving import compute_serving_stats
+
+    defaults = GAMES[args.game]
+    adapter, entries = adapter_and_entries(args)
+    entry = next((e for e in entries if e.game_id == args.game_id), None)
+    if entry is None:
+        raise SystemExit(f"Game {args.game_id} is not in the {args.game} manifest.")
+
+    corpus = pd.read_parquet(defaults.snapshots)
+    router = load_fold_router(args.models_dir or defaults.models, corpus)
+    stats = compute_serving_stats(corpus, pd.read_parquet(defaults.events), router)
+    route = router.route(entry.match_id)
+
+    report = build_report(
+        args.game,
+        adapter.parse(entry.source, entry.match_id, entry.game_id),
+        route.predictor,
+        stats.provenance(route),
+        stats.threshold,
+    )
+
+    agreement = end_agreement(report)
+    print(
+        f"{args.game} game {entry.game_id} (match {entry.match_id}): "
+        f"fold {route.fold} {route.routing}, {len(report.rounds)} rounds, "
+        f"{sum(len(r.events) for r in report.rounds)} events, "
+        f"curve ends on the winner's side in {agreement:.0%} of rounds"
+    )
+    if agreement < END_AGREEMENT_FLOOR:
+        raise SystemExit(
+            f"Sanity check failed: {agreement:.0%} is below "
+            f"{END_AGREEMENT_FLOOR:.0%}. Nothing was written."
+        )
+
+    output = args.output or REPORTS_DIR / f"report_{args.game}_{entry.game_id}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report.model_dump_json(), encoding="utf-8")
+    print(f"Wrote {output}")
 
 
 def run_train(args: argparse.Namespace) -> None:
@@ -239,6 +294,18 @@ def build_parser() -> argparse.ArgumentParser:
     oof.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
     oof.add_argument("--n-bins", type=int, default=10)
     oof.set_defaults(handler=run_evaluate_oof)
+
+    export = commands.add_parser(
+        "export-report",
+        help="Build the report of one corpus game, scored out of fold, as JSON.",
+    )
+    export.add_argument("--game", choices=sorted(GAMES), required=True)
+    export.add_argument("--game-id", type=int, required=True)
+    export.add_argument("--output", type=Path, help="Defaults to reports/.")
+    export.add_argument("--manifest", type=Path)
+    export.add_argument("--sources", type=Path)
+    export.add_argument("--models-dir", type=Path)
+    export.set_defaults(handler=run_export_report)
 
     return parser
 
