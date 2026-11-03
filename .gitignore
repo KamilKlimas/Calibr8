@@ -1,6 +1,10 @@
 .venv/
 .env
 
+# private agent-tool files
+CLAUDE.local.md
+**/.claude/settings.local.json
+
 __pycache__/
 *.pyc
 
@@ -10,7 +14,11 @@ __pycache__/
 build/
 dist/
 
-docs/
+docs/*
+!docs/architecture.md
+!docs/spec.md
+!docs/plan.md
+
 notebooks/
 reports/
 logs/
