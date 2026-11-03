@@ -21,8 +21,8 @@
 
 ### Stage C: report view on a static report
 - [x] C1 hand-written TS types for the report
-- [ ] C2 `RoundList` + `selectedRound` in `App`
-- [ ] C3 `WinProbChart` (Recharts)
+- [x] C2 `RoundList` + `selectedRound` in `App`
+- [x] C3 `WinProbChart` (Recharts)
 
 Done when clicking a round changes the curve, with zero `useEffect`.
 
