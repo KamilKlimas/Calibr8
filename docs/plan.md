@@ -20,7 +20,7 @@
 - [x] Stage B: frontend scaffold (Vite `react-ts`, strict lint) and the `web` CI job
 
 ### Stage C: report view on a static report
-- [ ] C1 hand-written TS types for the report
+- [x] C1 hand-written TS types for the report
 - [ ] C2 `RoundList` + `selectedRound` in `App`
 - [ ] C3 `WinProbChart` (Recharts)
 
