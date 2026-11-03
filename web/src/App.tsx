@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RoundList } from './components/RoundList'
+import { WinProbChart } from './components/WinProbChart'
 import { report } from './fixtures/report_cs2_12'
 
 function App() {
@@ -17,7 +18,14 @@ function App() {
           selectedRoundId={selectedRoundId}
           onSelect={setSelectedRoundId}
         />
-        {selectedRound ? <h2>Round {selectedRound.id_round}</h2> : <p>Select a round.</p>}
+        {selectedRound ? (
+          <section>
+            <h2>Round {selectedRound.id_round}</h2>
+            <WinProbChart curve={selectedRound.curve} />
+          </section>
+        ) : (
+          <p>Select a round.</p>
+        )}
       </main>
     </>
   )
