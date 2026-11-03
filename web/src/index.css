@@ -6,3 +6,15 @@
 body {
   margin: 0;
 }
+
+.round-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.round-list [aria-pressed='true'] {
+  font-weight: bold;
+}
