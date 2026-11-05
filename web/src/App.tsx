@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { GameName, Team } from './api/report'
 import { GameSwitch } from './components/GameSwitch'
+import { CalibrationNote } from './components/CalibrationNote'
 import { HighlightsPanel } from './components/HighlightsPanel'
 import { GAME_LABELS } from './games'
 import { RoundList } from './components/RoundList'
@@ -41,6 +42,7 @@ function App() {
               teams={selectedTeams}
               perspective={perspective}
             />
+            <CalibrationNote model={report.model} perspective={perspective} />
             <HighlightsPanel
               key={selectedRound.id_round}
               round={selectedRound}

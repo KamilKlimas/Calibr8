@@ -9,7 +9,7 @@ export const report: Report = {
     "fold": 0,
     "routing": "out_of_fold",
     "temperature": 1.0586038827896118,
-    "calibration": {"brier": 0.15709210633351958, "logloss": 0.4705362187385566, "reliability": 0.0014102653766784221, "n_rows": 42328},
+    "calibration": {"brier": 0.15709210633351958, "logloss": 0.4705362187385566, "reliability": 0.0014102653766784221, "rms_gap": 0.03755350019210489, "n_rows": 42328},
   },
   "highlight_threshold": {"value": 0.014741180837154387, "quantile": 0.95},
   "teams": [

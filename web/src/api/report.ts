@@ -10,6 +10,7 @@ export type Calibration = {
   readonly brier: number
   readonly logloss: number
   readonly reliability: number
+  readonly rms_gap: number
   readonly n_rows: number
 }
 

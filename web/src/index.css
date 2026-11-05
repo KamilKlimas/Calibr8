@@ -45,3 +45,8 @@ body {
 .event-tooltip p {
   margin: 0;
 }
+
+.calibration-note {
+  max-width: 70ch;
+  font-size: 0.9rem;
+}
