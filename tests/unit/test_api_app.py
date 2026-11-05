@@ -1,3 +1,6 @@
+import hashlib
+import time
+from dataclasses import replace
 from pathlib import Path
 from threading import current_thread
 
@@ -7,12 +10,13 @@ from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
 from winprob.api.app import GameServing, create_app
+from winprob.api.jobs import DoneJob, FailedJob
 from winprob.api.runner import JOB_THREAD_PREFIX
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
-from winprob.errors import ArtifactError
+from winprob.errors import ArtifactError, InputRejected
 from winprob.games import GameDefaults
-from winprob.report.routing import FoldRouter
+from winprob.report.routing import FIXED_FOLD, FoldRouter
 from winprob.report.schema import Calibration, GameName, HighlightThreshold, Report
 from winprob.report.serving import ServingStats
 
@@ -224,6 +228,145 @@ def test_unknown_game_or_non_numeric_id_is_a_bad_request(path):
 def test_report_whose_curves_end_on_the_losers_side_is_a_server_error():
     with client_for(serving(p=0.1), raise_server_exceptions=False) as client:
         assert client.get("/api/games/cs2/12/report").status_code == 500
+
+
+class SavingAdapter(FakeAdapter):
+    def __init__(self) -> None:
+        super().__init__()
+        self.contents: list[bytes] = []
+
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        self.contents.append(Path(source).read_bytes())
+        return super().parse(source, match_id, game_id)
+
+
+class RejectingAdapter(FakeAdapter):
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        raise InputRejected("Not a demo.")
+
+
+def upload_app(adapter, uploads_dir: Path, limit: int = 100, corpus_files=None):
+    loaded = replace(serving(adapter), corpus_files=corpus_files or {})
+    return create_app(
+        lambda game, _: loaded,
+        {"cs2": GAMES["cs2"]},
+        uploads_dir=uploads_dir,
+        max_upload_bytes=limit,
+    )
+
+
+def finished_job(app, job_id: str):
+    deadline = time.monotonic() + 5
+    while not isinstance(job := app.state.jobs.get(job_id), DoneJob | FailedJob):
+        assert time.monotonic() < deadline
+        time.sleep(0.001)
+    return job
+
+
+def test_upload_is_accepted_as_a_pending_job(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        response = client.post("/api/jobs/cs2", content=b"demo")
+        finished_job(client.app, response.json()["job_id"])
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "pending"
+    assert response.json()["game"] == "cs2"
+
+
+def test_upload_parses_exactly_the_bytes_that_were_sent(tmp_path):
+    adapter = SavingAdapter()
+
+    with TestClient(upload_app(adapter, tmp_path)) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"demo bytes").json()["job_id"]
+        finished_job(client.app, job_id)
+
+    assert adapter.contents == [b"demo bytes"]
+
+
+def test_upload_ends_with_a_report_from_the_fixed_fold(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+        job = finished_job(client.app, job_id)
+        report = client.app.state.jobs.report(job_id)
+
+    assert isinstance(job, DoneJob)
+    assert report.game == "cs2"
+    assert report.model.fold == FIXED_FOLD
+    assert report.model.routing == "fixed_fold"
+
+
+def test_uploaded_corpus_demo_is_scored_by_the_fold_that_held_its_match_out(tmp_path):
+    corpus_files = {hashlib.sha256(b"corpus demo").hexdigest(): ENTRY.match_id}
+    app = upload_app(FakeAdapter(), tmp_path, corpus_files=corpus_files)
+
+    with TestClient(app) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"corpus demo").json()["job_id"]
+        finished_job(client.app, job_id)
+        report = client.app.state.jobs.report(job_id)
+
+    assert report.model.fold == 3
+    assert report.model.routing == "out_of_fold"
+
+
+def test_upload_differing_from_a_corpus_demo_goes_to_the_fixed_fold(tmp_path):
+    corpus_files = {hashlib.sha256(b"corpus demo").hexdigest(): ENTRY.match_id}
+    app = upload_app(FakeAdapter(), tmp_path, corpus_files=corpus_files)
+
+    with TestClient(app) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"corpus demo!").json()["job_id"]
+        finished_job(client.app, job_id)
+        report = client.app.state.jobs.report(job_id)
+
+    assert report.model.routing == "fixed_fold"
+
+
+def test_upload_rejected_by_the_adapter_is_a_failed_job_not_a_failed_request(tmp_path):
+    with TestClient(upload_app(RejectingAdapter(), tmp_path)) as client:
+        response = client.post("/api/jobs/cs2", content=b"not a demo")
+        job = finished_job(client.app, response.json()["job_id"])
+
+    assert response.status_code == 202
+    assert isinstance(job, FailedJob)
+    assert (job.kind, job.reason) == ("input_rejected", "Not a demo.")
+
+
+def test_upload_over_the_limit_is_413_without_a_job_or_a_file(tmp_path):
+    adapter = FakeAdapter()
+
+    with TestClient(upload_app(adapter, tmp_path, limit=3)) as client:
+        response = client.post("/api/jobs/cs2", content=b"1234")
+
+    assert response.status_code == 413
+    assert list(tmp_path.iterdir()) == []
+    assert adapter.calls == []
+
+
+def test_client_filename_cannot_choose_where_an_upload_is_saved(tmp_path):
+    uploads = tmp_path / "uploads"
+
+    with TestClient(upload_app(FakeAdapter(), uploads)) as client:
+        job_id = client.post(
+            "/api/jobs/cs2",
+            content=b"demo",
+            headers={"Content-Disposition": 'attachment; filename="../../evil.dem"'},
+        ).json()["job_id"]
+        finished_job(client.app, job_id)
+
+    assert [p.name for p in tmp_path.iterdir()] == ["uploads"]
+    assert [p.suffix for p in uploads.iterdir()] == [".dem"]
+
+
+def test_openapi_describes_the_upload_as_a_raw_file_answered_with_a_pending_job():
+    operation = create_app(CountingLoader(), GAMES).openapi()["paths"]["/api/jobs/cs2"][
+        "post"
+    ]
+
+    content = operation["requestBody"]["content"]
+    assert content["application/octet-stream"]["schema"]["format"] == "binary"
+    assert "413" in operation["responses"]
+    assert operation["responses"]["202"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/PendingJob"
+    }
 
 
 def test_openapi_lists_the_games_of_the_report_contract():

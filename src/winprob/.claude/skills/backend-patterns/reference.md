@@ -129,7 +129,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 - Rejected alternatives:
   - averaging the 5 folds, because a linear pool of calibrated forecasts is not calibrated (Ranjan & Gneiting 2010);
   - a model trained on everything, because no data would be left to fit an honest temperature.
-- Planned: an upload that is a corpus demo routes out-of-fold. The plan is a sha256 table of corpus demos; for Valorant, the uuid is checked against the manifest.
+- An uploaded CS2 file is identified by its sha256 against `data/demo_hashes.csv` (`winprob build-demo-hashes`); a missing or stale table stops startup. A changed byte makes a file a new game. Planned: a Valorant uuid is checked against the manifest.
 
 ### Serving stats
 
@@ -145,7 +145,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ## HTTP API contract (Phase 6)
 
-The app structure, the corpus report endpoint, the job store and the job runner exist. The job endpoints and everything after them are planned.
+The app structure, the corpus report endpoint, the job store, the job runner and the CS2 upload exist. The other job endpoints and everything after them are planned.
 
 ### App structure
 
@@ -158,8 +158,9 @@ The app structure, the corpus report endpoint, the job store and the job runner 
 
 - `GET /api/games/{game}/{game_id}/report` (exists): a corpus game from the manifest, re-parsed and routed out of fold, through the same steps as `export-report`, including `check_end_agreement` (`ImplausibleReport`, an `EngineError`, becomes 500). `game` is `GameName`, so an unknown game is 422; a `game_id` outside the manifest is 404 before anything is parsed. It is a plain `def` that waits for its parse in the job pool, inside the 2-parse limit.
 - `POST /api/jobs/cs2`:
-  - multipart upload, written to disk in chunks;
-  - 1 GiB limit: above it, return 413 and delete the partial file;
+  - the raw file as the request body, not multipart, because FastAPI reads a whole multipart body before the handler runs;
+  - written to disk in chunks and hashed on the way;
+  - 1 GiB limit: above it, stop reading, return 413 and delete the partial file;
   - saved as `uuid4().hex + ".dem"` in `WINPROB_UPLOADS_DIR`, never under the client filename (path traversal);
   - returns 202 with the job in state `pending`.
 - `POST /api/jobs/valorant`:

@@ -103,6 +103,28 @@ export type ModelProvenance = {
 };
 
 /**
+ * PendingJob
+ */
+export type PendingJob = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Game
+     */
+    game: 'cs2' | 'valorant';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Status
+     */
+    status: 'pending';
+};
+
+/**
  * Ping
  */
 export type Ping = {
@@ -327,3 +349,26 @@ export type GetCorpusReportApiGamesGameGameIdReportGetResponses = {
 };
 
 export type GetCorpusReportApiGamesGameGameIdReportGetResponse = GetCorpusReportApiGamesGameGameIdReportGetResponses[keyof GetCorpusReportApiGamesGameGameIdReportGetResponses];
+
+export type SubmitCs2JobApiJobsCs2PostData = {
+    body: Blob | File;
+    path?: never;
+    query?: never;
+    url: '/api/jobs/cs2';
+};
+
+export type SubmitCs2JobApiJobsCs2PostErrors = {
+    /**
+     * The file is over the upload limit.
+     */
+    413: unknown;
+};
+
+export type SubmitCs2JobApiJobsCs2PostResponses = {
+    /**
+     * Successful Response
+     */
+    202: PendingJob;
+};
+
+export type SubmitCs2JobApiJobsCs2PostResponse = SubmitCs2JobApiJobsCs2PostResponses[keyof SubmitCs2JobApiJobsCs2PostResponses];

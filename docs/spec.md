@@ -72,7 +72,7 @@ Paths default to the project tree and can be overridden with the `WINPROB_*` env
 
 ## HTTP API
 
-`GET /api/ping` and `GET /api/games/{game}/{game_id}/report` exist. The job endpoints are **Planned**.
+`GET /api/ping`, `GET /api/games/{game}/{game_id}/report` and `POST /api/jobs/cs2` exist. The other job endpoints are **Planned**.
 
 ### Endpoints
 
@@ -80,7 +80,7 @@ Paths default to the project tree and can be overridden with the `WINPROB_*` env
 |---|---|---|
 | `GET /api/ping` | liveness | 200 `{"status": "ok"}` once startup has loaded every game |
 | `GET /api/games/{game}/{game_id}/report` | report of a corpus game, scored out of fold | 200 `Report`; 404 `game_id` not in the manifest; 422 unknown game or non-numeric id |
-| `POST /api/jobs/cs2` | upload a demo | 202 job `pending`; 413 above 1 GiB |
+| `POST /api/jobs/cs2` | upload a demo as the raw request body (`application/octet-stream`) | 202 job `pending`; 413 above 1 GiB |
 | `POST /api/jobs/valorant` | `{match_id}` | 202; 422 bad id; 503 when no API key is configured |
 | `GET /api/jobs/{id}` | job status | 200 (also for `failed`); 404 unknown or expired |
 | `GET /api/jobs/{id}/report` | the report | 200 when `done`; 404 otherwise |
