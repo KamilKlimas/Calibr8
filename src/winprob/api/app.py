@@ -8,8 +8,9 @@ import pandas as pd
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel, ConfigDict
 
-from winprob.cli.app import GAMES, GameDefaults
+from winprob.games import GAMES, GameDefaults
 from winprob.report.routing import FoldRouter, load_fold_router
+from winprob.report.schema import GameName
 from winprob.report.serving import ServingStats, compute_serving_stats
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ async def ping() -> Ping:
 
 def create_app(
     load: Callable[[GameDefaults], GameServing] = load_game,
-    games: Mapping[str, GameDefaults] = GAMES,
+    games: Mapping[GameName, GameDefaults] = GAMES,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

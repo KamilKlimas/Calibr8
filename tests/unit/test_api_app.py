@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from winprob.api.app import GameServing, create_app
-from winprob.cli.app import GameDefaults
 from winprob.errors import ArtifactError
+from winprob.games import GameDefaults
 from winprob.report.routing import FoldRouter
-from winprob.report.schema import HighlightThreshold
+from winprob.report.schema import GameName, HighlightThreshold
 from winprob.report.serving import ServingStats
 
 
@@ -30,7 +30,10 @@ def defaults(name: str) -> GameDefaults:
     )
 
 
-GAMES = {"cs2": defaults("cs2"), "valorant": defaults("valorant")}
+GAMES: dict[GameName, GameDefaults] = {
+    "cs2": defaults("cs2"),
+    "valorant": defaults("valorant"),
+}
 
 
 def serving() -> GameServing:

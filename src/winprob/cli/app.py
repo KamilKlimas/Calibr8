@@ -1,52 +1,17 @@
 import argparse
 import logging
-from dataclasses import dataclass
 from pathlib import Path
 
+from winprob.games import GAMES, game_adapter, manifest_entries
 from winprob.paths import (
     DATA_DIR,
     DEMO_DIR,
     LOGS_DIR,
     MODELS_DIR,
-    RAW_MATCHES_DIR,
     REPORTS_DIR,
-    VALORANT_MODELS_DIR,
 )
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class GameDefaults:
-    manifest: Path
-    sources: Path
-    snapshots: Path
-    events: Path
-    rosters: Path
-    models: Path
-    log_name: str
-
-
-GAMES = {
-    "cs2": GameDefaults(
-        manifest=DATA_DIR / "manifest.csv",
-        sources=DEMO_DIR,
-        snapshots=DATA_DIR / "dataset.parquet",
-        events=DATA_DIR / "dataset_events.parquet",
-        rosters=DATA_DIR / "dataset_rosters.parquet",
-        models=MODELS_DIR,
-        log_name="build_dataset.log",
-    ),
-    "valorant": GameDefaults(
-        manifest=DATA_DIR / "raw" / "manifest.csv",
-        sources=RAW_MATCHES_DIR,
-        snapshots=DATA_DIR / "dataset_valorant.parquet",
-        events=DATA_DIR / "dataset_valorant_events.parquet",
-        rosters=DATA_DIR / "dataset_valorant_rosters.parquet",
-        models=VALORANT_MODELS_DIR,
-        log_name="build_valorant_dataset.log",
-    ),
-}
 
 
 def configure_logging(log_name: str) -> None:
@@ -90,20 +55,10 @@ def run_build_manifest(args: argparse.Namespace) -> None:
 
 
 def adapter_and_entries(args: argparse.Namespace):
-    from winprob.corpus import read_cs2_manifest, read_valorant_manifest
-
-    defaults = GAMES[args.game]
-    manifest = args.manifest or defaults.manifest
-    sources = args.sources or defaults.sources
-
-    if args.game == "cs2":
-        from winprob.adapters.cs2.adapter import Cs2Adapter
-
-        return Cs2Adapter(), read_cs2_manifest(manifest, sources)
-
-    from winprob.adapters.valorant.adapter import ValorantAdapter
-
-    return ValorantAdapter(sources), read_valorant_manifest(manifest)
+    return (
+        game_adapter(args.game, args.sources),
+        manifest_entries(args.game, args.manifest, args.sources),
+    )
 
 
 def run_build_dataset(args: argparse.Namespace) -> None:
