@@ -1,16 +1,21 @@
 import { useState } from 'react'
+import type { GameName } from './api/report'
+import { GameSwitch } from './components/GameSwitch'
+import { GAME_LABELS } from './games'
 import { RoundList } from './components/RoundList'
 import { WinProbChart } from './components/WinProbChart'
 import { report } from './fixtures/report_cs2_12'
 
 function App() {
+  const [game, setGame] = useState<GameName>('cs2')
   const [selectedRoundId, setSelectedRoundId] = useState<number | null>(null)
   const selectedRound = report.rounds.find((round) => round.id_round === selectedRoundId)
 
   return (
     <>
       <header>
-        <h1>WinProb</h1>
+        <h1>WinProb: {GAME_LABELS[game]}</h1>
+        <GameSwitch game={game} onChange={setGame} />
       </header>
       <main>
         <RoundList
