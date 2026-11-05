@@ -15,7 +15,8 @@ def report_with(endings: list[tuple[float, bool]]) -> Report:
                 "calibration": {
                     "brier": 0.16,
                     "logloss": 0.47,
-                    "reliability": 0.001,
+                    "reliability": 0.0009,
+                    "rms_gap": 0.03,
                     "n_rows": 100,
                 },
             },

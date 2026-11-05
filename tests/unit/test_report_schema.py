@@ -71,7 +71,8 @@ def report_data() -> dict[str, Any]:
             "calibration": {
                 "brier": 0.158,
                 "logloss": 0.468,
-                "reliability": 0.0005,
+                "reliability": 0.0004,
+                "rms_gap": 0.02,
                 "n_rows": 41_700,
             },
         },
@@ -242,3 +243,9 @@ def test_event_team_frame_must_mirror_the_attackers_frame(frame) -> None:
     data = report_data()
     data["rounds"][0]["events"][0]["delta_p_by_team"] = frame
     rejected(data, "delta_p_by_team")
+
+
+def test_rms_gap_must_be_the_root_of_reliability() -> None:
+    data = report_data()
+    data["model"]["calibration"]["rms_gap"] = 0.0004
+    rejected(data, "rms_gap")

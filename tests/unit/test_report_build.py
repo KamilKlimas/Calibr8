@@ -19,7 +19,11 @@ PROVENANCE = ModelProvenance(
     routing="fixed_fold",
     temperature=1.08,
     calibration=Calibration(
-        brier=0.158, logloss=0.468, reliability=0.0005, n_rows=41_700
+        brier=0.158,
+        logloss=0.468,
+        reliability=0.0004,
+        rms_gap=0.02,
+        n_rows=41_700,
     ),
 )
 THRESHOLD = HighlightThreshold(value=0.05, quantile=0.95)

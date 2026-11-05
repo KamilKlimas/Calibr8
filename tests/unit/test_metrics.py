@@ -1,7 +1,11 @@
 import numpy as np
 import pytest
 
-from winprob.eval.metrics import brier_decomposition, compute_metrics
+from winprob.eval.metrics import (
+    brier_decomposition,
+    calibration_gap,
+    compute_metrics,
+)
 
 
 def test_length_mismatch_is_rejected():
@@ -108,3 +112,13 @@ def test_resolution_rewards_a_model_that_separates_situations():
 
     assert separating["resolution"] > constant["resolution"]
     assert constant["resolution"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_calibration_gap_is_the_root_of_reliability_in_probability_units():
+    assert calibration_gap(0.0016) == pytest.approx(0.04)
+    assert calibration_gap(0.0) == 0.0
+
+
+def test_negative_reliability_is_rejected():
+    with pytest.raises(ValueError):
+        calibration_gap(-1e-6)

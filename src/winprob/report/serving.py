@@ -8,7 +8,11 @@ from winprob.core.attribution import (
     prepare_step_deltas,
 )
 from winprob.errors import ArtifactError
-from winprob.eval.metrics import brier_decomposition, compute_metrics
+from winprob.eval.metrics import (
+    brier_decomposition,
+    calibration_gap,
+    compute_metrics,
+)
 from winprob.report.build import score_rounds
 from winprob.report.routing import FoldRouter, Route
 from winprob.report.schema import Calibration, HighlightThreshold, ModelProvenance
@@ -60,10 +64,12 @@ def compute_serving_stats(
         y_true = held_out["attackers_won"].astype(int)
         y_prob = held_out["win_prob"]
         metrics = compute_metrics(y_true, y_prob)
+        reliability = brier_decomposition(y_true, y_prob)["reliability"]
         calibration[int(fold)] = Calibration(
             brier=metrics["brier"],
             logloss=metrics["logloss"],
-            reliability=brier_decomposition(y_true, y_prob)["reliability"],
+            reliability=reliability,
+            rms_gap=calibration_gap(reliability),
             n_rows=len(held_out),
         )
 

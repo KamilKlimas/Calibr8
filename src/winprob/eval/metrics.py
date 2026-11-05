@@ -60,3 +60,10 @@ def brier_decomposition(
         "uncertainty": float(uncertainty),
         "brier_reconstructed": float(reliability - resolution + uncertainty),
     }
+
+
+def calibration_gap(reliability: float) -> float:
+    """Reliability averages squared gaps; its root is back in probability units."""
+    if reliability < 0:
+        raise ValueError(f"Reliability cannot be negative: {reliability}.")
+    return float(np.sqrt(reliability))

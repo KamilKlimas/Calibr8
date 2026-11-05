@@ -22,7 +22,7 @@ What WinProb takes in, what it returns, and how to read the result. Items marked
 | `model.fold` | fold that produced the curves |
 | `model.routing` | `"out_of_fold"` (corpus game) or `"fixed_fold"` (any other game) |
 | `model.temperature` | calibration temperature of that fold |
-| `model.calibration` | `brier`, `logloss`, `reliability`, `n_rows` of that fold, measured on its own test matches |
+| `model.calibration` | `brier`, `logloss`, `reliability`, `rms_gap`, `n_rows` of that fold, measured on its own test matches; `rms_gap` = √`reliability`, the typical gap between forecast and observed frequency in probability units |
 | `highlight_threshold` | `value` and `quantile` of the significance threshold for this game's corpus |
 | `teams` | exactly two teams; the first attacked first |
 | `players` | `{player_id: {name, team_id}}` |

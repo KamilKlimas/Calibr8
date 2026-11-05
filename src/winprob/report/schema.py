@@ -8,8 +8,8 @@ GameName = Literal["cs2", "valorant"]
 
 Routing = Literal["out_of_fold", "fixed_fold"]
 
-TEAM_FRAME_TOLERANCE = 1e-9
-"""The team frame is the attackers' frame mirrored; any visible gap is a bug."""
+DERIVED_TOLERANCE = 1e-9
+"""Derived fields are exact functions of other fields; any visible gap is a bug."""
 
 
 class ReportModel(BaseModel):
@@ -21,7 +21,14 @@ class Calibration(ReportModel):
     brier: float = Field(ge=0, le=1)
     logloss: float = Field(ge=0)
     reliability: float = Field(ge=0)
+    rms_gap: float = Field(ge=0, le=1)
     n_rows: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def validate_gap_matches_reliability(self) -> Self:
+        if abs(self.rms_gap**2 - self.reliability) > DERIVED_TOLERANCE:
+            raise ValueError("rms_gap must be the square root of reliability.")
+        return self
 
 
 class ModelProvenance(ReportModel):
@@ -146,7 +153,7 @@ class Report(ReportModel):
                 if (
                     frame.keys() != team_ids
                     or frame[att] != point.p
-                    or abs(sum(frame.values()) - 1.0) > TEAM_FRAME_TOLERANCE
+                    or abs(sum(frame.values()) - 1.0) > DERIVED_TOLERANCE
                 ):
                     raise ValueError(
                         f"Round {round_.id_round}: p_by_team must give the attacking "
@@ -157,7 +164,7 @@ class Report(ReportModel):
                 if (
                     frame.keys() != team_ids
                     or frame[att] != event.delta_p
-                    or abs(sum(frame.values())) > TEAM_FRAME_TOLERANCE
+                    or abs(sum(frame.values())) > DERIVED_TOLERANCE
                 ):
                     raise ValueError(
                         f"Event {event.event_id}: delta_p_by_team must give the "
