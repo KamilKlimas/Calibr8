@@ -1,21 +1,34 @@
-import { useState } from 'react'
-import type { GameName, Team } from './api/report'
+import { useEffect, useState } from 'react'
+import { fetchReport } from './api/fetchReport'
+import type { GameName, Report } from './api/report'
 import { GameSwitch } from './components/GameSwitch'
-import { CalibrationNote } from './components/CalibrationNote'
-import { HighlightsPanel } from './components/HighlightsPanel'
-import { GAME_LABELS } from './games'
-import { RoundList } from './components/RoundList'
-import { TeamSwitch } from './components/TeamSwitch'
-import { WinProbChart } from './components/WinProbChart'
-import { report } from './fixtures/report_cs2_12'
-import { teamsOfRound } from './teams'
+import { ReportView } from './components/ReportView'
+import { GAME_LABELS, SHOWCASE_GAME_ID } from './games'
+
+type Loaded =
+  | { readonly game: GameName; readonly status: 'done'; readonly report: Report }
+  | { readonly game: GameName; readonly status: 'failed'; readonly message: string }
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')
-  const [selectedRoundId, setSelectedRoundId] = useState<number | null>(null)
-  const [perspective, setPerspective] = useState<Team>(report.teams[0])
-  const selectedRound = report.rounds.find((round) => round.id_round === selectedRoundId)
-  const selectedTeams = selectedRound ? teamsOfRound(report.teams, selectedRound) : null
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchReport(game, SHOWCASE_GAME_ID[game], controller.signal).then(
+      (report) => {
+        if (!controller.signal.aborted) setLoaded({ game, status: 'done', report })
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        const message = error instanceof Error ? error.message : String(error)
+        setLoaded({ game, status: 'failed', message })
+      },
+    )
+    return () => controller.abort()
+  }, [game])
+
+  const current = loaded?.game === game ? loaded : null
 
   return (
     <>
@@ -23,38 +36,13 @@ function App() {
         <h1>WinProb: {GAME_LABELS[game]}</h1>
         <GameSwitch game={game} onChange={setGame} />
       </header>
-      <main>
-        <RoundList
-          rounds={report.rounds}
-          selectedRoundId={selectedRoundId}
-          onSelect={setSelectedRoundId}
-        />
-        <TeamSwitch teams={report.teams} perspective={perspective} onChange={setPerspective} />
-        {selectedRound && selectedTeams ? (
-          <section>
-            <h2>
-              Round {selectedRound.id_round}: {selectedTeams.ATTACKERS.name} attack,{' '}
-              {selectedTeams.DEFENDERS.name} defend
-            </h2>
-            <WinProbChart
-              key={selectedRound.id_round}
-              round={selectedRound}
-              teams={selectedTeams}
-              perspective={perspective}
-            />
-            <CalibrationNote model={report.model} perspective={perspective} />
-            <HighlightsPanel
-              key={selectedRound.id_round}
-              round={selectedRound}
-              teams={selectedTeams}
-              perspective={perspective}
-              threshold={report.highlight_threshold.value}
-            />
-          </section>
-        ) : (
-          <p>Select a round.</p>
-        )}
-      </main>
+      {current === null ? (
+        <p>Loading the report…</p>
+      ) : current.status === 'failed' ? (
+        <p role="alert">{current.message}</p>
+      ) : (
+        <ReportView key={game} report={current.report} />
+      )}
     </>
   )
 }
