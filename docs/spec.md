@@ -11,7 +11,7 @@ What WinProb takes in, what it returns, and how to read the result. Items marked
 
 ## Output: the report (one game)
 
-All probabilities are P(attackers win the round).
+`p` and `delta_p` are in the attackers' frame, P(attackers win the round); the `*_by_team` fields mirror them per team.
 
 ### `Report`
 
@@ -35,7 +35,7 @@ All probabilities are P(attackers win the round).
 | `id_round` | scoreboard round number, >= 1; gaps mean a rejected round |
 | `attacking_team_id` | team on the attacking side in this round |
 | `attackers_won` | outcome |
-| `curve` | `[{r_step_idx, t_ms, p}]`, `r_step_idx` = 0..n-1 without gaps |
+| `curve` | `[{r_step_idx, t_ms, p, p_by_team}]`, `r_step_idx` = 0..n-1 without gaps; `p_by_team` maps each `team_id` to its P(win): `p` for the attacking team, `1 - p` for the other |
 | `events` | list of `ReportEvent` |
 | `highlights` | `event_id`s whose movement exceeds the threshold (references, not copies) |
 
@@ -49,11 +49,13 @@ All probabilities are P(attackers win the round).
 | `actor_id`, `victim_id`, `actor_side` | participants (presence depends on the type) |
 | `delta_p` | change of P(attackers win) at this event |
 | `wpa` | the same change signed by the actor's side; present if and only if `actor_side` is present |
+| `delta_p_by_team` | the same change for each `team_id`: `delta_p` for the attacking team, `-delta_p` for the other |
 
 ### Invariants
 
 - The models reject unknown fields, are immutable, and reject NaN and infinity.
 - For every round, event `delta_p` values plus drift equal the curve's total change.
+- `p_by_team` and `delta_p_by_team` have exactly the two `team_id`s, give the attacking team `p` and `delta_p` unchanged, and sum to 1 and 0.
 - A report is written only if at least 80% of rounds end with the curve on the winner's side.
 
 ## CLI

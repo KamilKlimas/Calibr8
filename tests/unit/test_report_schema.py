@@ -18,6 +18,7 @@ def kill(event_id: int, r_step_idx: int = 1) -> dict[str, Any]:
         "actor_side": "ATTACKERS",
         "delta_p": 0.12,
         "wpa": 0.12,
+        "delta_p_by_team": {"red": 0.12, "blue": -0.12},
     }
 
 
@@ -32,6 +33,7 @@ def explosion(event_id: int) -> dict[str, Any]:
         "actor_side": None,
         "delta_p": 0.3,
         "wpa": None,
+        "delta_p_by_team": {"red": 0.3, "blue": -0.3},
     }
 
 
@@ -41,8 +43,18 @@ def round_data(id_round: int, first_event_id: int) -> dict[str, Any]:
         "attacking_team_id": "red",
         "attackers_won": True,
         "curve": [
-            {"r_step_idx": 0, "t_ms": 0, "p": 0.5},
-            {"r_step_idx": 1, "t_ms": 1000, "p": 0.92},
+            {
+                "r_step_idx": 0,
+                "t_ms": 0,
+                "p": 0.5,
+                "p_by_team": {"red": 0.5, "blue": 0.5},
+            },
+            {
+                "r_step_idx": 1,
+                "t_ms": 1000,
+                "p": 0.92,
+                "p_by_team": {"red": 0.92, "blue": 0.08},
+            },
         ],
         "events": [kill(first_event_id), explosion(first_event_id + 1)],
         "highlights": [first_event_id + 1, first_event_id],
@@ -206,3 +218,27 @@ def test_event_parties_must_be_listed_players(party: str) -> None:
 def test_nullable_event_fields_are_required_in_the_json_schema():
     schema = ReportEvent.model_json_schema()
     assert {"actor_id", "victim_id", "actor_side", "wpa"} <= set(schema["required"])
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"red": 0.92, "blue": 0.92},
+        {"red": 0.08, "blue": 0.92},
+        {"red": 0.92},
+        {"red": 0.92, "blue": 0.08, "green": 0.0},
+    ],
+)
+def test_curve_team_frame_must_mirror_the_attackers_frame(frame) -> None:
+    data = report_data()
+    data["rounds"][0]["curve"][1]["p_by_team"] = frame
+    rejected(data, "p_by_team")
+
+
+@pytest.mark.parametrize(
+    "frame", [{"red": 0.12, "blue": 0.12}, {"red": -0.12, "blue": 0.12}]
+)
+def test_event_team_frame_must_mirror_the_attackers_frame(frame) -> None:
+    data = report_data()
+    data["rounds"][0]["events"][0]["delta_p_by_team"] = frame
+    rejected(data, "delta_p_by_team")

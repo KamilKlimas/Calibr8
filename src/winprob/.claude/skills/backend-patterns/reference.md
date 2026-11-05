@@ -117,7 +117,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 - `report/schema.py` is the source of truth for the fields, and `docs/spec.md` describes them for readers. Read the fields there; they are not copied here.
 - Models use `extra="forbid"`, `frozen=True` and `allow_inf_nan=False`. Without the last one, a NaN from pandas would serialise as `null`.
-- A report covers one game (`id_game`), never a series, and has one probability frame: P(attackers win).
+- A report covers one game (`id_game`), never a series. Its primary frame is P(attackers win); `p_by_team` and `delta_p_by_team` mirror it per team, computed in `core/perspective.py`, so the frontend never computes `1 - p`.
 - `id_round` is >= 1 and in game order; gaps are allowed. `curve` indices run 0..n-1 without gaps.
 - `highlights` hold `event_id` references, not copies.
 - `ReportEvent.wpa` is set if and only if `actor_side` is set.

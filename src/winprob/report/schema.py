@@ -1,4 +1,4 @@
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -7,6 +7,9 @@ from winprob.core.events import EventType, Side
 GameName = Literal["cs2", "valorant"]
 
 Routing = Literal["out_of_fold", "fixed_fold"]
+
+TEAM_FRAME_TOLERANCE = 1e-9
+"""The team frame is the attackers' frame mirrored; any visible gap is a bug."""
 
 
 class ReportModel(BaseModel):
@@ -47,6 +50,7 @@ class CurvePoint(ReportModel):
     r_step_idx: int = Field(ge=0)
     t_ms: int = Field(ge=0)
     p: float = Field(ge=0, le=1)
+    p_by_team: dict[str, Annotated[float, Field(ge=0, le=1)]]
 
 
 class ReportEvent(ReportModel):
@@ -59,6 +63,7 @@ class ReportEvent(ReportModel):
     actor_side: Side | None
     delta_p: float = Field(ge=-1, le=1)
     wpa: float | None = Field(ge=-1, le=1)
+    delta_p_by_team: dict[str, Annotated[float, Field(ge=-1, le=1)]]
 
     @model_validator(mode="after")
     def validate_wpa_matches_actor(self) -> Self:
@@ -129,4 +134,33 @@ class Report(ReportModel):
         }
         if not parties - {None} <= self.players.keys():
             raise ValueError("Every actor and victim must be listed in players.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_team_frames(self) -> Self:
+        team_ids = {team.team_id for team in self.teams}
+        for round_ in self.rounds:
+            att = round_.attacking_team_id
+            for point in round_.curve:
+                frame = point.p_by_team
+                if (
+                    frame.keys() != team_ids
+                    or frame[att] != point.p
+                    or abs(sum(frame.values()) - 1.0) > TEAM_FRAME_TOLERANCE
+                ):
+                    raise ValueError(
+                        f"Round {round_.id_round}: p_by_team must give the attacking "
+                        "team p and the other team 1 - p."
+                    )
+            for event in round_.events:
+                frame = event.delta_p_by_team
+                if (
+                    frame.keys() != team_ids
+                    or frame[att] != event.delta_p
+                    or abs(sum(frame.values())) > TEAM_FRAME_TOLERANCE
+                ):
+                    raise ValueError(
+                        f"Event {event.event_id}: delta_p_by_team must give the "
+                        "attacking team delta_p and the other team -delta_p."
+                    )
         return self

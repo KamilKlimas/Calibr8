@@ -31,8 +31,18 @@ def report_with(endings: list[tuple[float, bool]]) -> Report:
                     "attacking_team_id": "A",
                     "attackers_won": won,
                     "curve": [
-                        {"r_step_idx": 0, "t_ms": 0, "p": 0.5},
-                        {"r_step_idx": 1, "t_ms": 1000, "p": p_last},
+                        {
+                            "r_step_idx": 0,
+                            "t_ms": 0,
+                            "p": 0.5,
+                            "p_by_team": {"A": 0.5, "B": 0.5},
+                        },
+                        {
+                            "r_step_idx": 1,
+                            "t_ms": 1000,
+                            "p": p_last,
+                            "p_by_team": {"A": p_last, "B": 1 - p_last},
+                        },
                     ],
                     "events": [],
                     "highlights": [],

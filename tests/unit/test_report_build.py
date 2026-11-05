@@ -155,3 +155,40 @@ def test_predictor_returning_the_wrong_length_is_an_engine_error():
 
     with pytest.raises(EngineError, match="returned 1 probabilities for 3"):
         build({1: [0.5, 0.6, 0.7]}, predictor=predictor)
+
+
+def test_team_frame_follows_the_attacking_team_across_the_side_switch():
+    metadata = GameMetadata.model_validate(
+        {
+            "teams": [{"team_id": "A", "name": "A"}, {"team_id": "B", "name": "B"}],
+            "players": {
+                "p1": {"name": "p1", "team_id": "A"},
+                "p2": {"name": "p2", "team_id": "B"},
+            },
+            "rounds": {
+                1: {"attacking_team": "A", "roster": {"p1", "p2"}},
+                13: {"attacking_team": "B", "roster": {"p1", "p2"}},
+            },
+        }
+    )
+    curves = {1: [0.5, 0.7], 13: [0.5, 0.9]}
+    snapshots = [
+        snapshot(1, 1, id_round=id_round, r_step_idx=step)
+        for id_round, curve in curves.items()
+        for step in range(len(curve))
+    ]
+    events = [
+        kill("p2", "p1", id_round=13, r_step_idx=1),
+    ]
+    parsed = ParsedGame(snapshots, events, metadata)
+
+    report = build_report(
+        "cs2", parsed, ScriptedPredictor(curves), PROVENANCE, THRESHOLD
+    )
+
+    first, after_switch = report.rounds
+    assert first.curve[1].p_by_team == pytest.approx({"A": 0.7, "B": 0.3})
+    assert after_switch.curve[1].p_by_team == pytest.approx({"A": 0.1, "B": 0.9})
+    assert after_switch.events[0].delta_p_by_team == pytest.approx(
+        {"A": -0.4, "B": 0.4}
+    )
