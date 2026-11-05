@@ -1,4 +1,5 @@
 from pathlib import Path
+from threading import current_thread
 
 import numpy as np
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
 from winprob.api.app import GameServing, create_app
+from winprob.api.runner import JOB_THREAD_PREFIX
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
 from winprob.errors import ArtifactError
@@ -174,6 +176,30 @@ def test_corpus_report_parses_the_manifest_entry_of_the_requested_game():
         client.get("/api/games/cs2/12/report")
 
     assert adapter.calls == [("demo_12.dem", 5, 12)]
+
+
+def test_corpus_report_is_parsed_inside_the_job_pool():
+    threads: list[str] = []
+
+    class RecordingAdapter(FakeAdapter):
+        def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+            threads.append(current_thread().name)
+            return super().parse(source, match_id, game_id)
+
+    with client_for(serving(RecordingAdapter())) as client:
+        client.get("/api/games/cs2/12/report")
+
+    assert threads[0].startswith(JOB_THREAD_PREFIX)
+
+
+def test_job_pool_refuses_work_after_the_server_stops():
+    app = create_app(CountingLoader(), GAMES)
+
+    with TestClient(app):
+        runner = app.state.runner
+
+    with pytest.raises(RuntimeError):
+        runner.run(lambda: None)
 
 
 def test_game_outside_the_manifest_is_not_found_and_nothing_is_parsed():

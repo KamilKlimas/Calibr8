@@ -145,7 +145,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ## HTTP API contract (Phase 6)
 
-The app structure and the corpus report endpoint exist. The job endpoints, the job model and everything after them are planned.
+The app structure, the corpus report endpoint, the job store and the job runner exist. The job endpoints and everything after them are planned.
 
 ### App structure
 
@@ -156,7 +156,7 @@ The app structure and the corpus report endpoint exist. The job endpoints, the j
 
 ### Endpoints
 
-- `GET /api/games/{game}/{game_id}/report` (exists): a corpus game from the manifest, re-parsed and routed out of fold, through the same steps as `export-report`, including `check_end_agreement` (`ImplausibleReport`, an `EngineError`, becomes 500). `game` is `GameName`, so an unknown game is 422; a `game_id` outside the manifest is 404 before anything is parsed. It is a plain `def` that parses inside the request, outside the 2-parse limit, until G2 routes it through the pool.
+- `GET /api/games/{game}/{game_id}/report` (exists): a corpus game from the manifest, re-parsed and routed out of fold, through the same steps as `export-report`, including `check_end_agreement` (`ImplausibleReport`, an `EngineError`, becomes 500). `game` is `GameName`, so an unknown game is 422; a `game_id` outside the manifest is 404 before anything is parsed. It is a plain `def` that waits for its parse in the job pool, inside the 2-parse limit.
 - `POST /api/jobs/cs2`:
   - multipart upload, written to disk in chunks;
   - 1 GiB limit: above it, return 413 and delete the partial file;

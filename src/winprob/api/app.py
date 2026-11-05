@@ -8,6 +8,8 @@ import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
+from winprob.api.jobs import JobStore
+from winprob.api.runner import JobRunner
 from winprob.core.ports import MatchAdapter
 from winprob.corpus import ManifestEntry
 from winprob.games import GAMES, GameDefaults, game_adapter, manifest_entries
@@ -77,7 +79,8 @@ def get_corpus_report(game: GameName, game_id: int, request: Request) -> Report:
     entry = serving.entries.get(game_id)
     if entry is None:
         raise HTTPException(404, f"Game {game_id} is not in the {game} corpus.")
-    return corpus_report(game, serving, entry)
+    runner: JobRunner = request.app.state.runner
+    return runner.run(lambda: corpus_report(game, serving, entry))
 
 
 def create_app(
@@ -96,7 +99,12 @@ def create_app(
                 sorted(serving.router.predictors),
                 serving.stats.threshold.value,
             )
-        yield
+        app.state.jobs = JobStore()
+        app.state.runner = JobRunner(app.state.jobs)
+        try:
+            yield
+        finally:
+            app.state.runner.shutdown()
 
     app = FastAPI(title="WinProb", lifespan=lifespan)
     app.include_router(api)
