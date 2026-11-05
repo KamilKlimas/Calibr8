@@ -81,6 +81,14 @@ def run_build_dataset(args: argparse.Namespace) -> None:
     logger.info("Skipped matches: %s", len(skipped))
 
 
+def run_build_demo_hashes(args: argparse.Namespace) -> None:
+    from winprob.demo_hashes import write_demo_hashes
+
+    entries = manifest_entries("cs2", args.manifest, args.demos)
+    count = write_demo_hashes(entries, args.output)
+    print(f"Wrote {count} demo hashes to {args.output}")
+
+
 def run_export_report(args: argparse.Namespace) -> None:
     import pandas as pd
 
@@ -222,6 +230,15 @@ def build_parser() -> argparse.ArgumentParser:
     dataset.add_argument("--output-events", type=Path)
     dataset.add_argument("--output-rosters", type=Path)
     dataset.set_defaults(handler=run_build_dataset)
+
+    hashes = commands.add_parser(
+        "build-demo-hashes",
+        help="Hash every CS2 corpus demo so an upload of one routes out of fold.",
+    )
+    hashes.add_argument("--manifest", type=Path)
+    hashes.add_argument("--demos", type=Path)
+    hashes.add_argument("--output", type=Path, default=GAMES["cs2"].demo_hashes)
+    hashes.set_defaults(handler=run_build_demo_hashes)
 
     train = commands.add_parser(
         "train",

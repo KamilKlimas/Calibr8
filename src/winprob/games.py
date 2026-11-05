@@ -27,6 +27,7 @@ class GameDefaults:
     rosters: Path
     models: Path
     log_name: str
+    demo_hashes: Path | None = None
 
 
 GAMES: dict[GameName, GameDefaults] = {
@@ -38,6 +39,7 @@ GAMES: dict[GameName, GameDefaults] = {
         rosters=DATA_DIR / "dataset_rosters.parquet",
         models=MODELS_DIR,
         log_name="build_dataset.log",
+        demo_hashes=DATA_DIR / "demo_hashes.csv",
     ),
     "valorant": GameDefaults(
         manifest=DATA_DIR / "raw" / "manifest.csv",
