@@ -56,7 +56,9 @@ def corpus_report(game: GameName, serving: GameServing, entry: ManifestEntry) ->
 
 
 class Ping(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
 
     status: Literal["ok"] = "ok"
 

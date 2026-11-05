@@ -14,7 +14,12 @@ DERIVED_TOLERANCE = 1e-9
 
 class ReportModel(BaseModel):
     # NaN from pandas would otherwise pass and serialize as null.
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        allow_inf_nan=False,
+        json_schema_serialization_defaults_required=True,
+    )
 
 
 class Calibration(ReportModel):

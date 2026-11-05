@@ -69,6 +69,7 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | OOF evaluation | `uv run winprob evaluate-oof` | metrics from saved artifacts |
 | JSON report | `uv run winprob export-report --game cs2 --game-id 12` | corpus game, out-of-fold routing |
 | API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them |
+| OpenAPI contract | `uv run python -m winprob.api.openapi` | writes `web/openapi.json`; a unit test fails while it is stale |
 
 ## Definition of done
 

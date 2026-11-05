@@ -1,0 +1,559 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "WinProb",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/ping": {
+      "get": {
+        "summary": "Ping",
+        "operationId": "ping_api_ping_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ping"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{game}/{game_id}/report": {
+      "get": {
+        "summary": "Get Corpus Report",
+        "operationId": "get_corpus_report_api_games__game___game_id__report_get",
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cs2",
+                "valorant"
+              ],
+              "type": "string",
+              "title": "Game"
+            }
+          },
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Calibration": {
+        "properties": {
+          "brier": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brier"
+          },
+          "logloss": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Logloss"
+          },
+          "reliability": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Reliability"
+          },
+          "rms_gap": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Rms Gap"
+          },
+          "n_rows": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "N Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brier",
+          "logloss",
+          "reliability",
+          "rms_gap",
+          "n_rows"
+        ],
+        "title": "Calibration"
+      },
+      "CurvePoint": {
+        "properties": {
+          "r_step_idx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "R Step Idx"
+          },
+          "t_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "T Ms"
+          },
+          "p": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "P"
+          },
+          "p_by_team": {
+            "additionalProperties": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "P By Team"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "r_step_idx",
+          "t_ms",
+          "p",
+          "p_by_team"
+        ],
+        "title": "CurvePoint"
+      },
+      "EventType": {
+        "type": "string",
+        "enum": [
+          "PLANT",
+          "DEFUSE",
+          "EXPLODE",
+          "KILL",
+          "DEATH_NO_ACTOR"
+        ],
+        "title": "EventType"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HighlightThreshold": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "quantile": {
+            "type": "number",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantile"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "quantile"
+        ],
+        "title": "HighlightThreshold"
+      },
+      "ModelProvenance": {
+        "properties": {
+          "fold": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Fold"
+          },
+          "routing": {
+            "type": "string",
+            "enum": [
+              "out_of_fold",
+              "fixed_fold"
+            ],
+            "title": "Routing"
+          },
+          "temperature": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Temperature"
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/Calibration"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fold",
+          "routing",
+          "temperature",
+          "calibration"
+        ],
+        "title": "ModelProvenance"
+      },
+      "Ping": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Ping"
+      },
+      "Player": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "team_id"
+        ],
+        "title": "Player"
+      },
+      "Report": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "game": {
+            "type": "string",
+            "enum": [
+              "cs2",
+              "valorant"
+            ],
+            "title": "Game"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelProvenance"
+          },
+          "highlight_threshold": {
+            "$ref": "#/components/schemas/HighlightThreshold"
+          },
+          "teams": {
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/Team"
+              },
+              {
+                "$ref": "#/components/schemas/Team"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Teams"
+          },
+          "players": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Player"
+            },
+            "type": "object",
+            "title": "Players"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/Round"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Rounds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "game",
+          "model",
+          "highlight_threshold",
+          "teams",
+          "players",
+          "rounds"
+        ],
+        "title": "Report"
+      },
+      "ReportEvent": {
+        "properties": {
+          "event_id": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Event Id"
+          },
+          "r_step_idx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "R Step Idx"
+          },
+          "t_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "T Ms"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "victim_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Victim Id"
+          },
+          "actor_side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delta_p": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Delta P"
+          },
+          "wpa": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": -1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wpa"
+          },
+          "delta_p_by_team": {
+            "additionalProperties": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": -1.0
+            },
+            "type": "object",
+            "title": "Delta P By Team"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "r_step_idx",
+          "t_ms",
+          "event_type",
+          "actor_id",
+          "victim_id",
+          "actor_side",
+          "delta_p",
+          "wpa",
+          "delta_p_by_team"
+        ],
+        "title": "ReportEvent"
+      },
+      "Round": {
+        "properties": {
+          "id_round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Id Round"
+          },
+          "attacking_team_id": {
+            "type": "string",
+            "title": "Attacking Team Id"
+          },
+          "attackers_won": {
+            "type": "boolean",
+            "title": "Attackers Won"
+          },
+          "curve": {
+            "items": {
+              "$ref": "#/components/schemas/CurvePoint"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Curve"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ReportEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "highlights": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Highlights"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id_round",
+          "attacking_team_id",
+          "attackers_won",
+          "curve",
+          "events",
+          "highlights"
+        ],
+        "title": "Round"
+      },
+      "Side": {
+        "type": "string",
+        "enum": [
+          "ATTACKERS",
+          "DEFENDERS"
+        ],
+        "title": "Side"
+      },
+      "Team": {
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Team Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "team_id",
+          "name"
+        ],
+        "title": "Team"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

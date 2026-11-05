@@ -15,7 +15,7 @@ Versions and compiler flags are in `package.json` and the tsconfigs. One non-obv
 | install | `npm ci` |
 | lint | `npm run lint` (`eslint . --max-warnings 0`) |
 | build | `npm run build` (`tsc -b && vite build`) |
-| dev | `npm run dev` |
+| dev | `npm run dev` (proxies `/api` to the API server on `127.0.0.1:8000`) |
 
 A change is done when `npm run lint` and `npm run build` both pass. `--max-warnings 0` matters: `exhaustive-deps` is only a warning in the config, and plain `eslint .` exits 0 on warnings.
 
