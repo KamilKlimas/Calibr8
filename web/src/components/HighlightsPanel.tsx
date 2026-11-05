@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ReportEvent, Round } from '../api/report'
 import { formatPoints } from '../format'
+import type { RoundTeams } from '../teams'
 
 type Order = 'impact' | 'time'
 
 type HighlightsPanelProps = {
   round: Round
+  teams: RoundTeams
   threshold: number
 }
 
@@ -19,7 +21,7 @@ function highlightedEvents(round: Round): ReportEvent[] {
   })
 }
 
-export function HighlightsPanel({ round, threshold }: HighlightsPanelProps) {
+export function HighlightsPanel({ round, teams, threshold }: HighlightsPanelProps) {
   const [order, setOrder] = useState<Order>('impact')
 
   const byImpact = highlightedEvents(round)
@@ -44,7 +46,8 @@ export function HighlightsPanel({ round, threshold }: HighlightsPanelProps) {
           {visible.map((event) => (
             <li key={event.event_id}>
               {Math.round(event.t_ms / 1000)} s · {event.event_type}
-              {event.actor_side ? ` · ${event.actor_side}` : ''} · Δp {formatPoints(event.delta_p)}
+              {event.actor_side ? ` · ${teams[event.actor_side].name}` : ''} · Δp for{' '}
+              {teams.ATTACKERS.name} {formatPoints(event.delta_p)}
             </li>
           ))}
         </ol>

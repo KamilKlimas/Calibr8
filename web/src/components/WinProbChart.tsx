@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Legend,
   Line,
   LineChart,
   ReferenceDot,
@@ -10,9 +11,11 @@ import {
 } from 'recharts'
 import type { CurvePoint, ReportEvent, Round } from '../api/report'
 import { formatPoints } from '../format'
+import type { RoundTeams } from '../teams'
 
 type WinProbChartProps = {
   round: Round
+  teams: RoundTeams
 }
 
 type HoveredStep = {
@@ -39,7 +42,7 @@ function probabilityAt(round: Round, event: ReportEvent) {
   return point.p
 }
 
-export function WinProbChart({ round }: WinProbChartProps) {
+export function WinProbChart({ round, teams }: WinProbChartProps) {
   const [hovered, setHovered] = useState<HoveredStep | null>(null)
 
   const hoveredEvents =
@@ -55,10 +58,22 @@ export function WinProbChart({ round }: WinProbChartProps) {
             domain={[0, 'dataMax']}
             tickFormatter={formatSeconds}
           />
-          <YAxis domain={[0, 1]} ticks={PROBABILITY_TICKS} tickFormatter={formatPercent} />
+          <YAxis
+            domain={[0, 1]}
+            ticks={PROBABILITY_TICKS}
+            tickFormatter={formatPercent}
+            label={{
+              value: `P(${teams.ATTACKERS.name} wins)`,
+              angle: -90,
+              position: 'insideLeft',
+              style: { textAnchor: 'middle' },
+            }}
+          />
+          <Legend />
           <ReferenceLine y={0.5} strokeDasharray="4 4" />
           <Line<CurvePoint, number>
             dataKey="p"
+            name={`${teams.ATTACKERS.name} attacking vs ${teams.DEFENDERS.name} defending`}
             type="stepAfter"
             dot={false}
             isAnimationActive={false}
@@ -87,7 +102,8 @@ export function WinProbChart({ round }: WinProbChartProps) {
           {hoveredEvents.map((event) => (
             <p key={event.event_id}>
               {event.event_type}
-              {event.actor_side ? ` · ${event.actor_side}` : ''} · Δp {formatPoints(event.delta_p)}
+              {event.actor_side ? ` · ${teams[event.actor_side].name}` : ''} · Δp for{' '}
+              {teams.ATTACKERS.name} {formatPoints(event.delta_p)}
             </p>
           ))}
         </div>

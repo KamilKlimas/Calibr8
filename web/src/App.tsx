@@ -6,11 +6,13 @@ import { GAME_LABELS } from './games'
 import { RoundList } from './components/RoundList'
 import { WinProbChart } from './components/WinProbChart'
 import { report } from './fixtures/report_cs2_12'
+import { teamsOfRound } from './teams'
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')
   const [selectedRoundId, setSelectedRoundId] = useState<number | null>(null)
   const selectedRound = report.rounds.find((round) => round.id_round === selectedRoundId)
+  const selectedTeams = selectedRound ? teamsOfRound(report.teams, selectedRound) : null
 
   return (
     <>
@@ -24,13 +26,17 @@ function App() {
           selectedRoundId={selectedRoundId}
           onSelect={setSelectedRoundId}
         />
-        {selectedRound ? (
+        {selectedRound && selectedTeams ? (
           <section>
-            <h2>Round {selectedRound.id_round}</h2>
-            <WinProbChart key={selectedRound.id_round} round={selectedRound} />
+            <h2>
+              Round {selectedRound.id_round}: {selectedTeams.ATTACKERS.name} attack,{' '}
+              {selectedTeams.DEFENDERS.name} defend
+            </h2>
+            <WinProbChart key={selectedRound.id_round} round={selectedRound} teams={selectedTeams} />
             <HighlightsPanel
               key={selectedRound.id_round}
               round={selectedRound}
+              teams={selectedTeams}
               threshold={report.highlight_threshold.value}
             />
           </section>
