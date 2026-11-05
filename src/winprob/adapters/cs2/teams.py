@@ -47,7 +47,9 @@ def assign_teams(
         members[dfn] |= defenders
         attacking_team[id_round] = att
 
-    player_team = {p: team for team, players in members.items() for p in players}
+    player_team = {
+        p: team for team, players in members.items() for p in sorted(players)
+    }
     return attacking_team, player_team
 
 

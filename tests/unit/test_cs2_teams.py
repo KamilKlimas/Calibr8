@@ -96,6 +96,15 @@ def test_player_without_a_name_is_shown_by_id():
     assert metadata.players["p6"].team_id == "B"
 
 
+def test_players_are_listed_by_team_then_id_whatever_the_set_order():
+    team_a = {f"a{i}" for i in range(9, 4, -1)}
+    team_b = {f"b{i}" for i in range(9, 4, -1)}
+
+    metadata = build_game_metadata([(1, sides(team_a, team_b))], {}, {})
+
+    assert list(metadata.players) == sorted(team_a) + sorted(team_b)
+
+
 def test_metadata_keeps_every_round_with_its_attacker_and_full_roster():
     metadata = build_game_metadata([(1, FIRST_HALF), (14, SECOND_HALF)], {}, CLANS)
 
