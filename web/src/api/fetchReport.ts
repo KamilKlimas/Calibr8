@@ -10,12 +10,8 @@ export class ReportRequestFailed extends Error {
   }
 }
 
-export async function fetchReport(
-  game: GameName,
-  gameId: number,
-  signal: AbortSignal,
-): Promise<Report> {
-  const response = await fetch(`/api/games/${game}/${gameId}/report`, { signal })
+export async function fetchReport(game: GameName, gameId: number): Promise<Report> {
+  const response = await fetch(`/api/games/${game}/${gameId}/report`)
   if (!response.ok) {
     throw new ReportRequestFailed(response.status)
   }

@@ -11,10 +11,11 @@ The rules (logic only in the backend, derived state, keys, purity, network types
 
 - Target: zero `useEffect` in the codebase. Before adding `useState`, check whether the value can be computed during render.
 
-## Server state (planned: F4, G8, G9)
+## Server state (reads exist since F4; G8, G9 planned)
 
-- TanStack Query: `useQuery` for reads, `useMutation` for the upload (G8), `refetchInterval` as a function for job polling (G9).
-- The only hand-written `useEffect` fetch is one deliberate F4 exercise that shows the response race. Remove it afterwards.
+- TanStack Query: `useQuery` for reads (exists: `useReport`), `useMutation` for the upload (G8), `refetchInterval` as a function for job polling (G9).
+- Do not pass the query's `signal` to `fetch` for a request the server finishes anyway: the report endpoint is a plain `def`, so aborting saves the server nothing and throws away a result the cache could keep.
+- The hand-written `useEffect` fetch of F4a was a deliberate exercise in the response race and is gone. Do not bring it back.
 
 ## Chart (planned: C3, E1–E3)
 

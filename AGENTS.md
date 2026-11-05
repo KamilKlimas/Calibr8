@@ -13,9 +13,9 @@ WinProb is a win-probability and impact-attribution (WPA, Win Probability Added)
 
 ## Exists vs planned
 
-Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the OpenAPI export to `web/openapi.json`) and a `web/` app under construction (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, strict lint, CI). Progress is in `docs/plan.md`.
+Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the OpenAPI export to `web/openapi.json`) and a `web/` app under construction (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, strict lint, CI). Progress is in `docs/plan.md`.
 
-Planned for Phase 6, does not exist yet: the job endpoints of `api/`, Docker images and `compose.yaml`, and TanStack Query. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
+Planned for Phase 6, does not exist yet: the job endpoints of `api/`, and Docker images and `compose.yaml`. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
 
 ## Repository map
 

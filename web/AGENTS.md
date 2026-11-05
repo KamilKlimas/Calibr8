@@ -31,7 +31,7 @@ Windows: stop every node process, including `npm run dev`, before `npm ci`. Othe
 
 - The frontend only displays. The backend computes every number: probabilities, `delta_p`, the threshold, calibration in percentage points. Domain logic in TypeScript is an architecture bug.
 - Compute derived state during render. Never store it in `useState` and sync it with `useEffect`.
-- Server state is a different kind of state. It will be handled by TanStack Query (planned), not by hand-rolled `useState` and `useEffect`.
+- Server state is a different kind of state. It goes through TanStack Query (`src/api/useReport.ts`, client defaults in `src/api/queryClient.ts`), never through hand-rolled `useState` and `useEffect`. A query key holds everything the request depends on.
 - Keys come from stable ids (`event_id`, `id_round`), never from the index. Reset a panel's state with `key`.
 - Never mutate state or report data; sort and filter copies. The file input is uncontrolled. Hook order and component structure are checked by `npm run lint` (react-hooks 7).
 - No `any` and no `as` on network data, because TypeScript cannot see what arrives over the network.
