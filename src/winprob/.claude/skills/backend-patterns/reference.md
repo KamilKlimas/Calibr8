@@ -143,13 +143,16 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 - `END_AGREEMENT_FLOOR = 0.80`. Real games score well above it, while a flipped attackers frame would score near zero.
 
-## Planned HTTP API contract (Phase 6, does not exist)
+## HTTP API contract (Phase 6)
+
+The app structure exists. The endpoints, the job model and everything after them are planned.
 
 ### App structure
 
 - `src/winprob/api/app.py` holds the app factory and a router prefixed `/api`, with `/api/ping`.
-- A `lifespan` hook loads artifacts, corpora, the router and serving stats once at startup, and fails loud if artifacts are missing.
-- Server dependencies go in a separate dependency group.
+- `create_app(load, games)` takes the loader and the registry, so tests run on a fake loader; uvicorn runs it with `--factory`.
+- A `lifespan` hook calls `load_game` once per game in `GAMES` before the first request: it reads the corpus, then keeps the `FoldRouter` and `ServingStats` in `app.state.games`. Any loading error stops startup.
+- Server dependencies are the `api` extra (`fastapi`, `uvicorn`); the `dev` group includes `winprob[api]` and `httpx2` for `TestClient`.
 
 ### Endpoints
 

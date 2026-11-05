@@ -9,7 +9,7 @@ adapters/cs2/       (.dem demos)   ──┐
 adapters/valorant/  (match JSON)   ──┴──►  core/  canonical schema · ports · objective clock · attribution
                                                ▲
                                                │ depends on
-                 corpus.py · eval/ · seq/ · report/ · cli/ · api/ (planned)
+                 corpus.py · eval/ · seq/ · report/ · cli/ · api/
 ```
 
 Adapters know the game; the core does not. Consumers depend on the core and reach adapters only through a registry of games.

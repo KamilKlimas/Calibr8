@@ -1,6 +1,6 @@
 ---
 name: backend-patterns
-description: Use before changing code in src/winprob/: CS2 or Valorant adapters, the canonical schema, corpus building, seq/ (model, calibration, artifacts, inference), report/, the CLI, or the planned api/. Pre-change checklist plus pointers to known domain pitfalls.
+description: Use before changing code in src/winprob/: CS2 or Valorant adapters, the canonical schema, corpus building, seq/ (model, calibration, artifacts, inference), report/, the CLI, or api/. Pre-change checklist plus pointers to known domain pitfalls.
 ---
 
 # Backend patterns
@@ -37,4 +37,4 @@ Read [reference.md](reference.md) when touching:
 - `seq/`: "Artifacts and inference"
 - `core/attribution.py`: "Attribution invariants"
 - `report/`: "Report invariants"
-- the planned `api/`: "Planned HTTP API contract"
+- `api/`: "HTTP API contract"

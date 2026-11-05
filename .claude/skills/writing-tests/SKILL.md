@@ -1,6 +1,6 @@
 ---
 name: writing-tests
-description: Use when writing, changing or reviewing tests in tests/ (unit, integration, golden, or the planned API tests). Layout, house test style, shared helpers and golden-reference rules.
+description: Use when writing, changing or reviewing tests in tests/ (unit, integration, golden, or API tests). Layout, house test style, shared helpers and golden-reference rules.
 paths:
   - "tests/**"
 ---
@@ -53,10 +53,11 @@ paths:
 - The test never creates or updates references. If a reference is missing, the test fails with instructions to run the probe manually.
 - Regeneration happens only after the owner decides the output change is intended (rule "Golden tests stay byte-identical"). The owner runs `make golden`; the agent's settings deny it. Then record the new source commit in `tests/golden/README.md`: a golden without known provenance is a snapshot, not a baseline.
 
-## Planned: API tests (Phase 6)
+## API tests
 
-- Use FastAPI's `TestClient` in plain pytest.
-- Cover job status transitions, 404 for an unknown id, 413 for an oversized file, and `InputRejected` becoming `failed` with a reason.
+- Use FastAPI's `TestClient` in plain pytest, as a context manager (`with TestClient(app) as client`), because only then does `lifespan` run.
+- Build the app with `create_app(fake_loader, games)`, never with real artifacts (`tests/unit/test_api_app.py`).
+- Planned with the job endpoints: cover job status transitions, 404 for an unknown id, 413 for an oversized file, and `InputRejected` becoming `failed` with a reason.
 - Replace the pipeline with a fast fake. Never parse a real demo in API tests.
 
 ## Before you report

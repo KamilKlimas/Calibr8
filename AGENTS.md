@@ -13,9 +13,9 @@ WinProb is a win-probability and impact-attribution (WPA, Win Probability Added)
 
 ## Exists vs planned
 
-Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI) and a `web/` app under construction (Vite + React + TypeScript, strict lint, CI; progress in `docs/plan.md`).
+Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once) and a `web/` app under construction (Vite + React + TypeScript, Recharts, strict lint, CI). Progress is in `docs/plan.md`.
 
-Planned for Phase 6, does not exist yet: the HTTP layer `src/winprob/api/` (FastAPI), Docker images and `compose.yaml`, Recharts, TanStack Query, and TypeScript types generated from OpenAPI. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
+Planned for Phase 6, does not exist yet: the report and job endpoints of `api/`, Docker images and `compose.yaml`, TanStack Query, and TypeScript types generated from OpenAPI. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
 
 ## Repository map
 
@@ -28,11 +28,12 @@ src/winprob/
   eval/               splits, metrics, calibration plots, baseline, XGBoost
   seq/                LSTM, dataset, training, temperature calibration, artifacts, inference, transfer
   report/             report contract, fold routing, report assembly, serving stats, sanity check
-  cli/                the `winprob` command and the game registry `GAMES`
+  cli/                the `winprob` command
+  games.py            game registry `GAMES`: defaults, adapter and manifest entries per game
   errors.py           error hierarchy
   paths.py            every path, overridable by WINPROB_* environment variables
   manifest.py         CS2 manifest handling
-  api/                PLANNED, does not exist
+  api/                FastAPI app: factory, /api router, startup loading (Phase 6, in progress)
 tests/
   unit/               no external data; the only tests CI runs
   integration/        need local demos and parquets; skip without them
@@ -67,6 +68,7 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | train | `uv run winprob train` | 5 LSTM folds + calibration + baseline |
 | OOF evaluation | `uv run winprob evaluate-oof` | metrics from saved artifacts |
 | JSON report | `uv run winprob export-report --game cs2 --game-id 12` | corpus game, out-of-fold routing |
+| API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them |
 
 ## Definition of done
 
@@ -109,7 +111,7 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
 12. **Measure before filtering.** Measure the phenomenon on the full corpus, filter the cause and not the symptom, and record the measurement in `docs/DECISIONS.md`, because a guard never run on full data is an untested hypothesis.
 13. **Golden tests stay byte-identical.** A CS2 adapter change must leave `parse_demo` output identical to `tests/golden/`. Only the owner can decide that an output change is intended; the regeneration procedure is in the `writing-tests` skill.
 14. **Game specifics stay in adapters** (T/CT, ticks, Valorant revives, side switches), because `core/` must stay game-agnostic.
-15. **The report layer assembles; it does not compute.** Serving reuses the training and evaluation functions to avoid training-serving skew, so new numeric logic goes into `core/` or `seq/`, never into `report/` or the planned `api/`.
+15. **The report layer assembles; it does not compute.** Serving reuses the training and evaluation functions to avoid training-serving skew, so new numeric logic goes into `core/` or `seq/`, never into `report/` or `api/`.
 16. **The backend computes every number the UI shows**, including calibration gaps in percentage points. The frontend only displays.
 17. **Record knowledge the code cannot show in `docs/DECISIONS.md`**, not in code comments.
 

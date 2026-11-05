@@ -1,11 +1,11 @@
 # src/winprob/AGENTS.md
 
-Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/` or the CLI, or building the planned `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the planned HTTP API; they are not repeated here.
+Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/` or the CLI, or `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the HTTP API, partly planned; they are not repeated here.
 
 ## Dependency direction
 
 ```
-adapters -> core <- corpus, eval, seq, report, cli (and the planned api)
+adapters -> core <- corpus, eval, seq, report, cli, api
 ```
 
 - `core/` never imports adapters, `seq/`, `eval/`, `report/`, `cli/` or `torch`. From the project, `core/attribution.py` imports only `core/events`.
@@ -69,7 +69,7 @@ WinprobError
 
 ## Code patterns
 
-- New contract models (report, metadata, planned API models) use `ConfigDict(extra="forbid", frozen=True)`, plus `allow_inf_nan=False` when they carry floats from pandas. Sets inside frozen models are `frozenset`.
+- New contract models (report, metadata, API models) use `ConfigDict(extra="forbid", frozen=True)`, plus `allow_inf_nan=False` when they carry floats from pandas. Sets inside frozen models are `frozenset`.
 - Internal value objects use `@dataclass(frozen=True)`.
 - Module constants are UPPER_CASE. A constant with a non-obvious reason gets a one-sentence docstring below it (`FIXED_FOLD`, `END_AGREEMENT_FLOOR`, `BALANCE_TOLERANCE`).
 - Library code logs through `logging.getLogger(__name__)`, never `print`; the CLI may print summaries. Adapter log lines carry `[M:{match_id} G:{game_id}]`.
@@ -78,11 +78,11 @@ WinprobError
 
 ## CLI and games
 
-- `GAMES` in `cli/app.py` maps each game to its `GameDefaults` (manifest, sources, parquet paths, models dir, log name).
+- `GAMES` in `games.py` maps each game to its `GameDefaults` (manifest, sources, parquet paths, models dir, log name); `game_adapter` and `manifest_entries` give its adapter and manifest entries. The CLI and the API both use it, and it imports adapters lazily.
 - Adding a game:
   1. Create `adapters/<game>/` with a class satisfying `MatchAdapter.parse(...) -> ParsedGame`.
   2. Emit only canonical snapshots, events and metadata in the attackers/defenders frame, with `id_round` equal to the scoreboard round number. Reject rounds that do not count.
   3. Make every input rejection a named `InputRejected` subclass.
-  4. Add a `GAMES` entry, a manifest and a models directory.
+  4. Add the name to `GameName` in `report/schema.py`, a `GAMES` entry with its branches in `game_adapter` and `manifest_entries`, a manifest and a models directory.
   5. Train its own in-domain artifacts, because a zero-shot model has no measured calibration on another game.
   6. Write a `docs/DECISIONS.md` entry: data source, contract, filter measurements.
