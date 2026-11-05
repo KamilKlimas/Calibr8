@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { GameName } from './api/report'
 import { GameSwitch } from './components/GameSwitch'
+import { HighlightsPanel } from './components/HighlightsPanel'
 import { GAME_LABELS } from './games'
 import { RoundList } from './components/RoundList'
 import { WinProbChart } from './components/WinProbChart'
@@ -27,6 +28,11 @@ function App() {
           <section>
             <h2>Round {selectedRound.id_round}</h2>
             <WinProbChart curve={selectedRound.curve} />
+            <HighlightsPanel
+              key={selectedRound.id_round}
+              round={selectedRound}
+              threshold={report.highlight_threshold.value}
+            />
           </section>
         ) : (
           <p>Select a round.</p>
