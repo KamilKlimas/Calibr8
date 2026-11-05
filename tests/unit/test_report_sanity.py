@@ -1,6 +1,12 @@
 import pytest
 
-from winprob.report.sanity import END_AGREEMENT_FLOOR, end_agreement
+from winprob.errors import EngineError
+from winprob.report.sanity import (
+    END_AGREEMENT_FLOOR,
+    ImplausibleReport,
+    check_end_agreement,
+    end_agreement,
+)
 from winprob.report.schema import Report
 
 
@@ -64,3 +70,17 @@ def test_a_flipped_attacker_frame_falls_far_below_the_floor():
     flipped = report_with([(0.95, False), (0.02, True), (0.9, False)])
 
     assert end_agreement(flipped) < END_AGREEMENT_FLOOR
+
+
+def test_a_report_below_the_floor_is_an_engine_error():
+    flipped = report_with([(0.95, False), (0.02, True), (0.9, False)])
+
+    with pytest.raises(ImplausibleReport, match="0% of rounds"):
+        check_end_agreement(flipped)
+    assert issubclass(ImplausibleReport, EngineError)
+
+
+def test_a_report_exactly_at_the_floor_passes():
+    endings = [(0.9, True)] * 4 + [(0.9, False)]
+
+    assert check_end_agreement(report_with(endings)) == pytest.approx(0.8)
