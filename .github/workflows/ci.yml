@@ -49,6 +49,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check that the API types match openapi.json
+        run: npm run gen:api && git diff --exit-code -- src/api/generated
+
       - name: Lint
         run: npm run lint
 

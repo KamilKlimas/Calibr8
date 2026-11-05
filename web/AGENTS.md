@@ -16,6 +16,7 @@ Versions and compiler flags are in `package.json` and the tsconfigs. One non-obv
 | lint | `npm run lint` (`eslint . --max-warnings 0`) |
 | build | `npm run build` (`tsc -b && vite build`) |
 | dev | `npm run dev` (proxies `/api` to the API server on `127.0.0.1:8000`) |
+| API types | `npm run gen:api` (regenerates `src/api/generated/` from `openapi.json`; CI fails while they differ) |
 
 A change is done when `npm run lint` and `npm run build` both pass. `--max-warnings 0` matters: `exhaustive-deps` is only a warning in the config, and plain `eslint .` exits 0 on warnings.
 
@@ -46,5 +47,6 @@ Windows: stop every node process, including `npm run dev`, before `npm ci`. Othe
 - The report JSON comes from the backend. `src/winprob/report/schema.py` is the source of truth, and the fields are described in `docs/spec.md`.
 - One game per report. `p` and `delta_p` are P(attackers win); `p_by_team` and `delta_p_by_team` give the same numbers for each team, computed by the backend. Show the team frame and never compute `1 - p` in TypeScript. `attacking_team_id` on each round says which role a team plays.
 - Types:
-  - Now (C1, temporary): hand-written TS types that mirror `report/schema.py` field for field.
-  - Later (F3): generated from OpenAPI, so that renaming a pydantic field breaks `npm run build`. The generator is not chosen yet; do not pick one without the owner.
+  - Generated from OpenAPI by `@hey-api/openapi-ts` (pinned exactly) into `src/api/generated/`. Never edit them by hand. The chain is `report/schema.py` -> `uv run python -m winprob.api.openapi` -> `openapi.json` -> `npm run gen:api` -> `src/api/generated/`. A Python unit test fails while `openapi.json` is stale, and CI fails while the generated files are.
+  - Import types from `src/api/report.ts`, which wraps the generated ones in `DeepReadonly`, because the generator does not emit `readonly`.
+  - The `overrides` entry for `js-yaml` under `@hey-api/json-schema-ref-parser` patches a security advisory. Remove it once a stable generator release drops that exact pin.
