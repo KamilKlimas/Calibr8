@@ -51,7 +51,7 @@ export function WinProbChart({ round, teams }: WinProbChartProps) {
   return (
     <div className="win-prob-chart">
       <ResponsiveContainer width="100%" height={300}>
-        <LineChart<CurvePoint> data={round.curve}>
+        <LineChart<CurvePoint> data={round.curve} accessibilityLayer={false}>
           <XAxis<CurvePoint, number>
             dataKey="t_ms"
             type="number"
