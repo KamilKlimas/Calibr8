@@ -44,7 +44,7 @@ Windows: stop every node process, including `npm run dev`, before `npm ci`. Othe
 ## Data contract
 
 - The report JSON comes from the backend. `src/winprob/report/schema.py` is the source of truth, and the fields are described in `docs/spec.md`.
-- One game per report. Every probability is P(attackers win). `attacking_team_id` on each round bridges the model's role frame and the user's team frame.
+- One game per report. `p` and `delta_p` are P(attackers win); `p_by_team` and `delta_p_by_team` give the same numbers for each team, computed by the backend. Show the team frame and never compute `1 - p` in TypeScript. `attacking_team_id` on each round says which role a team plays.
 - Types:
   - Now (C1, temporary): hand-written TS types that mirror `report/schema.py` field for field.
   - Later (F3): generated from OpenAPI, so that renaming a pydantic field breaks `npm run build`. The generator is not chosen yet; do not pick one without the owner.

@@ -1,4 +1,4 @@
-import type { Report, Round, Side, Team } from './api/report'
+import type { Report, Round, Side, Team, TeamFrame } from './api/report'
 
 export type RoundTeams = Readonly<Record<Side, Team>>
 
@@ -11,4 +11,12 @@ export function teamsOfRound(teams: Report['teams'], round: Round): RoundTeams {
     )
   }
   return { ATTACKERS: attackers, DEFENDERS: defenders }
+}
+
+export function valueFor(frame: TeamFrame, team: Team): number {
+  const value = frame[team.team_id]
+  if (value === undefined) {
+    throw new Error(`The report gives no value for team ${team.team_id}.`)
+  }
+  return value
 }

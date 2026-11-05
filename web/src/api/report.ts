@@ -25,6 +25,8 @@ export type HighlightThreshold = {
   readonly quantile: number
 }
 
+export type TeamFrame = { readonly [teamId: string]: number }
+
 export type Team = {
   readonly team_id: string
   readonly name: string
@@ -39,6 +41,7 @@ export type CurvePoint = {
   readonly r_step_idx: number
   readonly t_ms: number
   readonly p: number
+  readonly p_by_team: TeamFrame
 }
 
 export type ReportEvent = {
@@ -51,6 +54,7 @@ export type ReportEvent = {
   readonly actor_side: Side | null
   readonly delta_p: number
   readonly wpa: number | null
+  readonly delta_p_by_team: TeamFrame
 }
 
 export type Round = {

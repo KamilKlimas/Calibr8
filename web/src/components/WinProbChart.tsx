@@ -9,13 +9,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { CurvePoint, ReportEvent, Round } from '../api/report'
+import type { CurvePoint, ReportEvent, Round, Team } from '../api/report'
 import { formatPoints } from '../format'
-import type { RoundTeams } from '../teams'
+import { valueFor, type RoundTeams } from '../teams'
 
 type WinProbChartProps = {
   round: Round
   teams: RoundTeams
+  perspective: Team
 }
 
 type HoveredStep = {
@@ -34,15 +35,16 @@ function formatPercent(p: number) {
   return `${Math.round(p * 100)}%`
 }
 
-function probabilityAt(round: Round, event: ReportEvent) {
+function pointOf(round: Round, event: ReportEvent) {
   const point = round.curve.find((candidate) => candidate.r_step_idx === event.r_step_idx)
   if (point === undefined) {
     throw new Error(`Event ${event.event_id} points to a step outside round ${round.id_round}.`)
   }
-  return point.p
+  return point
 }
 
-export function WinProbChart({ round, teams }: WinProbChartProps) {
+export function WinProbChart({ round, teams, perspective }: WinProbChartProps) {
+  const role = perspective.team_id === round.attacking_team_id ? 'attacking' : 'defending'
   const [hovered, setHovered] = useState<HoveredStep | null>(null)
 
   const hoveredEvents =
@@ -63,7 +65,7 @@ export function WinProbChart({ round, teams }: WinProbChartProps) {
             ticks={PROBABILITY_TICKS}
             tickFormatter={formatPercent}
             label={{
-              value: `P(${teams.ATTACKERS.name} wins)`,
+              value: `P(${perspective.name} wins)`,
               angle: -90,
               position: 'insideLeft',
               style: { textAnchor: 'middle' },
@@ -72,8 +74,8 @@ export function WinProbChart({ round, teams }: WinProbChartProps) {
           <Legend />
           <ReferenceLine y={0.5} strokeDasharray="4 4" />
           <Line<CurvePoint, number>
-            dataKey="p"
-            name={`${teams.ATTACKERS.name} attacking vs ${teams.DEFENDERS.name} defending`}
+            dataKey={(point: CurvePoint) => valueFor(point.p_by_team, perspective)}
+            name={`${perspective.name}, ${role} this round`}
             type="stepAfter"
             dot={false}
             isAnimationActive={false}
@@ -82,7 +84,7 @@ export function WinProbChart({ round, teams }: WinProbChartProps) {
             <ReferenceDot
               key={event.event_id}
               x={event.t_ms}
-              y={probabilityAt(round, event)}
+              y={valueFor(pointOf(round, event).p_by_team, perspective)}
               r={round.highlights.includes(event.event_id) ? 6 : 4}
               className={
                 round.highlights.includes(event.event_id) ? 'event-dot highlighted' : 'event-dot'
@@ -103,7 +105,7 @@ export function WinProbChart({ round, teams }: WinProbChartProps) {
             <p key={event.event_id}>
               {event.event_type}
               {event.actor_side ? ` · ${teams[event.actor_side].name}` : ''} · Δp for{' '}
-              {teams.ATTACKERS.name} {formatPoints(event.delta_p)}
+              {perspective.name} {formatPoints(valueFor(event.delta_p_by_team, perspective))}
             </p>
           ))}
         </div>
