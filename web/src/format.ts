@@ -1,0 +1,4 @@
+export function formatPoints(p: number) {
+  const points = (p * 100).toFixed(1)
+  return p > 0 ? `+${points} pp` : `${points} pp`
+}

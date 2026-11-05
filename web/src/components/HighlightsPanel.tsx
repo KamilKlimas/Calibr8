@@ -1,16 +1,12 @@
 import { useState } from 'react'
 import type { ReportEvent, Round } from '../api/report'
+import { formatPoints } from '../format'
 
 type Order = 'impact' | 'time'
 
 type HighlightsPanelProps = {
   round: Round
   threshold: number
-}
-
-function formatPoints(p: number) {
-  const points = (p * 100).toFixed(1)
-  return p > 0 ? `+${points} pp` : `${points} pp`
 }
 
 function highlightedEvents(round: Round): ReportEvent[] {

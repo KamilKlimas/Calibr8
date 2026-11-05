@@ -27,7 +27,7 @@ function App() {
         {selectedRound ? (
           <section>
             <h2>Round {selectedRound.id_round}</h2>
-            <WinProbChart curve={selectedRound.curve} />
+            <WinProbChart key={selectedRound.id_round} round={selectedRound} />
             <HighlightsPanel
               key={selectedRound.id_round}
               round={selectedRound}

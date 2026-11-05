@@ -18,3 +18,30 @@ body {
 .round-list [aria-pressed='true'] {
   font-weight: bold;
 }
+
+.win-prob-chart {
+  position: relative;
+}
+
+.event-dot {
+  fill: Canvas;
+  stroke: CanvasText;
+}
+
+.event-dot.highlighted {
+  fill: CanvasText;
+}
+
+.event-tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  padding: 0.25rem 0.5rem;
+  border: 1px solid CanvasText;
+  background: Canvas;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.event-tooltip p {
+  margin: 0;
+}
