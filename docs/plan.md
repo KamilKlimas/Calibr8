@@ -27,7 +27,7 @@
 Done when clicking a round changes the curve, with zero `useEffect`.
 
 ### Stage D
-- [ ] D1 state inventory, game switch (label only)
+- [x] D1 state inventory, game switch (label only)
 - [ ] D2 `HighlightsPanel`
 
 ### Stage E: honest presentation
