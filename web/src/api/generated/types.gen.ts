@@ -55,9 +55,77 @@ export type CurvePoint = {
 };
 
 /**
+ * DoneJob
+ */
+export type DoneJob = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Game
+     */
+    game: 'cs2' | 'valorant';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Status
+     */
+    status: 'done';
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string;
+};
+
+/**
  * EventType
  */
 export type EventType = 'PLANT' | 'DEFUSE' | 'EXPLODE' | 'KILL' | 'DEATH_NO_ACTOR';
+
+/**
+ * FailedJob
+ */
+export type FailedJob = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Game
+     */
+    game: 'cs2' | 'valorant';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Status
+     */
+    status: 'failed';
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string;
+    /**
+     * Kind
+     */
+    kind: 'input_rejected' | 'upstream_unavailable' | 'internal';
+    /**
+     * Reason
+     */
+    reason: string;
+};
 
 /**
  * HTTPValidationError
@@ -254,6 +322,32 @@ export type Round = {
 };
 
 /**
+ * RunningJob
+ */
+export type RunningJob = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Game
+     */
+    game: 'cs2' | 'valorant';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Status
+     */
+    status: 'running';
+    /**
+     * Started At
+     */
+    started_at: string;
+};
+
+/**
  * Side
  */
 export type Side = 'ATTACKERS' | 'DEFENDERS';
@@ -372,3 +466,81 @@ export type SubmitCs2JobApiJobsCs2PostResponses = {
 };
 
 export type SubmitCs2JobApiJobsCs2PostResponse = SubmitCs2JobApiJobsCs2PostResponses[keyof SubmitCs2JobApiJobsCs2PostResponses];
+
+export type GetJobApiJobsJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}';
+};
+
+export type GetJobApiJobsJobIdGetErrors = {
+    /**
+     * The job does not exist or has expired.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobApiJobsJobIdGetError = GetJobApiJobsJobIdGetErrors[keyof GetJobApiJobsJobIdGetErrors];
+
+export type GetJobApiJobsJobIdGetResponses = {
+    /**
+     * Response Get Job Api Jobs  Job Id  Get
+     *
+     * Successful Response
+     */
+    200: ({
+        status: 'pending';
+    } & PendingJob) | ({
+        status: 'running';
+    } & RunningJob) | ({
+        status: 'done';
+    } & DoneJob) | ({
+        status: 'failed';
+    } & FailedJob);
+};
+
+export type GetJobApiJobsJobIdGetResponse = GetJobApiJobsJobIdGetResponses[keyof GetJobApiJobsJobIdGetResponses];
+
+export type GetJobReportApiJobsJobIdReportGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/report';
+};
+
+export type GetJobReportApiJobsJobIdReportGetErrors = {
+    /**
+     * The job has no report.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobReportApiJobsJobIdReportGetError = GetJobReportApiJobsJobIdReportGetErrors[keyof GetJobReportApiJobsJobIdReportGetErrors];
+
+export type GetJobReportApiJobsJobIdReportGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Report;
+};
+
+export type GetJobReportApiJobsJobIdReportGetResponse = GetJobReportApiJobsJobIdReportGetResponses[keyof GetJobReportApiJobsJobIdReportGetResponses];

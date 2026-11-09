@@ -106,6 +106,113 @@
           }
         }
       }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "summary": "Get Job",
+        "operationId": "get_job_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PendingJob"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunningJob"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DoneJob"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailedJob"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "pending": "#/components/schemas/PendingJob",
+                      "running": "#/components/schemas/RunningJob",
+                      "done": "#/components/schemas/DoneJob",
+                      "failed": "#/components/schemas/FailedJob"
+                    }
+                  },
+                  "title": "Response Get Job Api Jobs  Job Id  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The job does not exist or has expired."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}/report": {
+      "get": {
+        "summary": "Get Job Report",
+        "operationId": "get_job_report_api_jobs__job_id__report_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The job has no report."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -189,6 +296,54 @@
         ],
         "title": "CurvePoint"
       },
+      "DoneJob": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "game": {
+            "type": "string",
+            "enum": [
+              "cs2",
+              "valorant"
+            ],
+            "title": "Game"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "const": "done",
+            "title": "Status",
+            "default": "done"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "game",
+          "created_at",
+          "status",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "DoneJob"
+      },
       "EventType": {
         "type": "string",
         "enum": [
@@ -199,6 +354,70 @@
           "DEATH_NO_ACTOR"
         ],
         "title": "EventType"
+      },
+      "FailedJob": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "game": {
+            "type": "string",
+            "enum": [
+              "cs2",
+              "valorant"
+            ],
+            "title": "Game"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "const": "failed",
+            "title": "Status",
+            "default": "failed"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "input_rejected",
+              "upstream_unavailable",
+              "internal"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "game",
+          "created_at",
+          "status",
+          "started_at",
+          "finished_at",
+          "kind",
+          "reason"
+        ],
+        "title": "FailedJob"
       },
       "HTTPValidationError": {
         "properties": {
@@ -552,6 +771,48 @@
           "highlights"
         ],
         "title": "Round"
+      },
+      "RunningJob": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "game": {
+            "type": "string",
+            "enum": [
+              "cs2",
+              "valorant"
+            ],
+            "title": "Game"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "const": "running",
+            "title": "Status",
+            "default": "running"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "game",
+          "created_at",
+          "status",
+          "started_at"
+        ],
+        "title": "RunningJob"
       },
       "Side": {
         "type": "string",

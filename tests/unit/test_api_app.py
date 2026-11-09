@@ -2,7 +2,7 @@ import hashlib
 import time
 from dataclasses import replace
 from pathlib import Path
-from threading import current_thread
+from threading import Event, current_thread
 
 import numpy as np
 import pytest
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from tests.support.canonical import metadata_for, snapshot
 from winprob.api.app import GameServing, create_app
 from winprob.api.jobs import DoneJob, FailedJob
-from winprob.api.runner import JOB_THREAD_PREFIX
+from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
 from winprob.errors import ArtifactError, InputRejected
@@ -354,6 +354,166 @@ def test_client_filename_cannot_choose_where_an_upload_is_saved(tmp_path):
 
     assert [p.name for p in tmp_path.iterdir()] == ["uploads"]
     assert [p.suffix for p in uploads.iterdir()] == [".dem"]
+
+
+class BlockingAdapter(FakeAdapter):
+    def __init__(self) -> None:
+        super().__init__()
+        self.started = Event()
+        self.release = Event()
+
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        self.started.set()
+        assert self.release.wait(5)
+        return super().parse(source, match_id, game_id)
+
+
+class CrashingAdapter(FakeAdapter):
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        raise RuntimeError("secret server path")
+
+
+def submit_and_finish(client: TestClient) -> str:
+    job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+    finished_job(client.app, job_id)
+    return job_id
+
+
+def test_status_of_a_job_still_waiting_for_a_worker_is_pending(tmp_path):
+    adapter = BlockingAdapter()
+
+    with TestClient(upload_app(adapter, tmp_path)) as client:
+        try:
+            for _ in range(MAX_CONCURRENT_PARSES):
+                client.post("/api/jobs/cs2", content=b"demo")
+            job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+            response = client.get(f"/api/jobs/{job_id}")
+        finally:
+            adapter.release.set()
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "pending"
+
+
+def test_status_of_a_job_being_parsed_is_running(tmp_path):
+    adapter = BlockingAdapter()
+
+    with TestClient(upload_app(adapter, tmp_path)) as client:
+        try:
+            job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+            assert adapter.started.wait(5)
+            response = client.get(f"/api/jobs/{job_id}")
+        finally:
+            adapter.release.set()
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "running"
+
+
+def test_report_of_a_job_still_running_is_not_found(tmp_path):
+    adapter = BlockingAdapter()
+
+    with TestClient(upload_app(adapter, tmp_path)) as client:
+        try:
+            job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+            assert adapter.started.wait(5)
+            response = client.get(f"/api/jobs/{job_id}/report")
+        finally:
+            adapter.release.set()
+
+    assert response.status_code == 404
+
+
+def test_status_of_a_finished_job_is_done_and_does_not_carry_the_report(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        job_id = submit_and_finish(client)
+        response = client.get(f"/api/jobs/{job_id}")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"
+    assert set(response.json()) == {
+        "job_id",
+        "game",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "status",
+    }
+
+
+def test_report_of_a_finished_upload_comes_from_the_fixed_fold(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        job_id = submit_and_finish(client)
+        response = client.get(f"/api/jobs/{job_id}/report")
+
+    assert response.status_code == 200
+    report = Report.model_validate_json(response.content)
+    assert report.game == "cs2"
+    assert report.model.fold == FIXED_FOLD
+    assert report.model.routing == "fixed_fold"
+    assert [r.id_round for r in report.rounds] == [1, 2]
+
+
+def test_status_of_a_rejected_demo_is_a_successful_request_naming_the_reason(tmp_path):
+    with TestClient(upload_app(RejectingAdapter(), tmp_path)) as client:
+        job_id = submit_and_finish(client)
+        response = client.get(f"/api/jobs/{job_id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["status"], body["kind"]) == ("failed", "input_rejected")
+    assert body["reason"] == "Not a demo."
+
+
+def test_status_of_a_crashed_job_does_not_expose_the_exception(tmp_path):
+    with TestClient(upload_app(CrashingAdapter(), tmp_path)) as client:
+        job_id = submit_and_finish(client)
+        response = client.get(f"/api/jobs/{job_id}")
+
+    assert response.status_code == 200
+    assert response.json()["kind"] == "internal"
+    assert "secret" not in response.text
+
+
+def test_report_of_a_failed_job_is_not_found(tmp_path):
+    with TestClient(upload_app(RejectingAdapter(), tmp_path)) as client:
+        job_id = submit_and_finish(client)
+        response = client.get(f"/api/jobs/{job_id}/report")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/api/jobs/nope", "/api/jobs/nope/report"])
+def test_unknown_job_id_is_not_found(tmp_path, path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        assert client.get(path).status_code == 404
+
+
+def test_openapi_describes_job_status_as_a_union_tagged_by_status():
+    operation = create_app(CountingLoader(), GAMES).openapi()["paths"][
+        "/api/jobs/{job_id}"
+    ]["get"]
+
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema["discriminator"]["propertyName"] == "status"
+    assert set(schema["discriminator"]["mapping"]) == {
+        "pending",
+        "running",
+        "done",
+        "failed",
+    }
+    assert "404" in operation["responses"]
+
+
+def test_openapi_describes_the_job_report_as_a_report_or_not_found():
+    operation = create_app(CountingLoader(), GAMES).openapi()["paths"][
+        "/api/jobs/{job_id}/report"
+    ]["get"]
+
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Report"
+    }
+    assert "404" in operation["responses"]
 
 
 def test_openapi_describes_the_upload_as_a_raw_file_answered_with_a_pending_job():

@@ -9,7 +9,7 @@ import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
-from winprob.api.jobs import JobStore, PendingJob
+from winprob.api.jobs import Job, JobStore, PendingJob
 from winprob.api.runner import JobRunner
 from winprob.api.uploads import (
     MAX_UPLOAD_BYTES,
@@ -143,6 +143,30 @@ async def submit_cs2_job(request: Request) -> PendingJob:
     serving: GameServing = state.games["cs2"]
     runner: JobRunner = state.runner
     return runner.submit("cs2", lambda: upload_report("cs2", serving, upload))
+
+
+@api.get(
+    "/jobs/{job_id}",
+    responses={404: {"description": "The job does not exist or has expired."}},
+)
+def get_job(job_id: str, request: Request) -> Job:
+    store: JobStore = request.app.state.jobs
+    job = store.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"Job {job_id} does not exist or has expired.")
+    return job
+
+
+@api.get(
+    "/jobs/{job_id}/report",
+    responses={404: {"description": "The job has no report."}},
+)
+def get_job_report(job_id: str, request: Request) -> Report:
+    store: JobStore = request.app.state.jobs
+    report = store.report(job_id)
+    if report is None:
+        raise HTTPException(404, f"Job {job_id} has no report.")
+    return report
 
 
 def create_app(
