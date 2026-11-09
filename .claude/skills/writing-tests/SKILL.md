@@ -13,7 +13,7 @@ paths:
 - `tests/integration/`: need `demo/` and `data/*.parquet`. Fixtures in `conftest.py` call `pytest.skip` when the files are missing.
 - `tests/golden/`: tracked reference parquets. They are kept despite the parquet ignore rules by `!tests/golden/*.parquet`.
 - `tests/support/`: shared builders and fakes.
-- `tests/probes/`: scripts that generate golden references. They are run by hand and are not tests.
+- `tests/probes/`: scripts that generate golden references or measure the running system. They are run by hand and are not tests.
 - Import helpers as `from tests.support.canonical import ...`; `tests` is a package.
 
 ## Style

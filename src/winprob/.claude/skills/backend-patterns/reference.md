@@ -202,7 +202,7 @@ The app structure, the corpus report endpoint, the job store, the job runner, th
 - The job store is an in-memory dict behind a `threading.Lock`; each write replaces the whole immutable job object.
 - Run exactly one uvicorn worker (`--workers 1`, set in compose). A restart loses jobs, and clients get 404 and resubmit.
 - At most 2 parses run in parallel, because of memory. Every parse goes through this pool, corpus reports included.
-- Use threads first. Measure whether `/api/ping` answers during a parse (i.e. whether demoparser2 releases the GIL), and switch to processes only if it does not.
+- Jobs run in threads. `demoparser2` holds the GIL during its long calls, so the server stalls briefly when a parse starts; the accepted limit and its measurement are in `docs/DECISIONS.md`. `tests/probes/probe_api_latency.py` repeats the measurement. Measure again before raising the number of parallel parses.
 - The upload is deleted when its job reaches a terminal state. Finished jobs expire after 1 h and then return 404. The uploads directory is cleared at startup.
 - Blocking endpoints are plain `def`, which FastAPI runs in its thread pool. An `async def` with blocking code would block the event loop.
 

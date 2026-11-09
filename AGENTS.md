@@ -39,7 +39,7 @@ tests/
   integration/        need local demos and parquets; skip without them
   golden/             tracked reference parquets for the parse_demo characterization test
   support/            shared builders and fakes
-  probes/             scripts that generate golden references; run manually, not tests
+  probes/             golden reference generators and measurement scripts; run manually, not tests
 web/                  React frontend (scaffold)
 data/manifest.csv     CS2 manifest (";" separator, UTF-8 with BOM)
 data/raw/manifest.csv Valorant manifest (match_uuid, id_match, id_game)
