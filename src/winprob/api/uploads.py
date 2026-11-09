@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import re
 from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,8 @@ from winprob.errors import InputRejected
 
 MAX_UPLOAD_BYTES = 1024**3
 """The largest corpus demo is 707 MB."""
+
+GENERATED_NAME = re.compile(r"[0-9a-f]{32}\.dem")
 
 
 class UploadTooLarge(InputRejected):
@@ -46,3 +49,12 @@ async def save_upload(
         path.unlink(missing_ok=True)
         raise
     return SavedUpload(path, digest.hexdigest())
+
+
+def clear_uploads(directory: Path) -> None:
+    """Generated names only, so a misconfigured directory cannot lose real demos."""
+    if not directory.is_dir():
+        return
+    for path in directory.iterdir():
+        if GENERATED_NAME.fullmatch(path.name) and path.is_file():
+            path.unlink()

@@ -7,6 +7,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from winprob.api.jobs import (
+    JOB_TTL,
     DoneJob,
     FailedJob,
     IllegalJobTransition,
@@ -194,6 +195,93 @@ def test_transition_of_an_unknown_job_raises():
 
 def test_illegal_transition_is_an_engine_error():
     assert issubclass(IllegalJobTransition, EngineError)
+
+
+class SettableClock:
+    def __init__(self) -> None:
+        self.now = T0
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def finished_store(target: str) -> tuple[JobStore, SettableClock, str]:
+    clock = SettableClock()
+    store = JobStore(clock)
+    job_id = store.create("cs2").job_id
+    advance(store, job_id, target)
+    return store, clock, job_id
+
+
+@pytest.mark.parametrize("target", ["done", "failed"])
+def test_finished_job_is_kept_until_just_before_its_lifetime_ends(target):
+    store, clock, job_id = finished_store(target)
+
+    clock.now = T0 + JOB_TTL - timedelta(seconds=1)
+
+    assert store.get(job_id) is not None
+
+
+@pytest.mark.parametrize("target", ["done", "failed"])
+def test_finished_job_reads_as_absent_once_its_lifetime_ends(target):
+    store, clock, job_id = finished_store(target)
+
+    clock.now = T0 + JOB_TTL
+
+    assert store.get(job_id) is None
+
+
+def test_report_expires_together_with_its_job():
+    store, clock, job_id = finished_store("done")
+
+    clock.now = T0 + JOB_TTL
+
+    assert store.report(job_id) is None
+    assert store.get(job_id) is None
+
+
+def test_lifetime_counts_from_the_end_of_the_job_not_its_creation():
+    clock = SettableClock()
+    store = JobStore(clock)
+    job_id = store.create("cs2").job_id
+    store.start(job_id)
+    clock.now = T0 + JOB_TTL
+    store.finish(job_id, REPORT)
+
+    clock.now = T0 + JOB_TTL + timedelta(seconds=1)
+
+    assert store.report(job_id) is REPORT
+
+
+@pytest.mark.parametrize("target", ["pending", "running"])
+def test_unfinished_job_never_expires(target):
+    store, clock, job_id = finished_store(target)
+
+    clock.now = T0 + JOB_TTL * 100
+
+    assert store.get(job_id) is not None
+
+
+def test_new_submissions_alone_remove_expired_jobs():
+    store, clock, job_id = finished_store("done")
+
+    clock.now = T0 + JOB_TTL
+    new_id = store.create("cs2").job_id
+
+    assert set(store._jobs) == {new_id}
+    assert job_id not in store._reports
+
+
+def test_expiry_keeps_jobs_that_are_still_alive():
+    store, clock, old_id = finished_store("done")
+    clock.now = T0 + JOB_TTL - timedelta(seconds=1)
+    young_id = store.create("cs2").job_id
+    advance(store, young_id, "done")
+
+    clock.now = T0 + JOB_TTL
+
+    assert store.get(old_id) is None
+    assert store.report(young_id) is REPORT
 
 
 def test_only_one_of_many_concurrent_starts_wins():

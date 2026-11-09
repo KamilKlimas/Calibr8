@@ -343,8 +343,9 @@ def test_upload_over_the_limit_is_413_without_a_job_or_a_file(tmp_path):
 
 def test_client_filename_cannot_choose_where_an_upload_is_saved(tmp_path):
     uploads = tmp_path / "uploads"
+    adapter = FakeAdapter()
 
-    with TestClient(upload_app(FakeAdapter(), uploads)) as client:
+    with TestClient(upload_app(adapter, uploads)) as client:
         job_id = client.post(
             "/api/jobs/cs2",
             content=b"demo",
@@ -352,8 +353,33 @@ def test_client_filename_cannot_choose_where_an_upload_is_saved(tmp_path):
         ).json()["job_id"]
         finished_job(client.app, job_id)
 
+    parsed = Path(adapter.calls[0][0])
     assert [p.name for p in tmp_path.iterdir()] == ["uploads"]
-    assert [p.suffix for p in uploads.iterdir()] == [".dem"]
+    assert parsed.parent == uploads
+    assert parsed.suffix == ".dem"
+    assert "evil" not in parsed.name
+
+
+class CrashingUpload(FakeAdapter):
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        raise RuntimeError("bug")
+
+
+@pytest.mark.parametrize("adapter", [FakeAdapter, RejectingAdapter, CrashingUpload])
+def test_uploaded_file_is_gone_once_its_job_has_ended(tmp_path, adapter):
+    with TestClient(upload_app(adapter(), tmp_path)) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+        finished_job(client.app, job_id)
+
+        assert list(tmp_path.iterdir()) == []
+
+
+def test_startup_removes_uploads_left_behind_by_a_crash(tmp_path):
+    debris = tmp_path / f"{'a' * 32}.dem"
+    debris.write_bytes(b"old")
+
+    with TestClient(upload_app(FakeAdapter(), tmp_path)):
+        assert not debris.exists()
 
 
 class BlockingAdapter(FakeAdapter):

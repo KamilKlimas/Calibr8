@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from winprob.api.uploads import SavedUpload, UploadTooLarge, save_upload
+from winprob.api.uploads import (
+    SavedUpload,
+    UploadTooLarge,
+    clear_uploads,
+    save_upload,
+)
 from winprob.errors import InputRejected
 
 
@@ -87,3 +92,46 @@ def test_interrupted_transfer_leaves_nothing_on_disk(tmp_path):
 
 def test_oversized_upload_is_an_input_rejection():
     assert issubclass(UploadTooLarge, InputRejected)
+
+
+def test_clearing_removes_every_file_that_upload_saving_generated(tmp_path):
+    save(stream(b"a"), tmp_path)
+    save(stream(b"b"), tmp_path)
+
+    clear_uploads(tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "furia-vs-vitality-m1-mirage.dem",
+        "notes.txt",
+        f"{'a' * 32}.json",
+        f"{'a' * 31}.dem",
+        f"{'A' * 32}.dem",
+    ],
+)
+def test_clearing_keeps_files_the_server_did_not_name(tmp_path, name):
+    kept = tmp_path / name
+    kept.write_bytes(b"keep")
+
+    clear_uploads(tmp_path)
+
+    assert kept.read_bytes() == b"keep"
+
+
+def test_clearing_leaves_a_directory_with_a_generated_name(tmp_path):
+    folder = tmp_path / f"{'a' * 32}.dem"
+    folder.mkdir()
+
+    clear_uploads(tmp_path)
+
+    assert folder.is_dir()
+
+
+def test_clearing_a_missing_directory_does_nothing(tmp_path):
+    clear_uploads(tmp_path / "missing")
+
+    assert list(tmp_path.iterdir()) == []

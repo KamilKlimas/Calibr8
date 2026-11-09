@@ -145,7 +145,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ## HTTP API contract (Phase 6)
 
-The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints and the job status and report endpoints exist. Expiry and clean-up of jobs and uploads, and everything after them, are planned.
+The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints, the job status and report endpoints, and the expiry and clean-up of jobs and uploads exist. Everything after them is planned.
 
 ### App structure
 

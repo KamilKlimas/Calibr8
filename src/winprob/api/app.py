@@ -18,6 +18,7 @@ from winprob.api.uploads import (
     MAX_UPLOAD_BYTES,
     SavedUpload,
     UploadTooLarge,
+    clear_uploads,
     save_upload,
 )
 from winprob.core.ports import MatchAdapter, ParsedGame
@@ -102,9 +103,12 @@ def corpus_report(game: GameName, serving: GameServing, entry: ManifestEntry) ->
 
 
 def upload_report(game: GameName, serving: GameServing, upload: SavedUpload) -> Report:
-    route = serving.router.route(serving.corpus_files.get(upload.sha256))
-    parsed = serving.adapter.parse(str(upload.path), UPLOAD_ID, UPLOAD_ID)
-    return scored_report(game, serving, route, parsed)
+    try:
+        route = serving.router.route(serving.corpus_files.get(upload.sha256))
+        parsed = serving.adapter.parse(str(upload.path), UPLOAD_ID, UPLOAD_ID)
+        return scored_report(game, serving, route, parsed)
+    finally:
+        upload.path.unlink(missing_ok=True)
 
 
 def valorant_report(
@@ -230,6 +234,7 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        clear_uploads(uploads_dir)
         app.state.games = {}
         for name, defaults in games.items():
             app.state.games[name] = serving = load(name, defaults)
