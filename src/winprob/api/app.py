@@ -1,14 +1,17 @@
 import logging
+import os
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
+from winprob.adapters.valorant.fetch import HenrikMatchSource
 from winprob.api.jobs import Job, JobStore, PendingJob
 from winprob.api.runner import JobRunner
 from winprob.api.uploads import (
@@ -31,7 +34,11 @@ from winprob.report.serving import ServingStats, compute_serving_stats
 logger = logging.getLogger(__name__)
 
 UPLOAD_ID = 1
-"""Only labels the parse: an upload is routed by its file hash, never by this id."""
+"""Only labels the parse: a job is routed by its source's identity, never by this id."""
+
+HENRIK_KEY_ENV = "HENRIK_API_KEY"
+
+MatchFetcher = Callable[[str], None]
 
 DEMO_REQUEST_BODY = {
     "requestBody": {
@@ -100,12 +107,39 @@ def upload_report(game: GameName, serving: GameServing, upload: SavedUpload) -> 
     return scored_report(game, serving, route, parsed)
 
 
+def valorant_report(
+    serving: GameServing, fetch_match: MatchFetcher, match_uuid: str
+) -> Report:
+    fetch_match(match_uuid)
+    corpus_match = next(
+        (e.match_id for e in serving.entries.values() if e.source == match_uuid), None
+    )
+    route = serving.router.route(corpus_match)
+    parsed = serving.adapter.parse(match_uuid, UPLOAD_ID, UPLOAD_ID)
+    return scored_report("valorant", serving, route, parsed)
+
+
+def henrik_fetcher() -> MatchFetcher | None:
+    """Only Valorant needs the key, so a missing one must not stop the server."""
+    key = os.environ.get(HENRIK_KEY_ENV)
+    if not key:
+        logger.warning("%s is not set: Valorant jobs answer 503.", HENRIK_KEY_ENV)
+        return None
+    return HenrikMatchSource(key, GAMES["valorant"].sources).ensure_cached
+
+
 class Ping(BaseModel):
     model_config = ConfigDict(
         extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
     )
 
     status: Literal["ok"] = "ok"
+
+
+class ValorantJobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    match_id: UUID
 
 
 api = APIRouter(prefix="/api")
@@ -145,6 +179,24 @@ async def submit_cs2_job(request: Request) -> PendingJob:
     return runner.submit("cs2", lambda: upload_report("cs2", serving, upload))
 
 
+@api.post(
+    "/jobs/valorant",
+    status_code=202,
+    responses={503: {"description": "This server has no Valorant data source key."}},
+)
+def submit_valorant_job(body: ValorantJobRequest, request: Request) -> PendingJob:
+    state = request.app.state
+    fetch_match: MatchFetcher | None = state.fetch_match
+    if fetch_match is None:
+        raise HTTPException(503, "This server has no Valorant data source key.")
+    serving: GameServing = state.games["valorant"]
+    runner: JobRunner = state.runner
+    match_uuid = str(body.match_id)
+    return runner.submit(
+        "valorant", lambda: valorant_report(serving, fetch_match, match_uuid)
+    )
+
+
 @api.get(
     "/jobs/{job_id}",
     responses={404: {"description": "The job does not exist or has expired."}},
@@ -174,6 +226,7 @@ def create_app(
     games: Mapping[GameName, GameDefaults] = GAMES,
     uploads_dir: Path = UPLOADS_DIR,
     max_upload_bytes: int = MAX_UPLOAD_BYTES,
+    make_fetcher: Callable[[], MatchFetcher | None] = henrik_fetcher,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -187,6 +240,7 @@ def create_app(
                 sorted(serving.router.predictors),
                 serving.stats.threshold.value,
             )
+        app.state.fetch_match = make_fetcher()
         app.state.jobs = JobStore()
         app.state.runner = JobRunner(app.state.jobs)
         try:

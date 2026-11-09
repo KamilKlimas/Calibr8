@@ -394,6 +394,16 @@ export type ValidationError = {
     };
 };
 
+/**
+ * ValorantJobRequest
+ */
+export type ValorantJobRequest = {
+    /**
+     * Match Id
+     */
+    match_id: string;
+};
+
 export type PingApiPingGetData = {
     body?: never;
     path?: never;
@@ -466,6 +476,35 @@ export type SubmitCs2JobApiJobsCs2PostResponses = {
 };
 
 export type SubmitCs2JobApiJobsCs2PostResponse = SubmitCs2JobApiJobsCs2PostResponses[keyof SubmitCs2JobApiJobsCs2PostResponses];
+
+export type SubmitValorantJobApiJobsValorantPostData = {
+    body: ValorantJobRequest;
+    path?: never;
+    query?: never;
+    url: '/api/jobs/valorant';
+};
+
+export type SubmitValorantJobApiJobsValorantPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * This server has no Valorant data source key.
+     */
+    503: unknown;
+};
+
+export type SubmitValorantJobApiJobsValorantPostError = SubmitValorantJobApiJobsValorantPostErrors[keyof SubmitValorantJobApiJobsValorantPostErrors];
+
+export type SubmitValorantJobApiJobsValorantPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: PendingJob;
+};
+
+export type SubmitValorantJobApiJobsValorantPostResponse = SubmitValorantJobApiJobsValorantPostResponses[keyof SubmitValorantJobApiJobsValorantPostResponses];
 
 export type GetJobApiJobsJobIdGetData = {
     body?: never;

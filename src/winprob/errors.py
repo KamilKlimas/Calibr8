@@ -12,3 +12,7 @@ class EngineError(WinprobError):
 
 class ArtifactError(WinprobError):
     pass
+
+
+class UpstreamUnavailable(WinprobError):
+    pass

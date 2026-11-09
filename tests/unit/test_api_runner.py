@@ -13,7 +13,12 @@ from winprob.api.runner import (
     MAX_CONCURRENT_PARSES,
     JobRunner,
 )
-from winprob.errors import ArtifactError, EngineError, InputRejected
+from winprob.errors import (
+    ArtifactError,
+    EngineError,
+    InputRejected,
+    UpstreamUnavailable,
+)
 from winprob.report.schema import Report
 
 REPORT = Report.model_construct()
@@ -85,6 +90,24 @@ def test_input_rejection_without_a_message_still_ends_the_job():
     job = store.get(job_id)
     assert isinstance(job, FailedJob)
     assert (job.kind, job.reason) == ("input_rejected", "DemoRejected")
+
+
+def test_upstream_refusal_fails_the_job_with_its_own_kind_and_message(caplog):
+    with caplog.at_level(logging.ERROR, logger="winprob.api.runner"):
+        store, job_id = run_to_end(raising(UpstreamUnavailable("Key rejected.")))
+
+    job = store.get(job_id)
+    assert isinstance(job, FailedJob)
+    assert (job.kind, job.reason) == ("upstream_unavailable", "Key rejected.")
+    assert caplog.records == []
+
+
+def test_upstream_refusal_without_a_message_still_ends_the_job():
+    store, job_id = run_to_end(raising(UpstreamUnavailable()))
+
+    job = store.get(job_id)
+    assert isinstance(job, FailedJob)
+    assert job.reason == "UpstreamUnavailable"
 
 
 @pytest.mark.parametrize(

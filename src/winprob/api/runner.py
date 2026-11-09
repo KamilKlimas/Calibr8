@@ -3,7 +3,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from winprob.api.jobs import JobStore, PendingJob
-from winprob.errors import InputRejected
+from winprob.errors import InputRejected, UpstreamUnavailable
 from winprob.report.schema import GameName, Report
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,9 @@ class JobRunner:
         except InputRejected as error:
             reason = str(error) or type(error).__name__
             self._store.fail(job_id, "input_rejected", reason)
+        except UpstreamUnavailable as error:
+            reason = str(error) or type(error).__name__
+            self._store.fail(job_id, "upstream_unavailable", reason)
         # A Rust parser panic is a BaseException; missing it would strand the job.
         except BaseException:
             logger.exception("Job %s failed", job_id)

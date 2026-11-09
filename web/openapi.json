@@ -107,6 +107,47 @@
         }
       }
     },
+    "/api/jobs/valorant": {
+      "post": {
+        "summary": "Submit Valorant Job",
+        "operationId": "submit_valorant_job_api_jobs_valorant_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValorantJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingJob"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This server has no Valorant data source key."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}": {
       "get": {
         "summary": "Get Job",
@@ -882,6 +923,21 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValorantJobRequest": {
+        "properties": {
+          "match_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Match Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match_id"
+        ],
+        "title": "ValorantJobRequest"
       }
     }
   }

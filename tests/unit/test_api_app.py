@@ -9,12 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
-from winprob.api.app import GameServing, create_app
+from winprob.api.app import HENRIK_KEY_ENV, GameServing, create_app, henrik_fetcher
 from winprob.api.jobs import DoneJob, FailedJob
 from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
-from winprob.errors import ArtifactError, InputRejected
+from winprob.errors import ArtifactError, InputRejected, UpstreamUnavailable
 from winprob.games import GameDefaults
 from winprob.report.routing import FIXED_FOLD, FoldRouter
 from winprob.report.schema import Calibration, GameName, HighlightThreshold, Report
@@ -487,6 +487,187 @@ def test_report_of_a_failed_job_is_not_found(tmp_path):
 def test_unknown_job_id_is_not_found(tmp_path, path):
     with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
         assert client.get(path).status_code == 404
+
+
+CORPUS_UUID = "aaaaaaaa-3b4d-4c5e-8f60-112233445566"
+NEW_UUID = "bbbbbbbb-3b4d-4c5e-8f60-112233445566"
+VALORANT_ENTRY = ManifestEntry(source=CORPUS_UUID, match_id=5, game_id=12)
+
+
+class FakeFetcher:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.calls: list[str] = []
+
+    def __call__(self, match_uuid: str) -> None:
+        self.calls.append(match_uuid)
+        if self.error:
+            raise self.error
+
+
+def valorant_app(adapter=None, fetcher: FakeFetcher | None = None):
+    loaded = replace(serving(adapter or FakeAdapter()), entries={12: VALORANT_ENTRY})
+    return create_app(
+        lambda game, _: loaded,
+        {"valorant": GAMES["valorant"]},
+        make_fetcher=lambda: fetcher or FakeFetcher(),
+    )
+
+
+def submit_valorant(client: TestClient, match_id: str):
+    response = client.post("/api/jobs/valorant", json={"match_id": match_id})
+    return response, finished_job(client.app, response.json()["job_id"])
+
+
+def test_valorant_match_is_accepted_as_a_pending_job():
+    with TestClient(valorant_app()) as client:
+        response, _ = submit_valorant(client, NEW_UUID)
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "pending"
+    assert response.json()["game"] == "valorant"
+
+
+def test_valorant_job_fetches_the_match_and_parses_it_by_its_uuid():
+    adapter = FakeAdapter()
+    fetcher = FakeFetcher()
+
+    with TestClient(valorant_app(adapter, fetcher)) as client:
+        submit_valorant(client, NEW_UUID)
+
+    assert fetcher.calls == [NEW_UUID]
+    assert [call[0] for call in adapter.calls] == [NEW_UUID]
+
+
+def test_valorant_match_id_is_normalized_before_it_names_a_file():
+    fetcher = FakeFetcher()
+
+    with TestClient(valorant_app(fetcher=fetcher)) as client:
+        submit_valorant(client, NEW_UUID.upper())
+
+    assert fetcher.calls == [NEW_UUID]
+
+
+def test_valorant_match_outside_the_corpus_goes_to_the_fixed_fold():
+    with TestClient(valorant_app()) as client:
+        _, job = submit_valorant(client, NEW_UUID)
+        report = client.app.state.jobs.report(job.job_id)
+
+    assert report.game == "valorant"
+    assert report.model.fold == FIXED_FOLD
+    assert report.model.routing == "fixed_fold"
+
+
+@pytest.mark.parametrize("match_id", [CORPUS_UUID, CORPUS_UUID.upper()])
+def test_valorant_corpus_match_is_scored_by_the_fold_that_held_it_out(match_id):
+    with TestClient(valorant_app()) as client:
+        _, job = submit_valorant(client, match_id)
+        report = client.app.state.jobs.report(job.job_id)
+
+    assert report.model.fold == 3
+    assert report.model.routing == "out_of_fold"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"match_id": "../../etc/passwd"},
+        {"match_id": "12"},
+        {},
+        {"match_id": NEW_UUID, "region": "na"},
+    ],
+)
+def test_malformed_valorant_request_is_refused_before_any_fetch(body):
+    fetcher = FakeFetcher()
+
+    with TestClient(valorant_app(fetcher=fetcher)) as client:
+        response = client.post("/api/jobs/valorant", json=body)
+
+    assert response.status_code == 422
+    assert fetcher.calls == []
+
+
+def test_valorant_without_a_key_is_503_while_the_server_keeps_working():
+    app = create_app(
+        lambda game, _: serving(),
+        {"valorant": GAMES["valorant"]},
+        make_fetcher=lambda: None,
+    )
+
+    with TestClient(app) as client:
+        response = client.post("/api/jobs/valorant", json={"match_id": NEW_UUID})
+        ping = client.get("/api/ping")
+
+    assert response.status_code == 503
+    assert ping.status_code == 200
+
+
+def test_valorant_match_the_source_rejects_is_a_failed_job_with_its_reason():
+    fetcher = FakeFetcher(InputRejected("Match not found."))
+    adapter = FakeAdapter()
+
+    with TestClient(valorant_app(adapter, fetcher)) as client:
+        submit, job = submit_valorant(client, NEW_UUID)
+        status = client.get(f"/api/jobs/{job.job_id}")
+
+    assert submit.status_code == 202
+    assert status.status_code == 200
+    assert status.json()["kind"] == "input_rejected"
+    assert status.json()["reason"] == "Match not found."
+    assert adapter.calls == []
+
+
+def test_refused_key_is_a_readable_failed_job_and_not_a_server_error():
+    fetcher = FakeFetcher(UpstreamUnavailable("Key rejected."))
+    adapter = FakeAdapter()
+
+    with TestClient(valorant_app(adapter, fetcher)) as client:
+        _, job = submit_valorant(client, NEW_UUID)
+        status = client.get(f"/api/jobs/{job.job_id}")
+
+    assert status.status_code == 200
+    assert status.json()["kind"] == "upstream_unavailable"
+    assert status.json()["reason"] == "Key rejected."
+    assert adapter.calls == []
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_missing_or_empty_key_means_no_fetcher_and_a_warning(
+    monkeypatch, caplog, value
+):
+    monkeypatch.delenv(HENRIK_KEY_ENV, raising=False)
+    if value is not None:
+        monkeypatch.setenv(HENRIK_KEY_ENV, value)
+
+    with caplog.at_level("WARNING", logger="winprob.api.app"):
+        assert henrik_fetcher() is None
+
+    assert HENRIK_KEY_ENV in caplog.text
+
+
+def test_configured_key_gives_a_fetcher_and_stays_out_of_the_log(monkeypatch, caplog):
+    monkeypatch.setenv(HENRIK_KEY_ENV, "secret-key")
+
+    with caplog.at_level("DEBUG", logger="winprob.api.app"):
+        assert callable(henrik_fetcher())
+
+    assert "secret-key" not in caplog.text
+
+
+def test_openapi_describes_the_valorant_job_by_a_uuid_answered_with_a_pending_job():
+    spec = create_app(CountingLoader(), GAMES).openapi()
+    operation = spec["paths"]["/api/jobs/valorant"]["post"]
+
+    assert (
+        spec["components"]["schemas"]["ValorantJobRequest"]["properties"]["match_id"][
+            "format"
+        ]
+        == "uuid"
+    )
+    assert "503" in operation["responses"]
+    assert operation["responses"]["202"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/PendingJob"
+    }
 
 
 def test_openapi_describes_job_status_as_a_union_tagged_by_status():
