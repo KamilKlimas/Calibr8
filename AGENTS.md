@@ -13,9 +13,9 @@ WinProb is a win-probability and impact-attribution (WPA, Win Probability Added)
 
 ## Exists vs planned
 
-Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the OpenAPI export to `web/openapi.json`) and a `web/` app under construction (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, strict lint, CI). Progress is in `docs/plan.md`.
+Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the in-memory job store and runner, the job endpoints for a CS2 upload, a Valorant match id, job status and job report, the OpenAPI export to `web/openapi.json`) and a `web/` app under construction (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, strict lint, CI). Progress is in `docs/plan.md`.
 
-Planned for Phase 6, does not exist yet: the job endpoints of `api/` other than the CS2 upload, and Docker images and `compose.yaml`. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
+Planned for Phase 6, does not exist yet: expiry and clean-up of jobs and uploads, the frontend for uploading and polling jobs, and Docker images and `compose.yaml`. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
 
 ## Repository map
 
@@ -23,7 +23,7 @@ Planned for Phase 6, does not exist yet: the job endpoints of `api/` other than 
 src/winprob/
   core/               canonical schema, objective clock, ports (Protocols), WPA attribution; game-agnostic
   adapters/cs2/       .dem -> canonical schema
-  adapters/valorant/  match JSON -> canonical schema
+  adapters/valorant/  match JSON -> canonical schema; cached fetch of one match from HenrikDev
   corpus.py           builds the corpus from an adapter and manifest entries
   eval/               splits, metrics, calibration plots, baseline, XGBoost
   seq/                LSTM, dataset, training, temperature calibration, artifacts, inference, transfer
@@ -33,7 +33,7 @@ src/winprob/
   errors.py           error hierarchy
   paths.py            every path, overridable by WINPROB_* environment variables
   manifest.py         CS2 manifest handling
-  api/                FastAPI app: factory, /api router, startup loading (Phase 6, in progress)
+  api/                FastAPI app: factory, /api router, startup loading, jobs, uploads (Phase 6, in progress)
 tests/
   unit/               no external data; the only tests CI runs
   integration/        need local demos and parquets; skip without them
@@ -69,7 +69,7 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | train | `uv run winprob train` | 5 LSTM folds + calibration + baseline |
 | OOF evaluation | `uv run winprob evaluate-oof` | metrics from saved artifacts |
 | JSON report | `uv run winprob export-report --game cs2 --game-id 12` | corpus game, out-of-fold routing |
-| API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them |
+| API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them. Valorant jobs also need `HENRIK_API_KEY` in the environment (`uv run --env-file .env uvicorn ...`) and answer 503 without it |
 | OpenAPI contract | `uv run python -m winprob.api.openapi` | writes `web/openapi.json`; a unit test fails while it is stale |
 
 ## Definition of done

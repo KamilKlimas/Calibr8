@@ -59,11 +59,13 @@ adapters -> core <- corpus, eval, seq, report, cli, api
 WinprobError
 ├── InputRejected   the user's input is at fault
 ├── EngineError     engine or adapter bug, broken invariant
-└── ArtifactError   bad or missing artifact; fail loud at startup
+├── ArtifactError   bad or missing artifact; fail loud at startup
+└── UpstreamUnavailable  an external data source refused or failed
 ```
 
 - A new reason to reject input is a named `InputRejected` subclass, defined where it is raised (`NotADemo`, `TruncatedDemo`, `MatchStartMissing`, `TeamsUnresolved`, ...). A broken invariant is an `EngineError` subclass (`NoPlayersAlive`, `AnomalousEvents`, ...).
 - `build_corpus` skips only `InputRejected`, and logs it. Any other exception stops the build. Callers catch the base class, so a new adapter anomaly needs no upstream change.
+- A job that hits `UpstreamUnavailable` ends as `failed` with kind `upstream_unavailable`. Its message reaches the user, so it never carries the API key or the provider's response.
 - A missing file is a plain `FileNotFoundError`, not `InputRejected`.
 - A Rust parser panic reaches Python as `PanicException`, a `BaseException` subclass, so `except Exception` does not catch it.
 
