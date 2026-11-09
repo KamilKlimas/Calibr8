@@ -130,7 +130,7 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
 
 ## Commits, CI, dependencies
 
-- Use Conventional Commits with a scope: `feat`, `fix`, `chore`, `refactor`, `ci`. Scopes in use: `cs2`, `valorant`, `core`, `report`, `cli`, `corpus`, `attribution`, `web`, `ci`, `agents`. Write descriptions in English, lowercase and factual.
+- Use Conventional Commits with a scope: `feat`, `fix`, `chore`, `refactor`, `ci`. Scopes in use: `cs2`, `valorant`, `core`, `report`, `cli`, `corpus`, `attribution`, `api`, `web`, `ci`, `agents`. Write descriptions in English, lowercase and factual.
   - `feat(cli): export report which writes one corpus game's oof report as JSON`
   - `fix(cs2): round number is now calculated from decided rounds so aborted round cannot shift the numeration of the rest`
   - Fixing a silent bug is `fix`, a new capability is `feat`, cleanup without behavior change is `chore` or `refactor`.

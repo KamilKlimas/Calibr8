@@ -129,7 +129,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 - Rejected alternatives:
   - averaging the 5 folds, because a linear pool of calibrated forecasts is not calibrated (Ranjan & Gneiting 2010);
   - a model trained on everything, because no data would be left to fit an honest temperature.
-- An uploaded CS2 file is identified by its sha256 against `data/demo_hashes.csv` (`winprob build-demo-hashes`); a missing or stale table stops startup. A changed byte makes a file a new game. Planned: a Valorant uuid is checked against the manifest.
+- An uploaded CS2 file is identified by its sha256 against `data/demo_hashes.csv` (`winprob build-demo-hashes`); a missing or stale table stops startup. A changed byte makes a file a new game. A Valorant uuid is checked against the manifest.
 
 ### Serving stats
 
@@ -145,7 +145,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ## HTTP API contract (Phase 6)
 
-The app structure, the corpus report endpoint, the job store, the job runner and the CS2 upload exist. The other job endpoints and everything after them are planned.
+The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints and the job status and report endpoints exist. Expiry and clean-up of jobs and uploads, and everything after them, are planned.
 
 ### App structure
 
@@ -181,7 +181,7 @@ The app structure, the corpus report endpoint, the job store, the job runner and
 - The report exists if and only if the status is `done`, and it is not part of the job object.
 - `failed.kind` is one of:
   - `input_rejected`: caught by the `InputRejected` base class; `reason` is the exception message.
-  - `upstream_unavailable`: the Valorant source refused. This needs a new `WinprobError` subclass.
+  - `upstream_unavailable`: the Valorant source refused or failed (`UpstreamUnavailable`, a `WinprobError` subclass); `reason` is the exception's message, which never carries the key or the provider's response.
   - `internal`: everything else. The stack trace goes to the log with the job id, and the user gets a generic `reason`.
 - The runner also handles `PanicException`, which is a `BaseException`; otherwise the job stays `running` forever.
 
@@ -208,8 +208,12 @@ The app structure, the corpus report endpoint, the job store, the job runner and
 
 ### Valorant fetch
 
-- Move the minimal fetch code from `notebooks/` into `src/`: fetch, cache in `RAW_MATCHES_DIR`, then run `ValorantAdapter`.
-- A cached match is never fetched twice.
+- `HenrikMatchSource.ensure_cached` in `adapters/valorant/fetch.py` downloads one match into `RAW_MATCHES_DIR`, and `ValorantAdapter` then reads that file.
+- A cached match is never fetched twice. The file is written under a temporary name and renamed, because a half-written cache file would be trusted forever.
+- The request carries only the match id; the region is fixed to the corpus region (`CORPUS_REGION`), the only one with measured calibration.
+- Only `Standard` matches are accepted, because the adapter assumes the standard side switch.
+- An unknown match is `MatchNotFound` (`InputRejected`). A refused key, a rate limit, a network failure or an unreadable answer is `UpstreamUnavailable`.
+- `match_id` is a `UUID`, so a request cannot choose another path and every spelling reaches its manifest entry, which keeps a corpus match out of the folds that trained on it.
 
 ### Frontend and deployment
 

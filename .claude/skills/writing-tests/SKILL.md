@@ -57,8 +57,9 @@ paths:
 
 - Use FastAPI's `TestClient` in plain pytest, as a context manager (`with TestClient(app) as client`), because only then does `lifespan` run.
 - Build the app with `create_app(fake_loader, games)`, never with real artifacts (`tests/unit/test_api_app.py`).
-- Planned with the job endpoints: cover job status transitions, 404 for an unknown id, 413 for an oversized file, and `InputRejected` becoming `failed` with a reason.
+- Job endpoint tests cover status transitions, 404 for an unknown id, 413 for an oversized file, and `InputRejected` becoming `failed` with a reason. A new job endpoint gets the same coverage.
 - Replace the pipeline with a fast fake. Never parse a real demo in API tests.
+- Never call HenrikDev in a test: inject a fake through `make_fetcher` in `create_app`, or a fake `get` into `HenrikMatchSource`.
 
 ## Before you report
 
