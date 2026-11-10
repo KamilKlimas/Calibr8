@@ -11,6 +11,7 @@ export type Player = DeepReadonly<Generated.Player>
 export type ModelProvenance = DeepReadonly<Generated.ModelProvenance>
 export type Calibration = DeepReadonly<Generated.Calibration>
 export type HighlightThreshold = DeepReadonly<Generated.HighlightThreshold>
+export type PendingJob = DeepReadonly<Generated.PendingJob>
 
 export type GameName = Report['game']
 export type Routing = ModelProvenance['routing']
