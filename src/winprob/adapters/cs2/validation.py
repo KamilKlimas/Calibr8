@@ -51,7 +51,11 @@ def verify_demo_header(demo_path: str) -> None:
 
 def resolve_match_start_tick(match_start: pd.DataFrame, *, label: str) -> int:
     if match_start.empty:
-        raise MatchStartMissing(f"{label} Dropping game (no match_start_tick).")
+        raise MatchStartMissing(
+            f"{label} The demo has no match start, so its rounds cannot be "
+            "numbered. It is usually the second part of a split recording: "
+            "upload the part where the match starts."
+        )
     return int(match_start["tick"].max())
 
 

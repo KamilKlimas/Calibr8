@@ -64,7 +64,9 @@ def test_match_start_is_the_last_announcement():
 
 
 def test_missing_match_start_raises_with_label():
-    with pytest.raises(MatchStartMissing, match=r"^\[M:1 G:2\] Dropping game"):
+    with pytest.raises(
+        MatchStartMissing, match=r"^\[M:1 G:2\] The demo has no match start"
+    ):
         resolve_match_start_tick(pd.DataFrame(), label=LABEL)
 
 
