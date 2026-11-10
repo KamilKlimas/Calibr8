@@ -1,14 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import { submitCs2Upload } from '../api/submitUpload'
+import { useUploadLimit } from '../api/useUploadLimit'
 
 type UploadFormProps = {
   onAccepted: (jobId: string) => void
 }
 
 export function UploadForm({ onAccepted }: UploadFormProps) {
+  const limit = useUploadLimit()
   const upload = useMutation({
-    mutationFn: submitCs2Upload,
+    mutationFn: (file: File) => submitCs2Upload(file, limit.data),
     onSuccess: (job) => onAccepted(job.job_id),
   })
 

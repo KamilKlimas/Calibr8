@@ -10,6 +10,7 @@ from winprob.api.uploads import (
     UploadTooLarge,
     clear_uploads,
     save_upload,
+    size_label,
 )
 from winprob.errors import InputRejected
 
@@ -135,3 +136,18 @@ def test_clearing_a_missing_directory_does_nothing(tmp_path):
     clear_uploads(tmp_path / "missing")
 
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("size", "label"),
+    [
+        (1024**3, "1 GiB"),
+        (3 * 1024**2, "3 MiB"),
+        (1536 * 1024, "1536 KiB"),
+        (1024, "1 KiB"),
+        (1000, "1000 bytes"),
+        (1025, "1025 bytes"),
+    ],
+)
+def test_size_label_uses_the_largest_unit_that_divides_the_size(size, label):
+    assert size_label(size) == label

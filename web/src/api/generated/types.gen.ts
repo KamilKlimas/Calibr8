@@ -367,6 +367,20 @@ export type Team = {
 };
 
 /**
+ * UploadLimit
+ */
+export type UploadLimit = {
+    /**
+     * Max Bytes
+     */
+    max_bytes: number;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -419,6 +433,22 @@ export type PingApiPingGetResponses = {
 };
 
 export type PingApiPingGetResponse = PingApiPingGetResponses[keyof PingApiPingGetResponses];
+
+export type GetUploadLimitApiUploadLimitGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/upload-limit';
+};
+
+export type GetUploadLimitApiUploadLimitGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadLimit;
+};
+
+export type GetUploadLimitApiUploadLimitGetResponse = GetUploadLimitApiUploadLimitGetResponses[keyof GetUploadLimitApiUploadLimitGetResponses];
 
 export type GetCorpusReportApiGamesGameGameIdReportGetData = {
     body?: never;

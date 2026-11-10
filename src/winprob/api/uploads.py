@@ -13,6 +13,16 @@ MAX_UPLOAD_BYTES = 1024**3
 
 GENERATED_NAME = re.compile(r"[0-9a-f]{32}\.dem")
 
+SIZE_UNITS = (("GiB", 1024**3), ("MiB", 1024**2), ("KiB", 1024))
+
+
+def size_label(size: int) -> str:
+    """Names the largest unit that divides the size exactly, so the label is exact."""
+    for unit, unit_bytes in SIZE_UNITS:
+        if size >= unit_bytes and size % unit_bytes == 0:
+            return f"{size // unit_bytes} {unit}"
+    return f"{size} bytes"
+
 
 class UploadTooLarge(InputRejected):
     pass

@@ -1,4 +1,4 @@
-import type { PendingJob } from './report'
+import type { PendingJob, UploadLimit } from './report'
 
 const REFUSALS: Record<number, string> = {
   413: 'The file is over the upload limit.',
@@ -23,7 +23,20 @@ export class UploadInterrupted extends Error {
   }
 }
 
-export async function submitCs2Upload(file: File): Promise<PendingJob> {
+export class FileTooLarge extends Error {
+  constructor(limit: UploadLimit) {
+    super(`The file is over the ${limit.label} upload limit.`)
+    this.name = 'FileTooLarge'
+  }
+}
+
+export async function submitCs2Upload(
+  file: File,
+  limit: UploadLimit | undefined,
+): Promise<PendingJob> {
+  if (limit && file.size > limit.max_bytes) {
+    throw new FileTooLarge(limit)
+  }
   let response: Response
   try {
     response = await fetch('/api/jobs/cs2', {

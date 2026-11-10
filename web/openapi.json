@@ -23,6 +23,25 @@
         }
       }
     },
+    "/api/upload-limit": {
+      "get": {
+        "summary": "Get Upload Limit",
+        "description": "A browser reports a 413 sent mid-transfer as a broken connection.",
+        "operationId": "get_upload_limit_api_upload_limit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadLimit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{game}/{game_id}/report": {
       "get": {
         "summary": "Get Corpus Report",
@@ -883,6 +902,25 @@
           "name"
         ],
         "title": "Team"
+      },
+      "UploadLimit": {
+        "properties": {
+          "max_bytes": {
+            "type": "integer",
+            "title": "Max Bytes"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "max_bytes",
+          "label"
+        ],
+        "title": "UploadLimit"
       },
       "ValidationError": {
         "properties": {

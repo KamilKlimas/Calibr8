@@ -341,6 +341,14 @@ def test_upload_over_the_limit_is_413_without_a_job_or_a_file(tmp_path):
     assert adapter.calls == []
 
 
+def test_upload_limit_is_the_one_the_server_enforces(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path, limit=2048)) as client:
+        response = client.get("/api/upload-limit")
+
+    assert response.status_code == 200
+    assert response.json() == {"max_bytes": 2048, "label": "2 KiB"}
+
+
 def test_client_filename_cannot_choose_where_an_upload_is_saved(tmp_path):
     uploads = tmp_path / "uploads"
     adapter = FakeAdapter()

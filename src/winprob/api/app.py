@@ -20,6 +20,7 @@ from winprob.api.uploads import (
     UploadTooLarge,
     clear_uploads,
     save_upload,
+    size_label,
 )
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
@@ -140,6 +141,13 @@ class Ping(BaseModel):
     status: Literal["ok"] = "ok"
 
 
+class UploadLimit(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_bytes: int
+    label: str
+
+
 class ValorantJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -152,6 +160,13 @@ api = APIRouter(prefix="/api")
 @api.get("/ping")
 async def ping() -> Ping:
     return Ping()
+
+
+@api.get("/upload-limit")
+async def get_upload_limit(request: Request) -> UploadLimit:
+    """A browser reports a 413 sent mid-transfer as a broken connection."""
+    limit: int = request.app.state.max_upload_bytes
+    return UploadLimit(max_bytes=limit, label=size_label(limit))
 
 
 @api.get("/games/{game}/{game_id}/report")
