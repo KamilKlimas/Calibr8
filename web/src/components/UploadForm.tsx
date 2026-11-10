@@ -4,21 +4,22 @@ import { submitCs2Upload } from '../api/submitUpload'
 import { useUploadLimit } from '../api/useUploadLimit'
 
 type UploadFormProps = {
+  onStarted: () => void
   onAccepted: (jobId: string) => void
 }
 
-export function UploadForm({ onAccepted }: UploadFormProps) {
+export function UploadForm({ onStarted, onAccepted }: UploadFormProps) {
   const limit = useUploadLimit()
   const upload = useMutation({
     mutationFn: (file: File) => submitCs2Upload(file, limit.data),
-    onSuccess: (job) => onAccepted(job.job_id),
+    onMutate: onStarted,
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const file = new FormData(event.currentTarget).get('demo')
     if (file instanceof File && file.size > 0) {
-      upload.mutate(file)
+      upload.mutate(file, { onSuccess: (job) => onAccepted(job.job_id) })
     }
   }
 

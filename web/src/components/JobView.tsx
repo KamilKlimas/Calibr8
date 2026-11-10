@@ -3,7 +3,7 @@ import { ReportView } from './ReportView'
 
 const WAITING: Record<'pending' | 'running', string> = {
   pending: 'Waiting for a free worker…',
-  running: 'Parsing the demo…',
+  running: 'Analyzing the game…',
 }
 
 type JobViewProps = {

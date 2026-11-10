@@ -5,6 +5,7 @@ import { GameSwitch } from './components/GameSwitch'
 import { JobView } from './components/JobView'
 import { ReportView } from './components/ReportView'
 import { UploadForm } from './components/UploadForm'
+import { ValorantMatchForm } from './components/ValorantMatchForm'
 import { GAME_LABELS } from './games'
 
 function App() {
@@ -17,13 +18,24 @@ function App() {
     setJobId(null)
   }
 
+  function clearJob() {
+    setJobId(null)
+  }
+
   return (
     <>
       <header>
-        <h1>WinProb: {jobId ? `${GAME_LABELS.cs2} upload` : GAME_LABELS[game]}</h1>
+        <h1>
+          WinProb: {GAME_LABELS[game]}
+          {jobId ? ', your match' : ', showcase match'}
+        </h1>
         <GameSwitch game={game} onChange={showGame} />
       </header>
-      <UploadForm onAccepted={setJobId} />
+      {game === 'cs2' ? (
+        <UploadForm onStarted={clearJob} onAccepted={setJobId} />
+      ) : (
+        <ValorantMatchForm onStarted={clearJob} onAccepted={setJobId} />
+      )}
       {jobId ? (
         <JobView key={jobId} jobId={jobId} />
       ) : report.isPending ? (
