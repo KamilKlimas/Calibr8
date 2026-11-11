@@ -36,6 +36,7 @@ build-backend = "uv_build"
 
 [tool.ruff]
 line-length = 88
+extend-exclude = ["web/.claude/skills"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP", "S"]
