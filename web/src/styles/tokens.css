@@ -1,0 +1,76 @@
+:root {
+  --font-body: Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Barlow Semi Condensed', Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  --text-sm: 0.8rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.563rem;
+  --text-2xl: 1.953rem;
+  --leading-body: 1.5;
+  --leading-heading: 1.15;
+  --measure: 65ch;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-control: 4px;
+  --radius-mark: 2px;
+
+  --bg: #e9eaec;
+  --surface: #f6f6f7;
+  --ink: #1a1d23;
+  --muted: #575c66;
+  --border: #7c818b;
+  --rule: #cfd2d7;
+  --accent: #e8962a;
+  --on-accent: #1a1d23;
+  --team-a: #0e8a7a;
+  --team-b: #6a4fd6;
+}
+
+:root:has([data-game='valorant']) {
+  --bg: #ece8e1;
+  --surface: #f7f5f1;
+  --ink: #111823;
+  --muted: #5a5f6a;
+  --border: #7e8290;
+  --rule: #d6d1c7;
+  --accent: #ba3a46;
+  --on-accent: #ffffff;
+  --team-a: #a67c12;
+  --team-b: #0f8577;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --surface: #1d2128;
+    --ink: #e8e6e1;
+    --muted: #a3a7ae;
+    --border: #6b717b;
+    --rule: #2a2f37;
+    --accent: #f2a23a;
+    --on-accent: #14171c;
+    --team-a: #3cc8b4;
+    --team-b: #b79cff;
+  }
+
+  :root:has([data-game='valorant']) {
+    --bg: #111823;
+    --surface: #1a2331;
+    --ink: #ece8e1;
+    --muted: #a9aeb8;
+    --border: #6e7686;
+    --rule: #283244;
+    --accent: #ff4654;
+    --on-accent: #111823;
+    --team-a: #e8c15a;
+    --team-b: #4fd6c4;
+  }
+}

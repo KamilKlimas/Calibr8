@@ -23,7 +23,7 @@ function App() {
   }
 
   return (
-    <>
+    <div className="app" data-game={game}>
       <header>
         <h1>
           WinProb: {GAME_LABELS[game]}
@@ -45,7 +45,7 @@ function App() {
       ) : (
         <ReportView key={game} report={report.data} />
       )}
-    </>
+    </div>
   )
 }
 

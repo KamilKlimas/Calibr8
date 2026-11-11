@@ -1,22 +1,101 @@
+@import './styles/tokens.css';
+
+@font-face {
+  font-family: Barlow;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Barlow;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Barlow;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-semi-condensed-latin-600-normal.woff2') format('woff2');
+}
+
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
 }
 
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: var(--leading-heading);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+
+h2 {
+  font-size: var(--text-xl);
+}
+
+h3 {
+  font-size: var(--text-lg);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .round-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0;
   list-style: none;
 }
 
 .round-list [aria-pressed='true'] {
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .win-prob-chart {
@@ -24,20 +103,20 @@ body {
 }
 
 .event-dot {
-  fill: Canvas;
-  stroke: CanvasText;
+  fill: var(--surface);
+  stroke: var(--ink);
 }
 
 .event-dot.highlighted {
-  fill: CanvasText;
+  fill: var(--ink);
 }
 
 .event-tooltip {
   position: absolute;
   transform: translate(-50%, calc(-100% - 12px));
-  padding: 0.25rem 0.5rem;
-  border: 1px solid CanvasText;
-  background: Canvas;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  background: var(--surface);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -47,6 +126,6 @@ body {
 }
 
 .calibration-note {
-  max-width: 70ch;
+  max-width: var(--measure);
   font-size: 0.9rem;
 }
