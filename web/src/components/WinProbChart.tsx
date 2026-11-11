@@ -78,6 +78,7 @@ export function WinProbChart({ round, teams, perspective }: WinProbChartProps) {
             name={`${perspective.name}, ${role} this round`}
             type="stepAfter"
             dot={false}
+            activeDot={false}
             isAnimationActive={false}
           />
           {round.events.map((event) => (
