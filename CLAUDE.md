@@ -7,5 +7,6 @@
   - `writing-tests`: anything in `tests/`
   - `backend-patterns`: changes in `src/winprob/` (nested; available after the first file in `src/winprob/` is touched)
   - `frontend-patterns`: changes in `web/` (nested; same rule)
+  - `styling-patterns`: CSS changes in `web/` (nested; same rule)
   - `prepare-release`: manual only, `/prepare-release`
 - Check what is loaded with `/memory` and `/context`.

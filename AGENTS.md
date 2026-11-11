@@ -168,4 +168,5 @@ When writing entries:
   - `.claude/skills/writing-tests/SKILL.md`: before writing or changing tests.
   - `src/winprob/.claude/skills/backend-patterns/SKILL.md` and `reference.md`: before changing adapters, the schema, `seq/`, `report/` or the CLI.
   - `web/.claude/skills/frontend-patterns/SKILL.md`: before changing React code.
+  - `web/.claude/skills/styling-patterns/SKILL.md`: before changing CSS in `web/`.
   - `.claude/skills/prepare-release/SKILL.md`: only when asked to prepare a release.

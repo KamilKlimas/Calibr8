@@ -1,6 +1,6 @@
 # web/AGENTS.md
 
-Rules for `web/`. The root `AGENTS.md` applies in full. Before writing React code, read `web/.claude/skills/frontend-patterns/SKILL.md`.
+Rules for `web/`. The root `AGENTS.md` applies in full. Before writing React code, read `web/.claude/skills/frontend-patterns/SKILL.md`; before changing CSS, read `web/.claude/skills/styling-patterns/SKILL.md`.
 
 ## State today
 
