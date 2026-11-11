@@ -110,6 +110,167 @@ input {
   }
 }
 
+button {
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button:where(:not(:disabled)):hover {
+    background: var(--raised);
+  }
+}
+
+button:disabled {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+input[type='text'] {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+input[type='file'] {
+  color: var(--muted);
+}
+
+input[type='file']::file-selector-button {
+  margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  input[type='file']::file-selector-button:hover {
+    background: var(--raised);
+  }
+}
+
+.toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit']) {
+  --cut-start: var(--slant);
+  --cut-end: var(--slant);
+  --shape: polygon(var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%);
+
+  padding-block: calc(var(--space-2) + 1px);
+  padding-inline: calc(var(--space-3) + var(--slant));
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.toggle-group > button:first-of-type,
+.round-list li:first-child button {
+  --cut-start: 0px;
+
+  padding-inline-start: var(--space-4);
+}
+
+.toggle-group > button:last-of-type,
+.round-list li:last-child button {
+  --cut-end: 0px;
+
+  padding-inline-end: var(--space-4);
+}
+
+button[type='submit'] {
+  --cut-start: 0px;
+
+  padding-inline: var(--space-4) calc(var(--space-4) + var(--slant));
+  color: var(--on-accent);
+}
+
+.toggle-group > button + button {
+  margin-inline-start: calc(var(--space-1) - var(--slant) - var(--space-2));
+}
+
+.round-list li {
+  margin-inline-start: calc(var(--space-1) - var(--slant));
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit'])::before,
+:is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+  position: absolute;
+  z-index: -1;
+  clip-path: var(--shape);
+  content: '';
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit'])::before {
+  inset: 0;
+  background: var(--border);
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+  inset: 1px;
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  :is(.toggle-group > button, .round-list button):hover::after {
+    background: var(--raised);
+  }
+}
+
+:is(.toggle-group > button, .round-list button)[aria-pressed='true'] {
+  color: var(--on-accent);
+}
+
+:is(.toggle-group > button, .round-list button)[aria-pressed='true']::before,
+:is(.toggle-group > button, .round-list button)[aria-pressed='true']::after,
+button[type='submit']::before,
+button[type='submit']::after {
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  button[type='submit']:where(:not(:disabled)):hover::after {
+    background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  }
+}
+
+button[type='submit']:disabled {
+  color: var(--muted);
+}
+
+button[type='submit']:disabled::before,
+button[type='submit']:disabled::after {
+  background: var(--raised);
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible {
+  z-index: 1;
+}
+
+:is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible::before {
+  inset: -3px;
+  background: var(--ink);
+}
+
 .app {
   box-sizing: border-box;
   max-width: 75rem;
@@ -183,13 +344,10 @@ input {
 .round-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-1) 0;
   padding: 0;
+  padding-inline-start: calc(var(--slant) - var(--space-1));
   list-style: none;
-}
-
-.round-list [aria-pressed='true'] {
-  font-weight: 600;
 }
 
 .win-prob-chart {

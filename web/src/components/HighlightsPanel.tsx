@@ -32,7 +32,7 @@ export function HighlightsPanel({ round, teams, perspective, threshold }: Highli
     <section className="highlights">
       <h3>Highlights</h3>
       <p>Events whose Δp reached the highlight threshold of {formatPoints(threshold)}.</p>
-      <div>
+      <div className="toggle-group">
         <button aria-pressed={order === 'impact'} onClick={() => setOrder('impact')}>
           By impact
         </button>

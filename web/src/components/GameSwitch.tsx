@@ -8,7 +8,7 @@ type GameSwitchProps = {
 
 export function GameSwitch({ game, onChange }: GameSwitchProps) {
   return (
-    <div className="game-switch">
+    <div className="toggle-group game-switch">
       {GAMES.map((option) => (
         <button key={option} aria-pressed={option === game} onClick={() => onChange(option)}>
           {GAME_LABELS[option]}

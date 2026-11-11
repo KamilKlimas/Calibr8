@@ -8,7 +8,7 @@ type TeamSwitchProps = {
 
 export function TeamSwitch({ teams, perspective, onChange }: TeamSwitchProps) {
   return (
-    <div className="team-switch">
+    <div className="toggle-group team-switch">
       Perspective:{' '}
       {teams.map((team) => (
         <button
