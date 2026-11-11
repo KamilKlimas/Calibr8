@@ -7,8 +7,8 @@ export class JobRequestFailed extends Error {
   constructor(status: number) {
     super(
       status === 404
-        ? 'This job no longer exists. It may have expired or the server restarted; upload the demo again.'
-        : `The job status request failed with HTTP ${status}.`,
+        ? 'This analysis is no longer on the server: it expired or the server restarted. Start it again from the form above.'
+        : `The server did not report on this analysis (HTTP ${status}). Start it again from the form above.`,
     )
     this.name = 'JobRequestFailed'
     this.status = status

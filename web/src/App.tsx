@@ -3,6 +3,7 @@ import type { GameName } from './api/report'
 import { useReport } from './api/useReport'
 import { GameSwitch } from './components/GameSwitch'
 import { JobView } from './components/JobView'
+import { AlertMessage, StatusMessage } from './components/Notice'
 import { ReportView } from './components/ReportView'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
@@ -42,9 +43,9 @@ function App() {
       {jobId ? (
         <JobView key={jobId} jobId={jobId} />
       ) : report.isPending ? (
-        <p>Loading the report…</p>
+        <StatusMessage>Loading the report…</StatusMessage>
       ) : report.isError ? (
-        <p role="alert">{report.error.message}</p>
+        <AlertMessage title="Report unavailable">{report.error.message}</AlertMessage>
       ) : (
         <ReportView key={game} report={report.data} />
       )}

@@ -16,6 +16,7 @@ export type Job = DeepReadonly<Generated.GetJobApiJobsJobIdGetResponses[200]>
 export type UploadLimit = DeepReadonly<Generated.UploadLimit>
 
 export type GameName = Report['game']
+export type FailureKind = Extract<Job, { status: 'failed' }>['kind']
 export type Routing = ModelProvenance['routing']
 export type EventType = Generated.EventType
 export type Side = Generated.Side

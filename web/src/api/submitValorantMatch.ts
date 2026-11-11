@@ -2,14 +2,14 @@ import type { PendingJob } from './report'
 
 const REFUSALS: Record<number, string> = {
   422: 'That is not a match id. Paste the match UUID: 36 characters with dashes.',
-  503: 'This server has no Valorant data source key, so it cannot fetch matches.',
+  503: 'This server has no key for the Valorant data source, so it cannot fetch matches. Analyze a CS2 demo instead.',
 }
 
 export class MatchRequestRefused extends Error {
   readonly status: number
 
   constructor(status: number) {
-    super(REFUSALS[status] ?? `The match request was refused with HTTP ${status}.`)
+    super(REFUSALS[status] ?? `The server refused the match id (HTTP ${status}). Try again in a moment.`)
     this.name = 'MatchRequestRefused'
     this.status = status
   }
@@ -17,7 +17,7 @@ export class MatchRequestRefused extends Error {
 
 export class MatchRequestInterrupted extends Error {
   constructor(cause: unknown) {
-    super('The match request did not reach the server.', { cause })
+    super('The match id did not reach the server. Check your connection and try again.', { cause })
     this.name = 'MatchRequestInterrupted'
   }
 }

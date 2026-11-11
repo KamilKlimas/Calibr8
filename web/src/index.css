@@ -315,12 +315,15 @@ button[type='submit']:disabled::after {
   margin-block: 0;
 }
 
-.app-header {
+:is(.app-header, .notice-alert) {
   --cut: var(--slant);
   --outer: 0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 0;
 
   position: relative;
   isolation: isolate;
+}
+
+.app-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -329,21 +332,35 @@ button[type='submit']:disabled::after {
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
 }
 
-.app-header::before,
-.app-header::after {
+:is(.app-header, .notice-alert)::before,
+:is(.app-header, .notice-alert)::after {
   position: absolute;
   inset: 0;
   z-index: -1;
   content: '';
 }
 
+:is(.app-header, .notice-alert)::before {
+  clip-path: polygon(var(--outer));
+}
+
 .app-header::before {
   background: color-mix(in srgb, var(--surface) 60%, transparent);
-  clip-path: polygon(var(--outer));
 }
 
 .app-header::after {
   background: color-mix(in srgb, var(--border) 45%, var(--rule));
+}
+
+.notice-alert::before {
+  background: var(--surface);
+}
+
+.notice-alert::after {
+  background: var(--border);
+}
+
+:is(.app-header, .notice-alert)::after {
   clip-path: polygon(
     evenodd,
     var(--outer),
@@ -399,7 +416,62 @@ button[type='submit']:disabled::after {
 
 .upload-form > [role='alert'] {
   grid-column: 1 / -1;
+}
+
+.notice {
+  box-sizing: border-box;
+  max-width: var(--measure);
+}
+
+.notice p {
   margin: 0;
+}
+
+.notice-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+}
+
+.notice-pulse {
+  display: inline-flex;
+  flex: none;
+  gap: 0.1875rem;
+}
+
+.notice-pulse > span {
+  width: 0.375rem;
+  height: 0.875rem;
+  background: var(--accent);
+  transform: skewX(-20deg);
+  animation: notice-pulse 1.2s ease-in-out infinite;
+}
+
+.notice-pulse > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.notice-pulse > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes notice-pulse {
+  40% {
+    opacity: 0.2;
+  }
+}
+
+.notice-alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) calc(var(--space-4) + var(--slant)) var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--ink);
+}
+
+.notice-title {
+  font-weight: 600;
 }
 
 .field {

@@ -4,7 +4,7 @@ export class ReportRequestFailed extends Error {
   readonly status: number
 
   constructor(status: number) {
-    super(`The report request failed with HTTP ${status}.`)
+    super(`The report did not load (HTTP ${status}). Reload the page to try again.`)
     this.name = 'ReportRequestFailed'
     this.status = status
   }

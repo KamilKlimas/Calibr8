@@ -1,14 +1,14 @@
 import type { PendingJob, UploadLimit } from './report'
 
 const REFUSALS: Record<number, string> = {
-  413: 'The file is over the upload limit.',
+  413: 'The file is over the server upload limit. Choose a smaller demo.',
 }
 
 export class UploadRefused extends Error {
   readonly status: number
 
   constructor(status: number) {
-    super(REFUSALS[status] ?? `The upload was refused with HTTP ${status}.`)
+    super(REFUSALS[status] ?? `The server refused the upload (HTTP ${status}). Try again in a moment.`)
     this.name = 'UploadRefused'
     this.status = status
   }
@@ -16,7 +16,7 @@ export class UploadRefused extends Error {
 
 export class UploadInterrupted extends Error {
   constructor(cause: unknown) {
-    super('The upload did not reach the server, or the connection broke during the transfer.', {
+    super('The upload did not reach the server or broke off midway. Check your connection and try again.', {
       cause,
     })
     this.name = 'UploadInterrupted'
@@ -25,7 +25,7 @@ export class UploadInterrupted extends Error {
 
 export class FileTooLarge extends Error {
   constructor(limit: UploadLimit) {
-    super(`The file is over the ${limit.label} upload limit.`)
+    super(`The file is over the ${limit.label} upload limit. Choose a smaller demo.`)
     this.name = 'FileTooLarge'
   }
 }

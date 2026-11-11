@@ -1,9 +1,17 @@
+import type { FailureKind } from '../api/report'
 import { useJob, useJobReport } from '../api/useJob'
+import { AlertMessage, StatusMessage } from './Notice'
 import { ReportView } from './ReportView'
 
 const WAITING: Record<'pending' | 'running', string> = {
-  pending: 'Waiting for a free worker…',
+  pending: 'Queued: another analysis is running on the server…',
   running: 'Analyzing the game…',
+}
+
+const FAILURE_HINTS: Record<FailureKind, string> = {
+  input_rejected: 'Try another demo or match id.',
+  upstream_unavailable: 'Try again in a few minutes.',
+  internal: 'Start the analysis again from the form above.',
 }
 
 type JobViewProps = {
@@ -15,22 +23,26 @@ export function JobView({ jobId }: JobViewProps) {
   const report = useJobReport(jobId, job.data?.status === 'done')
 
   if (job.isPending) {
-    return <p role="status">Checking the job…</p>
+    return <StatusMessage>Checking the analysis…</StatusMessage>
   }
   if (job.isError) {
-    return <p role="alert">{job.error.message}</p>
+    return <AlertMessage title="Analysis unavailable">{job.error.message}</AlertMessage>
   }
   if (job.data.status === 'failed') {
-    return <p role="alert">The job failed: {job.data.reason}</p>
+    return (
+      <AlertMessage title="Analysis failed">
+        {job.data.reason} {FAILURE_HINTS[job.data.kind]}
+      </AlertMessage>
+    )
   }
   if (job.data.status !== 'done') {
-    return <p role="status">{WAITING[job.data.status]}</p>
+    return <StatusMessage>{WAITING[job.data.status]}</StatusMessage>
   }
   if (report.isPending) {
-    return <p role="status">Loading the report…</p>
+    return <StatusMessage>Loading the report…</StatusMessage>
   }
   if (report.isError) {
-    return <p role="alert">{report.error.message}</p>
+    return <AlertMessage title="Report unavailable">{report.error.message}</AlertMessage>
   }
   return <ReportView report={report.data} />
 }

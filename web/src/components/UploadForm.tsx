@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import { submitCs2Upload } from '../api/submitUpload'
 import { useUploadLimit } from '../api/useUploadLimit'
+import { AlertMessage } from './Notice'
 
 type UploadFormProps = {
   onStarted: () => void
@@ -39,7 +40,9 @@ export function UploadForm({ onStarted, onAccepted }: UploadFormProps) {
       <button type="submit" disabled={upload.isPending}>
         {upload.isPending ? 'Uploading…' : 'Analyze'}
       </button>
-      {upload.isError ? <p role="alert">{upload.error.message}</p> : null}
+      {upload.isError ? (
+        <AlertMessage title="Upload failed">{upload.error.message}</AlertMessage>
+      ) : null}
     </form>
   )
 }

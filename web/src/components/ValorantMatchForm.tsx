@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import { submitValorantMatch } from '../api/submitValorantMatch'
+import { AlertMessage } from './Notice'
 
 type ValorantMatchFormProps = {
   onStarted: () => void
@@ -37,7 +38,9 @@ export function ValorantMatchForm({ onStarted, onAccepted }: ValorantMatchFormPr
       <button type="submit" disabled={submit.isPending}>
         {submit.isPending ? 'Sending…' : 'Analyze'}
       </button>
-      {submit.isError ? <p role="alert">{submit.error.message}</p> : null}
+      {submit.isError ? (
+        <AlertMessage title="Match not sent">{submit.error.message}</AlertMessage>
+      ) : null}
     </form>
   )
 }
