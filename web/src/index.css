@@ -196,15 +196,13 @@ input[type='file']::file-selector-button {
   background: transparent;
 }
 
-.toggle-group > button:first-of-type,
-.round-list li:first-child button {
+.toggle-group > button:first-of-type {
   --cut-start: 0px;
 
   padding-inline-start: var(--space-4);
 }
 
-.toggle-group > button:last-of-type,
-.round-list li:last-child button {
+.toggle-group > button:last-of-type {
   --cut-end: 0px;
 
   padding-inline-end: var(--space-4);
@@ -223,6 +221,13 @@ button[type='submit'] {
 
 .round-list li {
   margin-inline-start: calc(var(--space-1) - var(--slant));
+}
+
+.round-list button {
+  box-sizing: border-box;
+  width: 3.25rem;
+  padding-inline: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 :is(.toggle-group > button, .round-list button, button[type='submit'])::before,
