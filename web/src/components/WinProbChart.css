@@ -1,0 +1,28 @@
+@layer components {
+  .win-prob-chart {
+    position: relative;
+  }
+
+  .event-dot {
+    fill: var(--surface);
+    stroke: var(--ink);
+  }
+
+  .event-dot.highlighted {
+    fill: var(--ink);
+  }
+
+  .event-tooltip {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - var(--space-3)));
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .event-tooltip p {
+    margin: 0;
+  }
+}

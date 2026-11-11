@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import './Notice.css'
 
 export function StatusMessage({ children }: { children: ReactNode }) {
   return (

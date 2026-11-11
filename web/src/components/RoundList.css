@@ -1,0 +1,21 @@
+@layer components {
+  .round-list li {
+    margin-inline-start: calc(var(--space-1) - var(--slant));
+  }
+
+  .round-list button {
+    box-sizing: border-box;
+    width: 3.25rem;
+    padding-inline: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .round-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) 0;
+    padding: 0;
+    padding-inline-start: calc(var(--slant) - var(--space-1));
+    list-style: none;
+  }
+}

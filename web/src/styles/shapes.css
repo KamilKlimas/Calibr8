@@ -1,0 +1,147 @@
+@layer shapes {
+  .toggle-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit']) {
+    --cut-start: var(--slant);
+    --cut-end: var(--slant);
+    --outer: var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%;
+    --shape: polygon(var(--outer));
+
+    padding-block: calc(var(--space-2) + 1px);
+    padding-inline: calc(var(--space-3) + var(--slant));
+    border: 0;
+    outline: none;
+    background: transparent;
+  }
+
+  .toggle-group > button:first-of-type {
+    --cut-start: 0px;
+
+    padding-inline-start: var(--space-4);
+  }
+
+  .toggle-group > button:last-of-type {
+    --cut-end: 0px;
+
+    padding-inline-end: var(--space-4);
+  }
+
+  button[type='submit'] {
+    --cut-start: 0px;
+
+    padding-inline: var(--space-4) calc(var(--space-4) + var(--slant));
+    color: var(--on-accent);
+  }
+
+  .toggle-group > button + button {
+    margin-inline-start: calc(var(--space-1) - var(--slant) - var(--space-2));
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::before,
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+    position: absolute;
+    z-index: -1;
+    clip-path: var(--shape);
+    content: '';
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::before {
+    inset: 0;
+    background: var(--border);
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+    inset: 1px;
+    background: var(--surface);
+  }
+
+  @media (hover: hover) {
+    :is(.toggle-group > button, .round-list button):hover::after {
+      background: var(--raised);
+    }
+  }
+
+  :is(.toggle-group > button, .round-list button)[aria-pressed='true'] {
+    color: var(--on-accent);
+  }
+
+  :is(.toggle-group > button, .round-list button)[aria-pressed='true']::before,
+  :is(.toggle-group > button, .round-list button)[aria-pressed='true']::after,
+  button[type='submit']::before,
+  button[type='submit']::after {
+    background: var(--accent);
+  }
+
+  @media (hover: hover) {
+    button[type='submit']:where(:not(:disabled)):hover::after {
+      background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+    }
+  }
+
+  button[type='submit']:disabled {
+    color: var(--muted);
+  }
+
+  button[type='submit']:disabled::before,
+  button[type='submit']:disabled::after {
+    background: var(--raised);
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible {
+    z-index: 1;
+  }
+
+  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible::before {
+    inset: -3px;
+    background: var(--ink);
+    clip-path: polygon(
+      evenodd,
+      var(--outer),
+      var(--cut-start) 0,
+      calc(var(--cut-start) + 2px) 2px,
+      2px calc(100% - 2px),
+      calc(100% - var(--cut-end) - 2px) calc(100% - 2px),
+      calc(100% - 2px) 2px,
+      calc(var(--cut-start) + 2px) 2px,
+      var(--cut-start) 0
+    );
+  }
+
+  :is(.app-header, .notice-alert) {
+    --cut: var(--slant);
+    --outer: 0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 0;
+
+    position: relative;
+    isolation: isolate;
+  }
+
+  :is(.app-header, .notice-alert)::before,
+  :is(.app-header, .notice-alert)::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: '';
+  }
+
+  :is(.app-header, .notice-alert)::before {
+    clip-path: polygon(var(--outer));
+  }
+
+  :is(.app-header, .notice-alert)::after {
+    clip-path: polygon(
+      evenodd,
+      var(--outer),
+      1px 1px,
+      1px calc(100% - 1px),
+      calc(100% - var(--cut) - 0.4px) calc(100% - 1px),
+      calc(100% - 1px) calc(100% - var(--cut) - 0.4px),
+      calc(100% - 1px) 1px,
+      1px 1px
+    );
+  }
+}

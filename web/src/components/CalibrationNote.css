@@ -1,0 +1,6 @@
+@layer components {
+  .calibration-note {
+    max-width: var(--measure);
+    font-size: 0.9rem;
+  }
+}

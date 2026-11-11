@@ -1,0 +1,137 @@
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    border-top: 4px solid var(--glow);
+    background:
+      radial-gradient(
+        90% 26rem at 50% -7.5rem,
+        color-mix(in srgb, var(--glow) 42%, transparent) 0%,
+        color-mix(in srgb, var(--glow) 12%, transparent) 45%,
+        transparent 75%
+      ),
+      var(--bg);
+    background-repeat: no-repeat;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    line-height: var(--leading-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    line-height: var(--leading-heading);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    font-weight: 700;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  input {
+    max-width: 100%;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  button {
+    position: relative;
+    isolation: isolate;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    button:where(:not(:disabled)):hover {
+      background: var(--raised);
+    }
+  }
+
+  button:disabled {
+    border-color: var(--rule);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  input:is([type='text'], [type='file']) {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  input[type='text'] {
+    padding: var(--space-2) var(--space-3);
+    color: var(--ink);
+  }
+
+  input[type='text']::placeholder {
+    color: var(--muted);
+  }
+
+  input[type='file'] {
+    padding: 0;
+    color: var(--muted);
+    text-overflow: ellipsis;
+  }
+
+  input[type='file']::file-selector-button {
+    margin: 0 var(--space-3) 0 0;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-inline-end: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--raised);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    input[type='file']::file-selector-button:hover {
+      background: color-mix(in srgb, var(--raised) 70%, var(--border));
+    }
+  }
+}

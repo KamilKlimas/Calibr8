@@ -1,4 +1,5 @@
 import type { Round } from '../api/report'
+import './RoundList.css'
 
 type RoundListProps = {
   rounds: readonly Round[]

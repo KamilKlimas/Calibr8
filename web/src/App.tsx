@@ -8,6 +8,7 @@ import { ReportView } from './components/ReportView'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
 import { GAME_LABELS, GAME_LOGOS } from './games'
+import './App.css'
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')

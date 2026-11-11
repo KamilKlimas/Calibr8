@@ -1,45 +1,47 @@
-:root {
-  --font-body: Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Barlow Condensed', Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
+@layer tokens {
+  :root {
+    --font-body: Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Barlow Condensed', Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
 
-  --text-sm: 0.8rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.563rem;
-  --text-2xl: 1.953rem;
-  --leading-body: 1.5;
-  --leading-heading: 1.15;
-  --measure: 65ch;
+    --text-sm: 0.8rem;
+    --text-md: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.563rem;
+    --text-2xl: 1.953rem;
+    --leading-body: 1.5;
+    --leading-heading: 1.15;
+    --measure: 65ch;
 
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
 
-  --radius-control: 4px;
-  --radius-mark: 2px;
-  --slant: 0.625rem;
+    --radius-control: 4px;
+    --radius-mark: 2px;
+    --slant: 0.625rem;
 
-  --bg: #252321;
-  --surface: #2e2b28;
-  --raised: #383430;
-  --ink: #f2eee8;
-  --muted: #a9a199;
-  --border: #8a8077;
-  --rule: #3e3934;
-  --accent: #ff6a13;
-  --on-accent: #1b1917;
-  --glow: #ff6a13;
-  --team-a: #41c6b0;
-  --team-b: #b79cff;
-}
+    --bg: #252321;
+    --surface: #2e2b28;
+    --raised: #383430;
+    --ink: #f2eee8;
+    --muted: #a9a199;
+    --border: #8a8077;
+    --rule: #3e3934;
+    --accent: #ff6a13;
+    --on-accent: #1b1917;
+    --glow: #ff6a13;
+    --team-a: #41c6b0;
+    --team-b: #b79cff;
+  }
 
-:root:has([data-game='valorant']) {
-  --accent: #ece8e1;
-  --glow: #ff4654;
-  --team-a: #ff5865;
-  --team-b: #5b9bff;
+  :root:has([data-game='valorant']) {
+    --accent: #ece8e1;
+    --glow: #ff4654;
+    --team-a: #ff5865;
+    --team-b: #5b9bff;
+  }
 }

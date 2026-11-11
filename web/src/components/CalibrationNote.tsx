@@ -1,5 +1,6 @@
 import type { ModelProvenance, Routing, Team } from '../api/report'
 import { formatGapPoints } from '../format'
+import './CalibrationNote.css'
 
 type CalibrationNoteProps = {
   model: ModelProvenance

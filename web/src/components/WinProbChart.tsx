@@ -12,6 +12,7 @@ import {
 import type { CurvePoint, ReportEvent, Round, Team } from '../api/report'
 import { formatPoints } from '../format'
 import { valueFor, type RoundTeams } from '../teams'
+import './WinProbChart.css'
 
 type WinProbChartProps = {
   round: Round
