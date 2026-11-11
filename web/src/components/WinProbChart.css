@@ -1,28 +1,107 @@
 @layer components {
   .win-prob-chart {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-2);
+  }
+
+  .win-prob-chart::before {
+    background: var(--surface);
+  }
+
+  .win-prob-chart::after {
+    background: var(--rule);
+  }
+
+  .chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-inline-start: var(--space-2);
+  }
+
+  .chart-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin: 0;
+  }
+
+  .chart-title > .team-label {
+    font-weight: 600;
+  }
+
+  .chart-role {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .steps-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .steps-switch::before {
+    box-sizing: border-box;
+    width: 1.75rem;
+    height: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: radial-gradient(circle at 0.4375rem 50%, var(--muted) 0.25rem, transparent 0.27rem);
+    content: '';
+  }
+
+  .steps-switch[aria-checked='true'] {
+    color: var(--ink);
+  }
+
+  .steps-switch[aria-checked='true']::before {
+    border-color: var(--accent);
+    background:
+      radial-gradient(circle at 1.25rem 50%, var(--on-accent) 0.25rem, transparent 0.27rem),
+      var(--accent);
+  }
+
+  .chart-plot {
     position: relative;
-  }
-
-  .event-dot {
-    fill: var(--surface);
-    stroke: var(--ink);
-  }
-
-  .event-dot.highlighted {
-    fill: var(--ink);
+    height: 14rem;
   }
 
   .event-tooltip {
     position: absolute;
-    transform: translate(-50%, calc(-100% - var(--space-3)));
+    width: max-content;
+    max-width: 50%;
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--raised);
     pointer-events: none;
-    white-space: nowrap;
+  }
+
+  .event-tooltip[data-align='start'] {
+    transform: translateY(calc(-100% - var(--space-3)));
+  }
+
+  .event-tooltip[data-align='end'] {
+    transform: translate(-100%, calc(-100% - var(--space-3)));
   }
 
   .event-tooltip p {
     margin: 0;
+  }
+
+  @media (min-width: 56.25em) {
+    .chart-plot {
+      height: 18rem;
+    }
   }
 }

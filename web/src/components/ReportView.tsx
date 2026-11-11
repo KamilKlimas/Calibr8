@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Report, Team } from '../api/report'
-import { teamsOfRound, winnerOf } from '../teams'
+import { teamSlot, teamsOfRound, winnerOf } from '../teams'
 import { CalibrationNote } from './CalibrationNote'
 import { HighlightsPanel } from './HighlightsPanel'
 import { RoundList } from './RoundList'
@@ -16,6 +16,7 @@ type ReportViewProps = {
 export function ReportView({ report }: ReportViewProps) {
   const [selectedRoundId, setSelectedRoundId] = useState<number | null>(null)
   const [perspective, setPerspective] = useState<Team>(report.teams[0])
+  const [exactSteps, setExactSteps] = useState(false)
   const selectedRound = report.rounds.find((round) => round.id_round === selectedRoundId)
   const selectedTeams = selectedRound ? teamsOfRound(report.teams, selectedRound) : null
 
@@ -34,24 +35,31 @@ export function ReportView({ report }: ReportViewProps) {
       />
       <TeamSwitch teams={report.teams} perspective={perspective} onChange={setPerspective} />
       {selectedRound && selectedTeams ? (
-        <section className="round-detail">
+        <section className="round-detail" key={selectedRound.id_round}>
           <header className="round-header">
             <h3>Round {selectedRound.id_round}</h3>
-            <p>
-              <TeamLabel teams={report.teams} team={selectedTeams.ATTACKERS} /> attack,{' '}
-              <TeamLabel teams={report.teams} team={selectedTeams.DEFENDERS} /> defend.{' '}
-              {winnerOf(selectedTeams, selectedRound).name} won the round.
+            <p className="round-sides">
+              <span>
+                <TeamLabel teams={report.teams} team={selectedTeams.ATTACKERS} /> attack
+              </span>
+              <span>
+                <TeamLabel teams={report.teams} team={selectedTeams.DEFENDERS} /> defend
+              </span>
+              <span>
+                Winner: <strong>{winnerOf(selectedTeams, selectedRound).name}</strong>
+              </span>
             </p>
           </header>
           <WinProbChart
-            key={selectedRound.id_round}
             round={selectedRound}
             teams={selectedTeams}
             perspective={perspective}
+            perspectiveSlot={teamSlot(report.teams, perspective)}
+            exactSteps={exactSteps}
+            onExactStepsChange={setExactSteps}
           />
           <CalibrationNote model={report.model} perspective={perspective} />
           <HighlightsPanel
-            key={selectedRound.id_round}
             round={selectedRound}
             teams={selectedTeams}
             perspective={perspective}

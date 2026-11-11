@@ -54,7 +54,7 @@
     .round-detail {
       grid-template-columns: minmax(0, 1fr) 22rem;
       grid-template-areas:
-        'title title'
+        'title .'
         'chart side'
         'note side';
       align-items: start;
