@@ -25,8 +25,11 @@ export function UploadForm({ onStarted, onAccepted }: UploadFormProps) {
 
   return (
     <form className="upload-form" onSubmit={handleSubmit}>
-      <label>
-        CS2 demo (.dem) <input type="file" name="demo" accept=".dem" required />
+      <label className="field">
+        <span className="field-label">
+          CS2 demo (.dem){limit.data ? `, up to ${limit.data.label}` : null}
+        </span>
+        <input type="file" name="demo" accept=".dem" required />
       </label>
       <button type="submit" disabled={upload.isPending}>
         {upload.isPending ? 'Uploading…' : 'Analyze'}

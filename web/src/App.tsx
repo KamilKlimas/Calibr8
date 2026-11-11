@@ -6,7 +6,7 @@ import { JobView } from './components/JobView'
 import { ReportView } from './components/ReportView'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
-import { GAME_LABELS } from './games'
+import { GAME_LABELS, GAME_LOGOS } from './games'
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')
@@ -25,9 +25,9 @@ function App() {
   return (
     <div className="app" data-game={game}>
       <header className="app-header">
-        <h1>
-          WinProb: {GAME_LABELS[game]}
-          {jobId ? ', your match' : ', showcase match'}
+        <h1 className="brand">
+          <img src={GAME_LOGOS[game]} alt="" />
+          Calibre
         </h1>
         <GameSwitch game={game} onChange={showGame} />
       </header>
@@ -36,6 +36,9 @@ function App() {
       ) : (
         <ValorantMatchForm onStarted={clearJob} onAccepted={setJobId} />
       )}
+      <p className="report-source">
+        {jobId ? 'Your' : 'Showcase'} {GAME_LABELS[game]} match
+      </p>
       {jobId ? (
         <JobView key={jobId} jobId={jobId} />
       ) : report.isPending ? (
