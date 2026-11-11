@@ -30,7 +30,7 @@
     gap: var(--space-5);
   }
 
-  .round-detail > h2 {
+  .round-detail > .round-header {
     grid-area: title;
   }
 

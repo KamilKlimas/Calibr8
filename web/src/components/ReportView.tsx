@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { Report, Team } from '../api/report'
-import { teamsOfRound } from '../teams'
+import { teamsOfRound, winnerOf } from '../teams'
 import { CalibrationNote } from './CalibrationNote'
 import { HighlightsPanel } from './HighlightsPanel'
 import { RoundList } from './RoundList'
+import { TeamLabel } from './TeamLabel'
 import { TeamSwitch } from './TeamSwitch'
 import { WinProbChart } from './WinProbChart'
+import './ReportView.css'
 
 type ReportViewProps = {
   report: Report
@@ -19,7 +21,13 @@ export function ReportView({ report }: ReportViewProps) {
 
   return (
     <main className="report">
+      <h2 className="match-title">
+        <TeamLabel teams={report.teams} team={report.teams[0]} />{' '}
+        <span className="match-vs">vs</span>{' '}
+        <TeamLabel teams={report.teams} team={report.teams[1]} />
+      </h2>
       <RoundList
+        teams={report.teams}
         rounds={report.rounds}
         selectedRoundId={selectedRoundId}
         onSelect={setSelectedRoundId}
@@ -27,10 +35,14 @@ export function ReportView({ report }: ReportViewProps) {
       <TeamSwitch teams={report.teams} perspective={perspective} onChange={setPerspective} />
       {selectedRound && selectedTeams ? (
         <section className="round-detail">
-          <h2>
-            Round {selectedRound.id_round}: {selectedTeams.ATTACKERS.name} attack,{' '}
-            {selectedTeams.DEFENDERS.name} defend
-          </h2>
+          <header className="round-header">
+            <h3>Round {selectedRound.id_round}</h3>
+            <p>
+              <TeamLabel teams={report.teams} team={selectedTeams.ATTACKERS} /> attack,{' '}
+              <TeamLabel teams={report.teams} team={selectedTeams.DEFENDERS} /> defend.{' '}
+              {winnerOf(selectedTeams, selectedRound).name} won the round.
+            </p>
+          </header>
           <WinProbChart
             key={selectedRound.id_round}
             round={selectedRound}
@@ -47,7 +59,9 @@ export function ReportView({ report }: ReportViewProps) {
           />
         </section>
       ) : (
-        <p>Select a round.</p>
+        <p className="round-prompt">
+          Pick a round to see how each team&apos;s chances moved and which events moved them.
+        </p>
       )}
     </main>
   )

@@ -1,0 +1,11 @@
+@layer components {
+  .team-label::before {
+    display: inline-block;
+    width: 1em;
+    height: var(--space-1);
+    margin-inline-end: 0.35em;
+    vertical-align: middle;
+    background: var(--team);
+    content: '';
+  }
+}

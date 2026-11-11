@@ -34,8 +34,8 @@
     --accent: #ff6a13;
     --on-accent: #1b1917;
     --glow: #ff6a13;
-    --team-a: #41c6b0;
-    --team-b: #b79cff;
+    --team-a: #f0e2c8;
+    --team-b: #b9533a;
   }
 
   :root:has([data-game='valorant']) {
@@ -43,5 +43,13 @@
     --glow: #ff4654;
     --team-a: #ff5865;
     --team-b: #5b9bff;
+  }
+
+  [data-team='a'] {
+    --team: var(--team-a);
+  }
+
+  [data-team='b'] {
+    --team: var(--team-b);
   }
 }

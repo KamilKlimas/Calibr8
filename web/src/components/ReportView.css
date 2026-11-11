@@ -1,0 +1,35 @@
+@layer components {
+  .match-title {
+    font-size: var(--text-2xl);
+  }
+
+  .match-vs {
+    color: var(--muted);
+    font-size: var(--text-lg);
+    text-transform: none;
+  }
+
+  .round-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .round-header > * {
+    margin: 0;
+  }
+
+  .round-header p {
+    color: var(--muted);
+  }
+
+  .round-header .team-label {
+    color: var(--ink);
+  }
+
+  .round-prompt {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 3px solid var(--accent);
+    color: var(--muted);
+  }
+}

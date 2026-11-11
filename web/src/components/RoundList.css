@@ -1,6 +1,34 @@
 @layer components {
   .round-list li {
-    margin-inline-start: calc(var(--space-1) - var(--slant));
+    --gap: var(--space-1);
+
+    position: relative;
+    margin-inline-start: calc(var(--gap) - var(--slant));
+    padding-block-end: calc(2 * var(--space-1));
+  }
+
+  .round-list li::after {
+    position: absolute;
+    inset-inline: 0 var(--slant);
+    bottom: 0;
+    height: var(--space-1);
+    background: var(--team);
+    content: '';
+  }
+
+  .round-list li[data-sides-switched] {
+    --gap: var(--space-5);
+  }
+
+  .round-list li[data-sides-switched]::before {
+    position: absolute;
+    top: 0;
+    bottom: calc(2 * var(--space-1));
+    left: calc(var(--gap) / -2 - 1px);
+    width: calc(var(--slant) + 2px);
+    background: var(--muted);
+    clip-path: polygon(var(--slant) 0, 100% 0, 2px 100%, 0 100%);
+    content: '';
   }
 
   .round-list button {

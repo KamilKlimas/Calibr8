@@ -13,6 +13,16 @@ export function teamsOfRound(teams: Report['teams'], round: Round): RoundTeams {
   return { ATTACKERS: attackers, DEFENDERS: defenders }
 }
 
+export type TeamSlot = 'a' | 'b'
+
+export function teamSlot(teams: Report['teams'], team: Team): TeamSlot {
+  return team.team_id === teams[0].team_id ? 'a' : 'b'
+}
+
+export function winnerOf(roundTeams: RoundTeams, round: Round): Team {
+  return round.attackers_won ? roundTeams.ATTACKERS : roundTeams.DEFENDERS
+}
+
 export function valueFor(frame: TeamFrame, team: Team): number {
   const value = frame[team.team_id]
   if (value === undefined) {

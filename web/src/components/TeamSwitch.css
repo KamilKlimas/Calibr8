@@ -1,0 +1,5 @@
+@layer components {
+  .team-switch > .field-label {
+    flex-basis: 100%;
+  }
+}
