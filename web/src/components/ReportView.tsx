@@ -18,7 +18,7 @@ export function ReportView({ report }: ReportViewProps) {
   const selectedTeams = selectedRound ? teamsOfRound(report.teams, selectedRound) : null
 
   return (
-    <main>
+    <main className="report">
       <RoundList
         rounds={report.rounds}
         selectedRoundId={selectedRoundId}
@@ -26,7 +26,7 @@ export function ReportView({ report }: ReportViewProps) {
       />
       <TeamSwitch teams={report.teams} perspective={perspective} onChange={setPerspective} />
       {selectedRound && selectedTeams ? (
-        <section>
+        <section className="round-detail">
           <h2>
             Round {selectedRound.id_round}: {selectedTeams.ATTACKERS.name} attack,{' '}
             {selectedTeams.DEFENDERS.name} defend

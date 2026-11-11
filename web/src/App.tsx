@@ -24,7 +24,7 @@ function App() {
 
   return (
     <div className="app" data-game={game}>
-      <header>
+      <header className="app-header">
         <h1>
           WinProb: {GAME_LABELS[game]}
           {jobId ? ', your match' : ', showcase match'}
