@@ -27,7 +27,7 @@ function App() {
       <header className="app-header">
         <h1 className="brand">
           <img src={GAME_LOGOS[game]} alt="" />
-          Calibre
+          Calibr8
         </h1>
         <GameSwitch game={game} onChange={showGame} />
       </header>

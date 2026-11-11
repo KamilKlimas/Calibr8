@@ -27,7 +27,12 @@ export function UploadForm({ onStarted, onAccepted }: UploadFormProps) {
     <form className="upload-form" onSubmit={handleSubmit}>
       <label className="field">
         <span className="field-label">
-          CS2 demo (.dem){limit.data ? `, up to ${limit.data.label}` : null}
+          CS2 demo (.dem)
+          {limit.data ? (
+            <>
+              , up to <span className="field-limit">{limit.data.label}</span>
+            </>
+          ) : null}
         </span>
         <input type="file" name="demo" accept=".dem" required />
       </label>

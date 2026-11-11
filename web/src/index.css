@@ -186,7 +186,8 @@ input[type='file']::file-selector-button {
 :is(.toggle-group > button, .round-list button, button[type='submit']) {
   --cut-start: var(--slant);
   --cut-end: var(--slant);
-  --shape: polygon(var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%);
+  --outer: var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%;
+  --shape: polygon(var(--outer));
 
   padding-block: calc(var(--space-2) + 1px);
   padding-inline: calc(var(--space-3) + var(--slant));
@@ -281,6 +282,17 @@ button[type='submit']:disabled::after {
 :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible::before {
   inset: -3px;
   background: var(--ink);
+  clip-path: polygon(
+    evenodd,
+    var(--outer),
+    var(--cut-start) 0,
+    calc(var(--cut-start) + 2px) 2px,
+    2px calc(100% - 2px),
+    calc(100% - var(--cut-end) - 2px) calc(100% - 2px),
+    calc(100% - 2px) 2px,
+    calc(var(--cut-start) + 2px) 2px,
+    var(--cut-start) 0
+  );
 }
 
 .app {
@@ -347,13 +359,14 @@ button[type='submit']:disabled::after {
 .app-header h1 {
   margin: 0;
   font-size: var(--text-lg);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  text-transform: none;
 }
 
 .brand img {
@@ -399,6 +412,10 @@ button[type='submit']:disabled::after {
 .field-label {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.field-limit {
+  white-space: nowrap;
 }
 
 .report-source {

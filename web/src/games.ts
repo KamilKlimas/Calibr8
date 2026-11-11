@@ -1,6 +1,6 @@
 import type { GameName } from './api/report'
-import logoOrange from './assets/logo/calibre-orange.svg'
-import logoRed from './assets/logo/calibre-red.svg'
+import logoOrange from './assets/logo/calibr8-orange.svg'
+import logoRed from './assets/logo/calibr8-red.svg'
 
 export const GAME_LABELS: Record<GameName, string> = {
   cs2: 'CS2',
