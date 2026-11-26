@@ -1,14 +1,16 @@
 @layer components {
   .calibration-note {
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     max-width: var(--measure);
+    color: var(--muted);
     font-size: 0.9rem;
   }
 
   .calibration-note-trigger {
     display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
     padding: 0;
     border: 0;
     background: none;
@@ -55,8 +57,9 @@
     margin-block-start: var(--space-2);
   }
 
-  .calibration-note:hover .calibration-note-tooltip,
-  .calibration-note:focus-within .calibration-note-tooltip {
+  .calibration-note-trigger:hover ~ .calibration-note-tooltip,
+  .calibration-note-trigger:focus-visible ~ .calibration-note-tooltip,
+  .calibration-note-tooltip:hover {
     visibility: visible;
     opacity: 1;
   }

@@ -16,17 +16,23 @@ const ROUTING_LABELS: Record<Routing, string> = {
 export function CalibrationNote({ model, perspective }: CalibrationNoteProps) {
   const { calibration } = model
   const tooltipId = useId()
+  const labelId = useId()
 
   return (
     <aside className="calibration-note">
-      <button type="button" className="calibration-note-trigger" aria-describedby={tooltipId}>
+      <button
+        type="button"
+        className="calibration-note-trigger"
+        aria-labelledby={labelId}
+        aria-describedby={tooltipId}
+      >
         <svg className="calibration-note-icon" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
           <rect x="7.25" y="7" width="1.5" height="5" fill="currentColor" />
           <circle cx="8" cy="4.75" r="1" fill="currentColor" />
         </svg>
-        About the model and Δp
       </button>
+      <span id={labelId}>About the model and Δp</span>
       <div className="calibration-note-tooltip" role="tooltip" id={tooltipId}>
         <p>
           This report comes from model fold {model.fold}, {ROUTING_LABELS[model.routing]}. On{' '}
