@@ -90,12 +90,16 @@ def run_build_demo_hashes(args: argparse.Namespace) -> None:
 
 
 def run_export_report(args: argparse.Namespace) -> None:
+    from datetime import UTC, datetime
+
     import pandas as pd
 
     from winprob.report.build import build_report
     from winprob.report.routing import load_fold_router
     from winprob.report.sanity import END_AGREEMENT_FLOOR, end_agreement
+    from winprob.report.schema import CorpusSource
     from winprob.report.serving import compute_serving_stats
+    from winprob.seq.artifacts import compute_artifact_id
 
     defaults = GAMES[args.game]
     adapter, entries = adapter_and_entries(args)
@@ -104,7 +108,9 @@ def run_export_report(args: argparse.Namespace) -> None:
         raise SystemExit(f"Game {args.game_id} is not in the {args.game} manifest.")
 
     corpus = pd.read_parquet(defaults.snapshots)
-    router = load_fold_router(args.models_dir or defaults.models, corpus)
+    models_dir = args.models_dir or defaults.models
+    router = load_fold_router(models_dir, corpus)
+    artifact_id = compute_artifact_id(models_dir, defaults.snapshots, defaults.events)
     stats = compute_serving_stats(corpus, pd.read_parquet(defaults.events), router)
     route = router.route(entry.match_id)
 
@@ -112,8 +118,10 @@ def run_export_report(args: argparse.Namespace) -> None:
         args.game,
         adapter.parse(entry.source, entry.match_id, entry.game_id),
         route.predictor,
-        stats.provenance(route),
+        stats.provenance(route, artifact_id),
         stats.threshold,
+        CorpusSource(game_id=entry.game_id),
+        datetime.now(UTC),
     )
 
     agreement = end_agreement(report)

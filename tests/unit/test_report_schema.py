@@ -64,7 +64,10 @@ def round_data(id_round: int, first_event_id: int) -> dict[str, Any]:
 def report_data() -> dict[str, Any]:
     return {
         "game": "cs2",
+        "source": {"kind": "corpus", "game_id": 12},
+        "created_at": "2026-11-26T12:00:00Z",
         "model": {
+            "artifact_id": "0123456789abcdef",
             "fold": 0,
             "routing": "fixed_fold",
             "temperature": 1.08,
@@ -96,13 +99,13 @@ def rejected(data: dict[str, Any], match: str) -> None:
 
 def test_valid_report_survives_a_json_round_trip():
     report = Report.model_validate(report_data())
-    assert report.schema_version == 1
+    assert report.schema_version == 2
     assert Report.model_validate_json(report.model_dump_json()) == report
 
 
 def test_unknown_schema_version_is_rejected():
     data = report_data()
-    data["schema_version"] = 2
+    data["schema_version"] = 1
     rejected(data, "schema_version")
 
 
@@ -249,3 +252,88 @@ def test_rms_gap_must_be_the_root_of_reliability() -> None:
     data = report_data()
     data["model"]["calibration"]["rms_gap"] = 0.0004
     rejected(data, "rms_gap")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"kind": "cs2_demo", "sha256": "a" * 64},
+        {"kind": "valorant_match", "match_id": "aaaaaaaa-3b4d-4c5e-8f60-112233445566"},
+        {"kind": "corpus", "game_id": 3},
+    ],
+)
+def test_every_source_kind_round_trips_through_json(source):
+    data = report_data()
+    data["source"] = source
+    report = Report.model_validate(data)
+
+    assert Report.model_validate_json(report.model_dump_json()) == report
+    assert report.model_dump(mode="json")["source"] == source
+
+
+def test_unknown_source_kind_is_rejected():
+    data = report_data()
+    data["source"] = {"kind": "upload", "game_id": 1}
+    rejected(data, "source")
+
+
+@pytest.mark.parametrize("sha256", ["a" * 63, "A" * 64, "g" * 64, ""])
+def test_demo_source_needs_a_lowercase_hex_sha256(sha256):
+    data = report_data()
+    data["source"] = {"kind": "cs2_demo", "sha256": sha256}
+    rejected(data, "sha256")
+
+
+@pytest.mark.parametrize(
+    "match_id",
+    [
+        "AAAAAAAA-3B4D-4C5E-8F60-112233445566",
+        "aaaaaaaa3b4d4c5e8f60112233445566",
+        "not-a-uuid",
+        "aaaaaaaa-3b4d-4c5e-8f60-11223344556",
+        "",
+    ],
+)
+def test_valorant_source_needs_a_lowercase_hyphenated_uuid(match_id):
+    data = report_data()
+    data["source"] = {"kind": "valorant_match", "match_id": match_id}
+    rejected(data, "match_id")
+
+
+def test_source_with_a_field_of_another_kind_is_rejected():
+    data = report_data()
+    data["source"] = {"kind": "corpus", "game_id": 1, "sha256": "a" * 64}
+    rejected(data, "sha256")
+
+
+@pytest.mark.parametrize(
+    "artifact_id", ["0" * 15, "0" * 17, "ABCDEF0123456789", "x" * 16]
+)
+def test_artifact_id_needs_sixteen_lowercase_hex_characters(artifact_id):
+    data = report_data()
+    data["model"]["artifact_id"] = artifact_id
+    rejected(data, "artifact_id")
+
+
+def test_created_at_is_serialized_in_iso_8601_with_z():
+    report = Report.model_validate(report_data())
+
+    assert '"created_at":"2026-11-26T12:00:00Z"' in report.model_dump_json()
+
+
+def test_created_at_without_a_timezone_is_rejected():
+    data = report_data()
+    data["created_at"] = "2026-11-26T12:00:00"
+    rejected(data, "created_at")
+
+
+def test_created_at_outside_utc_is_rejected():
+    data = report_data()
+    data["created_at"] = "2026-11-26T12:00:00+02:00"
+    rejected(data, "UTC")
+
+
+def test_report_without_a_source_is_rejected():
+    data = report_data()
+    del data["source"]
+    rejected(data, "source")

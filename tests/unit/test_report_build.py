@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import numpy as np
 import pytest
 
@@ -9,12 +11,14 @@ from winprob.errors import EngineError, InputRejected
 from winprob.report.build import NoRoundsToReport, build_report
 from winprob.report.schema import (
     Calibration,
+    CorpusSource,
     HighlightThreshold,
     ModelProvenance,
     Report,
 )
 
 PROVENANCE = ModelProvenance(
+    artifact_id="0123456789abcdef",
     fold=0,
     routing="fixed_fold",
     temperature=1.08,
@@ -27,6 +31,8 @@ PROVENANCE = ModelProvenance(
     ),
 )
 THRESHOLD = HighlightThreshold(value=0.05, quantile=0.95)
+SOURCE = CorpusSource(game_id=1)
+CREATED_AT = datetime(2026, 11, 26, 12, 0, tzinfo=UTC)
 
 
 class ScriptedPredictor:
@@ -57,6 +63,8 @@ def build(curves, events=(), predictor=None, players=("p1", "p2", "p3")) -> Repo
         predictor or ScriptedPredictor(curves),
         PROVENANCE,
         THRESHOLD,
+        SOURCE,
+        CREATED_AT,
     )
 
 
@@ -140,7 +148,13 @@ def test_player_without_a_name_is_shown_by_id():
     parsed = ParsedGame([snapshot(1, 1)], [], metadata)
 
     report = build_report(
-        "cs2", parsed, ScriptedPredictor({1: [0.5]}), PROVENANCE, THRESHOLD
+        "cs2",
+        parsed,
+        ScriptedPredictor({1: [0.5]}),
+        PROVENANCE,
+        THRESHOLD,
+        SOURCE,
+        CREATED_AT,
     )
 
     assert report.players["p1"].name == "p1"
@@ -150,7 +164,15 @@ def test_game_without_rounds_is_rejected_as_input():
     parsed = ParsedGame([], [], metadata_for())
 
     with pytest.raises(NoRoundsToReport):
-        build_report("cs2", parsed, ScriptedPredictor({}), PROVENANCE, THRESHOLD)
+        build_report(
+            "cs2",
+            parsed,
+            ScriptedPredictor({}),
+            PROVENANCE,
+            THRESHOLD,
+            SOURCE,
+            CREATED_AT,
+        )
     assert issubclass(NoRoundsToReport, InputRejected)
 
 
@@ -187,7 +209,13 @@ def test_team_frame_follows_the_attacking_team_across_the_side_switch():
     parsed = ParsedGame(snapshots, events, metadata)
 
     report = build_report(
-        "cs2", parsed, ScriptedPredictor(curves), PROVENANCE, THRESHOLD
+        "cs2",
+        parsed,
+        ScriptedPredictor(curves),
+        PROVENANCE,
+        THRESHOLD,
+        SOURCE,
+        CREATED_AT,
     )
 
     first, after_switch = report.rounds

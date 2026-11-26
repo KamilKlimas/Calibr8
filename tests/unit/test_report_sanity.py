@@ -14,7 +14,10 @@ def report_with(endings: list[tuple[float, bool]]) -> Report:
     return Report.model_validate(
         {
             "game": "cs2",
+            "source": {"kind": "corpus", "game_id": 1},
+            "created_at": "2026-11-26T12:00:00Z",
             "model": {
+                "artifact_id": "0123456789abcdef",
                 "fold": 0,
                 "routing": "out_of_fold",
                 "temperature": 1.0,

@@ -31,6 +31,34 @@ export type Calibration = {
 };
 
 /**
+ * CorpusSource
+ */
+export type CorpusSource = {
+    /**
+     * Kind
+     */
+    kind: 'corpus';
+    /**
+     * Game Id
+     */
+    game_id: number;
+};
+
+/**
+ * Cs2DemoSource
+ */
+export type Cs2DemoSource = {
+    /**
+     * Kind
+     */
+    kind: 'cs2_demo';
+    /**
+     * Sha256
+     */
+    sha256: string;
+};
+
+/**
  * CurvePoint
  */
 export type CurvePoint = {
@@ -128,6 +156,20 @@ export type FailedJob = {
 };
 
 /**
+ * GameModel
+ */
+export type GameModel = {
+    /**
+     * Game
+     */
+    game: 'cs2' | 'valorant';
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -155,6 +197,10 @@ export type HighlightThreshold = {
  * ModelProvenance
  */
 export type ModelProvenance = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
     /**
      * Fold
      */
@@ -223,11 +269,25 @@ export type Report = {
     /**
      * Schema Version
      */
-    schema_version: 1;
+    schema_version: 2;
     /**
      * Game
      */
     game: 'cs2' | 'valorant';
+    /**
+     * Source
+     */
+    source: ({
+        kind: 'cs2_demo';
+    } & Cs2DemoSource) | ({
+        kind: 'valorant_match';
+    } & ValorantMatchSource) | ({
+        kind: 'corpus';
+    } & CorpusSource);
+    /**
+     * Created At
+     */
+    created_at: string;
     model: ModelProvenance;
     highlight_threshold: HighlightThreshold;
     /**
@@ -418,6 +478,20 @@ export type ValorantJobRequest = {
     match_id: string;
 };
 
+/**
+ * ValorantMatchSource
+ */
+export type ValorantMatchSource = {
+    /**
+     * Kind
+     */
+    kind: 'valorant_match';
+    /**
+     * Match Id
+     */
+    match_id: string;
+};
+
 export type PingApiPingGetData = {
     body?: never;
     path?: never;
@@ -449,6 +523,36 @@ export type GetUploadLimitApiUploadLimitGetResponses = {
 };
 
 export type GetUploadLimitApiUploadLimitGetResponse = GetUploadLimitApiUploadLimitGetResponses[keyof GetUploadLimitApiUploadLimitGetResponses];
+
+export type GetGameModelApiGamesGameModelGetData = {
+    body?: never;
+    path: {
+        /**
+         * Game
+         */
+        game: 'cs2' | 'valorant';
+    };
+    query?: never;
+    url: '/api/games/{game}/model';
+};
+
+export type GetGameModelApiGamesGameModelGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetGameModelApiGamesGameModelGetError = GetGameModelApiGamesGameModelGetErrors[keyof GetGameModelApiGamesGameModelGetErrors];
+
+export type GetGameModelApiGamesGameModelGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GameModel;
+};
+
+export type GetGameModelApiGamesGameModelGetResponse = GetGameModelApiGamesGameModelGetResponses[keyof GetGameModelApiGamesGameModelGetResponses];
 
 export type GetCorpusReportApiGamesGameGameIdReportGetData = {
     body?: never;

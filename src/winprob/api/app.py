@@ -3,13 +3,14 @@ import os
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from winprob.adapters.valorant.fetch import HenrikMatchSource
 from winprob.api.jobs import Job, JobStore, PendingJob
@@ -30,8 +31,17 @@ from winprob.paths import UPLOADS_DIR
 from winprob.report.build import build_report
 from winprob.report.routing import FoldRouter, Route, load_fold_router
 from winprob.report.sanity import check_end_agreement
-from winprob.report.schema import GameName, Report
+from winprob.report.schema import (
+    ARTIFACT_ID_PATTERN,
+    CorpusSource,
+    Cs2DemoSource,
+    GameName,
+    Report,
+    ReportSource,
+    ValorantMatchSource,
+)
 from winprob.report.serving import ServingStats, compute_serving_stats
+from winprob.seq.artifacts import compute_artifact_id
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +72,7 @@ class GameServing:
     entries: Mapping[int, ManifestEntry]
     router: FoldRouter
     stats: ServingStats
+    artifact_id: str
     corpus_files: Mapping[str, int] = field(default_factory=dict)
 
 
@@ -75,6 +86,9 @@ def load_game(game: GameName, defaults: GameDefaults) -> GameServing:
         entries={entry.game_id: entry for entry in entries},
         router=router,
         stats=stats,
+        artifact_id=compute_artifact_id(
+            defaults.models, defaults.snapshots, defaults.events
+        ),
         corpus_files=(
             read_demo_hashes(defaults.demo_hashes, entries)
             if defaults.demo_hashes
@@ -84,14 +98,20 @@ def load_game(game: GameName, defaults: GameDefaults) -> GameServing:
 
 
 def scored_report(
-    game: GameName, serving: GameServing, route: Route, parsed: ParsedGame
+    game: GameName,
+    serving: GameServing,
+    route: Route,
+    parsed: ParsedGame,
+    source: ReportSource,
 ) -> Report:
     report = build_report(
         game,
         parsed,
         route.predictor,
-        serving.stats.provenance(route),
+        serving.stats.provenance(route, serving.artifact_id),
         serving.stats.threshold,
+        source,
+        datetime.now(UTC),
     )
     check_end_agreement(report)
     return report
@@ -100,14 +120,17 @@ def scored_report(
 def corpus_report(game: GameName, serving: GameServing, entry: ManifestEntry) -> Report:
     route = serving.router.route(entry.match_id)
     parsed = serving.adapter.parse(entry.source, entry.match_id, entry.game_id)
-    return scored_report(game, serving, route, parsed)
+    return scored_report(
+        game, serving, route, parsed, CorpusSource(game_id=entry.game_id)
+    )
 
 
 def upload_report(game: GameName, serving: GameServing, upload: SavedUpload) -> Report:
     try:
         route = serving.router.route(serving.corpus_files.get(upload.sha256))
         parsed = serving.adapter.parse(str(upload.path), UPLOAD_ID, UPLOAD_ID)
-        return scored_report(game, serving, route, parsed)
+        source = Cs2DemoSource(sha256=upload.sha256)
+        return scored_report(game, serving, route, parsed, source)
     finally:
         upload.path.unlink(missing_ok=True)
 
@@ -121,7 +144,8 @@ def valorant_report(
     )
     route = serving.router.route(corpus_match)
     parsed = serving.adapter.parse(match_uuid, UPLOAD_ID, UPLOAD_ID)
-    return scored_report("valorant", serving, route, parsed)
+    source = ValorantMatchSource(match_id=match_uuid)
+    return scored_report("valorant", serving, route, parsed, source)
 
 
 def henrik_fetcher() -> MatchFetcher | None:
@@ -148,6 +172,15 @@ class UploadLimit(BaseModel):
     label: str
 
 
+class GameModel(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
+
+    game: GameName
+    artifact_id: str = Field(pattern=ARTIFACT_ID_PATTERN)
+
+
 class ValorantJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -167,6 +200,12 @@ async def get_upload_limit(request: Request) -> UploadLimit:
     """A browser reports a 413 sent mid-transfer as a broken connection."""
     limit: int = request.app.state.max_upload_bytes
     return UploadLimit(max_bytes=limit, label=size_label(limit))
+
+
+@api.get("/games/{game}/model")
+def get_game_model(game: GameName, request: Request) -> GameModel:
+    serving: GameServing = request.app.state.games[game]
+    return GameModel(game=game, artifact_id=serving.artifact_id)
 
 
 @api.get("/games/{game}/{game_id}/report")

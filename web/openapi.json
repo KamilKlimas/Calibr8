@@ -42,6 +42,49 @@
         }
       }
     },
+    "/api/games/{game}/model": {
+      "get": {
+        "summary": "Get Game Model",
+        "operationId": "get_game_model_api_games__game__model_get",
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cs2",
+                "valorant"
+              ],
+              "type": "string",
+              "title": "Game"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameModel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{game}/{game_id}/report": {
       "get": {
         "summary": "Get Corpus Report",
@@ -318,6 +361,50 @@
         ],
         "title": "Calibration"
       },
+      "CorpusSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "corpus",
+            "title": "Kind",
+            "default": "corpus"
+          },
+          "game_id": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Game Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "game_id"
+        ],
+        "title": "CorpusSource"
+      },
+      "Cs2DemoSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "cs2_demo",
+            "title": "Kind",
+            "default": "cs2_demo"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "sha256"
+        ],
+        "title": "Cs2DemoSource"
+      },
       "CurvePoint": {
         "properties": {
           "r_step_idx": {
@@ -479,6 +566,30 @@
         ],
         "title": "FailedJob"
       },
+      "GameModel": {
+        "properties": {
+          "game": {
+            "type": "string",
+            "enum": [
+              "cs2",
+              "valorant"
+            ],
+            "title": "Game"
+          },
+          "artifact_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "title": "Artifact Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "game",
+          "artifact_id"
+        ],
+        "title": "GameModel"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -516,6 +627,11 @@
       },
       "ModelProvenance": {
         "properties": {
+          "artifact_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "title": "Artifact Id"
+          },
           "fold": {
             "type": "integer",
             "minimum": 0.0,
@@ -541,6 +657,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "artifact_id",
           "fold",
           "routing",
           "temperature",
@@ -624,9 +741,9 @@
         "properties": {
           "schema_version": {
             "type": "integer",
-            "const": 1,
+            "const": 2,
             "title": "Schema Version",
-            "default": 1
+            "default": 2
           },
           "game": {
             "type": "string",
@@ -635,6 +752,33 @@
               "valorant"
             ],
             "title": "Game"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cs2DemoSource"
+              },
+              {
+                "$ref": "#/components/schemas/ValorantMatchSource"
+              },
+              {
+                "$ref": "#/components/schemas/CorpusSource"
+              }
+            ],
+            "title": "Source",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "corpus": "#/components/schemas/CorpusSource",
+                "cs2_demo": "#/components/schemas/Cs2DemoSource",
+                "valorant_match": "#/components/schemas/ValorantMatchSource"
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
           },
           "model": {
             "$ref": "#/components/schemas/ModelProvenance"
@@ -677,6 +821,8 @@
         "required": [
           "schema_version",
           "game",
+          "source",
+          "created_at",
           "model",
           "highlight_threshold",
           "teams",
@@ -976,6 +1122,28 @@
           "match_id"
         ],
         "title": "ValorantJobRequest"
+      },
+      "ValorantMatchSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "valorant_match",
+            "title": "Kind",
+            "default": "valorant_match"
+          },
+          "match_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Match Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "match_id"
+        ],
+        "title": "ValorantMatchSource"
       }
     }
   }

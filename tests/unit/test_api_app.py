@@ -1,15 +1,23 @@
 import hashlib
 import time
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, current_thread
 
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
-from winprob.api.app import HENRIK_KEY_ENV, GameServing, create_app, henrik_fetcher
+from winprob.api.app import (
+    HENRIK_KEY_ENV,
+    GameServing,
+    create_app,
+    henrik_fetcher,
+    load_game,
+)
 from winprob.api.jobs import DoneJob, FailedJob
 from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
 from winprob.core.ports import MatchAdapter, ParsedGame
@@ -17,8 +25,17 @@ from winprob.corpus import ManifestEntry
 from winprob.errors import ArtifactError, InputRejected, UpstreamUnavailable
 from winprob.games import GameDefaults
 from winprob.report.routing import FIXED_FOLD, FoldRouter
-from winprob.report.schema import Calibration, GameName, HighlightThreshold, Report
+from winprob.report.schema import (
+    Calibration,
+    CorpusSource,
+    Cs2DemoSource,
+    GameName,
+    HighlightThreshold,
+    Report,
+    ValorantMatchSource,
+)
 from winprob.report.serving import ServingStats
+from winprob.seq.artifacts import compute_artifact_id
 
 
 class Constant:
@@ -64,6 +81,7 @@ GAMES: dict[GameName, GameDefaults] = {
 CALIBRATION = Calibration(
     brier=0.16, logloss=0.47, reliability=0.0004, rms_gap=0.02, n_rows=100
 )
+ARTIFACT_ID = "0123456789abcdef"
 ENTRY = ManifestEntry(source="demo_12.dem", match_id=5, game_id=12)
 
 
@@ -80,6 +98,7 @@ def serving(adapter=None, p: float = 0.9) -> GameServing:
             threshold=HighlightThreshold(value=0.05, quantile=0.95),
             calibration={0: CALIBRATION, 3: CALIBRATION},
         ),
+        artifact_id=ARTIFACT_ID,
     )
 
 
@@ -755,3 +774,94 @@ def test_openapi_lists_the_games_of_the_report_contract():
     assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/Report"
     }
+
+
+def test_corpus_report_names_its_game_as_the_source():
+    with client_for(serving()) as client:
+        response = client.get("/api/games/cs2/12/report")
+
+    assert Report.model_validate_json(response.content).source == CorpusSource(
+        game_id=12
+    )
+
+
+def test_corpus_report_carries_the_artifact_id_of_its_game():
+    with client_for(serving()) as client:
+        model = client.get("/api/games/cs2/12/report").json()["model"]
+
+    assert model["artifact_id"] == ARTIFACT_ID
+
+
+def test_report_is_stamped_with_a_utc_creation_time_taken_at_build():
+    before = datetime.now(UTC)
+    with client_for(serving()) as client:
+        response = client.get("/api/games/cs2/12/report")
+    report = Report.model_validate_json(response.content)
+
+    assert before <= report.created_at <= datetime.now(UTC)
+
+
+def test_upload_report_names_the_sha256_of_the_uploaded_bytes(tmp_path):
+    with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
+        finished_job(client.app, job_id)
+        report = client.app.state.jobs.report(job_id)
+
+    assert report.source == Cs2DemoSource(sha256=hashlib.sha256(b"demo").hexdigest())
+
+
+def test_uploaded_corpus_demo_keeps_the_demo_source_not_the_corpus_one(tmp_path):
+    corpus_files = {hashlib.sha256(b"corpus demo").hexdigest(): ENTRY.match_id}
+    app = upload_app(FakeAdapter(), tmp_path, corpus_files=corpus_files)
+
+    with TestClient(app) as client:
+        job_id = client.post("/api/jobs/cs2", content=b"corpus demo").json()["job_id"]
+        finished_job(client.app, job_id)
+        report = client.app.state.jobs.report(job_id)
+
+    assert report.model.routing == "out_of_fold"
+    assert report.source == Cs2DemoSource(
+        sha256=hashlib.sha256(b"corpus demo").hexdigest()
+    )
+
+
+def test_valorant_report_names_the_normalized_match_id_as_the_source():
+    with TestClient(valorant_app()) as client:
+        _, job = submit_valorant(client, NEW_UUID.upper())
+        report = client.app.state.jobs.report(job.job_id)
+
+    assert report.source == ValorantMatchSource(match_id=NEW_UUID)
+
+
+def test_game_model_endpoint_returns_the_artifact_id_of_that_game():
+    with client_for(serving()) as client:
+        response = client.get("/api/games/cs2/model")
+
+    assert response.status_code == 200
+    assert response.json() == {"game": "cs2", "artifact_id": ARTIFACT_ID}
+
+
+def test_game_model_endpoint_of_an_unknown_game_is_a_bad_request():
+    with client_for(serving()) as client:
+        assert client.get("/api/games/dota/model").status_code == 422
+
+
+def test_loaded_game_artifact_id_covers_the_models_snapshots_and_events_of_its_defaults(
+    monkeypatch, tmp_path
+):
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "fold_0.pt").write_bytes(b"fold")
+    snapshots = tmp_path / "snapshots.parquet"
+    pd.DataFrame({"a": [1]}).to_parquet(snapshots)
+    events = tmp_path / "events.parquet"
+    pd.DataFrame({"b": [2]}).to_parquet(events)
+    paths = replace(defaults("cs2"), models=models, snapshots=snapshots, events=events)
+    monkeypatch.setattr("winprob.api.app.load_fold_router", lambda *args: "router")
+    monkeypatch.setattr("winprob.api.app.compute_serving_stats", lambda *args: "stats")
+    monkeypatch.setattr("winprob.api.app.manifest_entries", lambda game: [ENTRY])
+    monkeypatch.setattr("winprob.api.app.game_adapter", lambda game: FakeAdapter())
+
+    loaded = load_game("cs2", paths)
+
+    assert loaded.artifact_id == compute_artifact_id(models, snapshots, events)

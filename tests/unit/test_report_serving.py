@@ -8,6 +8,7 @@ from winprob.errors import ArtifactError
 from winprob.report.routing import FoldRouter
 from winprob.report.serving import compute_serving_stats
 
+ARTIFACT_ID = "0123456789abcdef"
 NO_EVENTS = pd.DataFrame(columns=list(RoundEvent.model_fields))
 
 
@@ -71,11 +72,12 @@ def test_provenance_joins_the_route_with_its_folds_calibration():
     fold_router = router({0: Constant(0.8), 3: Constant(0.3)}, {1: 0, 2: 3})
     stats = compute_serving_stats(corpus(1, 2), NO_EVENTS, fold_router)
 
-    provenance = stats.provenance(fold_router.route(2))
+    provenance = stats.provenance(fold_router.route(2), ARTIFACT_ID)
 
     assert (provenance.fold, provenance.routing) == (3, "out_of_fold")
     assert provenance.temperature == pytest.approx(1.3)
     assert provenance.calibration == stats.calibration[3]
+    assert provenance.artifact_id == ARTIFACT_ID
 
 
 def test_a_fold_that_held_out_nothing_cannot_serve():

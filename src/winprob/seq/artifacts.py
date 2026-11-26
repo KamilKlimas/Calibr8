@@ -1,3 +1,5 @@
+import hashlib
+import os
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +9,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from winprob.core.state import FEATURE_COLUMNS
+from winprob.errors import ArtifactError
 from winprob.seq.model import SequenceModel
 
 REQUIRED_META_KEYS = {
@@ -19,6 +22,9 @@ REQUIRED_META_KEYS = {
 }
 
 FoldArtifact = tuple[SequenceModel, dict[str, Any]]
+
+ARTIFACT_ID_LENGTH = 16
+HASH_CHUNK_BYTES = 1024**2
 
 
 def save_fold_artifact(
@@ -86,6 +92,33 @@ def fold_number(path: Path) -> int:
 
 def sorted_fold_artifacts(models_dir: str | Path) -> list[Path]:
     return sorted(Path(models_dir).glob("fold_*.pt"), key=fold_number)
+
+
+def compute_artifact_id(
+    models_dir: str | Path,
+    snapshots_path: str | Path,
+    events_path: str | Path,
+) -> str:
+    """Names the folds and data that scored a report, so a stale one is detectable."""
+    folds = sorted_fold_artifacts(models_dir)
+    if not folds:
+        raise ArtifactError(f"No fold_*.pt files in '{models_dir}'.")
+    digest = hashlib.sha256()
+    for path in [*folds, Path(snapshots_path), Path(events_path)]:
+        with path.open("rb") as file:
+            framed_size = os.fstat(file.fileno()).st_size
+            digest.update(path.name.encode("utf-8") + b"\0")
+            digest.update(framed_size.to_bytes(8, "big"))
+            bytes_read = 0
+            while chunk := file.read(HASH_CHUNK_BYTES):
+                digest.update(chunk)
+                bytes_read += len(chunk)
+        if bytes_read != framed_size:
+            raise ArtifactError(
+                f"File '{path.name}' changed while hashing: "
+                f"framed {framed_size} bytes, read {bytes_read}."
+            )
+    return digest.hexdigest()[:ARTIFACT_ID_LENGTH]
 
 
 def load_fold_artifacts(models_dir: str | Path) -> dict[int, FoldArtifact]:

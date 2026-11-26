@@ -27,8 +27,9 @@ class ServingStats:
     threshold: HighlightThreshold
     calibration: dict[int, Calibration]
 
-    def provenance(self, route: Route) -> ModelProvenance:
+    def provenance(self, route: Route, artifact_id: str) -> ModelProvenance:
         return ModelProvenance(
+            artifact_id=artifact_id,
             fold=route.fold,
             routing=route.routing,
             temperature=route.temperature,

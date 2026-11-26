@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -21,6 +22,7 @@ from winprob.report.schema import (
     Player,
     Report,
     ReportEvent,
+    ReportSource,
     Round,
     Team,
 )
@@ -99,6 +101,8 @@ def build_report(
     predictor: WinProbModel,
     provenance: ModelProvenance,
     threshold: HighlightThreshold,
+    source: ReportSource,
+    created_at: datetime,
 ) -> Report:
     if not parsed.snapshots:
         raise NoRoundsToReport("No round survived validation.")
@@ -148,6 +152,8 @@ def build_report(
 
     return Report(
         game=game,
+        source=source,
+        created_at=created_at,
         model=provenance,
         highlight_threshold=threshold,
         teams=(

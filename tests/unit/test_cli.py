@@ -1,3 +1,8 @@
+import json
+from dataclasses import replace
+from datetime import UTC, timedelta
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
 
@@ -12,6 +17,8 @@ from winprob.paths import (
     REPORTS_DIR,
     VALORANT_MODELS_DIR,
 )
+from winprob.report.schema import CorpusSource
+from winprob.seq.artifacts import compute_artifact_id
 
 
 @pytest.fixture(autouse=True)
@@ -47,6 +54,89 @@ def test_export_of_a_game_outside_the_manifest_stops_before_loading_anything(
 
     with pytest.raises(SystemExit, match="Game 7 is not in the cs2 manifest"):
         app.main(["export-report", "--game", "cs2", "--game-id", "7"])
+
+
+def test_export_report_names_corpus_source_artifact_of_given_models_dir_and_utc_time(
+    monkeypatch, tmp_path
+):
+    def make_models(name: str, content: bytes):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "fold_0.pt").write_bytes(content)
+        return directory
+
+    given_models = make_models("given", b"given")
+    default_models = make_models("default", b"default")
+    snapshots = tmp_path / "snapshots.parquet"
+    snapshots.write_bytes(b"snapshots")
+    events = tmp_path / "events.parquet"
+    events.write_bytes(b"events")
+    defaults = replace(
+        app.GAMES["cs2"], models=default_models, snapshots=snapshots, events=events
+    )
+    entry = SimpleNamespace(game_id=7, match_id=70, source="demo.dem")
+    built: dict = {}
+
+    class FakeAdapter:
+        def parse(self, source, match_id, game_id):
+            return "parsed"
+
+    class FakeStats:
+        threshold = "threshold"
+
+        def provenance(self, route, artifact_id):
+            return artifact_id
+
+    def fake_build_report(game, parsed, predictor, provenance, threshold, source, now):
+        built.update(provenance=provenance, source=source, created_at=now)
+        return SimpleNamespace(
+            rounds=[],
+            model_dump_json=lambda: json.dumps({"artifact_id": provenance}),
+        )
+
+    monkeypatch.setitem(app.GAMES, "cs2", defaults)
+    monkeypatch.setattr(
+        app, "adapter_and_entries", lambda args: (FakeAdapter(), [entry])
+    )
+    monkeypatch.setattr("pandas.read_parquet", lambda path: pd.DataFrame())
+    monkeypatch.setattr(
+        "winprob.report.routing.load_fold_router",
+        lambda models_dir, corpus: SimpleNamespace(
+            route=lambda match_id: SimpleNamespace(
+                predictor="predictor", fold=0, routing="out_of_fold"
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        "winprob.report.serving.compute_serving_stats",
+        lambda corpus, events_frame, router: FakeStats(),
+    )
+    monkeypatch.setattr("winprob.report.build.build_report", fake_build_report)
+    monkeypatch.setattr("winprob.report.sanity.end_agreement", lambda report: 1.0)
+    output = tmp_path / "report.json"
+
+    app.main(
+        [
+            "export-report",
+            "--game",
+            "cs2",
+            "--game-id",
+            "7",
+            "--models-dir",
+            str(given_models),
+            "--output",
+            str(output),
+        ]
+    )
+
+    given_id = compute_artifact_id(given_models, snapshots, events)
+    default_id = compute_artifact_id(default_models, snapshots, events)
+    assert built["source"] == CorpusSource(game_id=7)
+    assert built["provenance"] == given_id
+    assert given_id != default_id
+    assert built["created_at"].tzinfo is UTC
+    assert built["created_at"].utcoffset() == timedelta(0)
+    assert json.loads(output.read_text(encoding="utf-8")) == {"artifact_id": given_id}
 
 
 def test_a_command_is_required():

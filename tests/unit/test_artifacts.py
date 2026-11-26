@@ -1,3 +1,7 @@
+import hashlib
+import os
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,8 +10,10 @@ from sklearn.preprocessing import StandardScaler
 
 from tests.support.fold_artifacts import make_meta, make_model, make_scaler
 from winprob.core.state import FEATURE_COLUMNS
+from winprob.errors import ArtifactError
 from winprob.seq.artifacts import (
     build_fold_index,
+    compute_artifact_id,
     load_fold_artifact,
     save_fold_artifact,
     sorted_fold_artifacts,
@@ -205,3 +211,147 @@ def test_fold_artifacts_sort_numerically(tmp_path):
         "fold_2.pt",
         "fold_10.pt",
     ]
+
+
+def framed(name: str, content: bytes) -> bytes:
+    return name.encode() + b"\0" + len(content).to_bytes(8, "big") + content
+
+
+def fold_files(tmp_path, folds=(0, 1)):
+    models = tmp_path / "models"
+    models.mkdir()
+    for fold in folds:
+        (models / f"fold_{fold}.pt").write_bytes(f"fold {fold}".encode())
+    snapshots = tmp_path / "snapshots.parquet"
+    snapshots.write_bytes(b"snapshots")
+    events = tmp_path / "events.parquet"
+    events.write_bytes(b"events")
+    return models, snapshots, events
+
+
+def test_artifact_id_is_the_truncated_sha256_of_framed_folds_snapshots_and_events(
+    tmp_path,
+):
+    files = fold_files(tmp_path)
+    framed_bytes = (
+        framed("fold_0.pt", b"fold 0")
+        + framed("fold_1.pt", b"fold 1")
+        + framed("snapshots.parquet", b"snapshots")
+        + framed("events.parquet", b"events")
+    )
+    expected = hashlib.sha256(framed_bytes).hexdigest()[:16]
+
+    assert compute_artifact_id(*files) == expected
+
+
+@pytest.mark.parametrize("fold", [0, 1])
+def test_artifact_id_changes_when_any_fold_file_changes(tmp_path, fold):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    (models / f"fold_{fold}.pt").write_bytes(b"retrained")
+
+    assert compute_artifact_id(models, snapshots, events) != before
+
+
+def test_artifact_id_changes_when_the_snapshots_file_changes(tmp_path):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    snapshots.write_bytes(b"rebuilt snapshots")
+
+    assert compute_artifact_id(models, snapshots, events) != before
+
+
+def test_artifact_id_changes_when_the_events_file_changes(tmp_path):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    events.write_bytes(b"rebuilt events")
+
+    assert compute_artifact_id(models, snapshots, events) != before
+
+
+def test_artifact_id_depends_on_fold_order(tmp_path):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    first, second = models / "fold_0.pt", models / "fold_1.pt"
+    first_bytes = first.read_bytes()
+    first.write_bytes(second.read_bytes())
+    second.write_bytes(first_bytes)
+
+    assert compute_artifact_id(models, snapshots, events) != before
+
+
+def test_artifact_id_changes_when_a_fold_file_is_renamed_to_another_fold_number(
+    tmp_path,
+):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    (models / "fold_1.pt").rename(models / "fold_2.pt")
+
+    assert compute_artifact_id(models, snapshots, events) != before
+
+
+def test_artifact_id_does_not_depend_on_where_the_files_live(tmp_path):
+    (tmp_path / "first").mkdir()
+    (tmp_path / "second").mkdir()
+    first = fold_files(tmp_path / "first")
+    second = fold_files(tmp_path / "second")
+
+    assert compute_artifact_id(*first) == compute_artifact_id(*second)
+
+
+def test_artifact_id_orders_folds_numerically_not_alphabetically(tmp_path):
+    files = fold_files(tmp_path, folds=(2, 10))
+    framed_bytes = (
+        framed("fold_2.pt", b"fold 2")
+        + framed("fold_10.pt", b"fold 10")
+        + framed("snapshots.parquet", b"snapshots")
+        + framed("events.parquet", b"events")
+    )
+    expected = hashlib.sha256(framed_bytes).hexdigest()[:16]
+
+    assert compute_artifact_id(*files) == expected
+
+
+def test_artifact_id_ignores_files_that_are_not_folds(tmp_path):
+    models, snapshots, events = fold_files(tmp_path)
+    before = compute_artifact_id(models, snapshots, events)
+
+    (models / "notes.txt").write_bytes(b"x")
+
+    assert compute_artifact_id(models, snapshots, events) == before
+
+
+def test_artifact_id_without_any_fold_is_an_artifact_error(tmp_path):
+    files = fold_files(tmp_path, folds=())
+
+    with pytest.raises(ArtifactError):
+        compute_artifact_id(*files)
+
+
+@pytest.mark.parametrize("missing", ["snapshots", "events"])
+def test_artifact_id_of_a_missing_data_file_is_a_missing_file(tmp_path, missing):
+    models, snapshots, events = fold_files(tmp_path)
+    {"snapshots": snapshots, "events": events}[missing].unlink()
+
+    with pytest.raises(FileNotFoundError):
+        compute_artifact_id(models, snapshots, events)
+
+
+def test_artifact_id_of_a_file_whose_size_changes_while_hashing_is_an_artifact_error(
+    tmp_path, monkeypatch
+):
+    files = fold_files(tmp_path)
+    real_fstat = os.fstat
+
+    def inflated_fstat(fd):
+        return SimpleNamespace(st_size=real_fstat(fd).st_size + 1)
+
+    monkeypatch.setattr("winprob.seq.artifacts.os.fstat", inflated_fstat)
+
+    with pytest.raises(ArtifactError, match="fold_0.pt"):
+        compute_artifact_id(*files)

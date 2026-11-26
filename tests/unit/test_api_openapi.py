@@ -25,10 +25,13 @@ def test_openapi_is_built_without_loading_any_game():
     paths = create_app(load).openapi()["paths"]
 
     assert "/api/games/{game}/{game_id}/report" in paths
+    assert "/api/games/{game}/model" in paths
 
 
 def test_fields_with_defaults_are_required_in_the_contract():
-    assert "schema_version" in schemas()["Report"]["required"]
+    assert {"schema_version", "source", "created_at"} <= set(
+        schemas()["Report"]["required"]
+    )
     assert schemas()["Ping"]["required"] == ["status"]
 
 

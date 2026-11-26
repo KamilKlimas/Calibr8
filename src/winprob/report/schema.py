@@ -1,6 +1,13 @@
+from datetime import timedelta
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from winprob.core.events import EventType, Side
 
@@ -10,6 +17,11 @@ Routing = Literal["out_of_fold", "fixed_fold"]
 
 DERIVED_TOLERANCE = 1e-9
 """Derived fields are exact functions of other fields; any visible gap is a bug."""
+
+
+ARTIFACT_ID_PATTERN = r"^[0-9a-f]{16}$"
+SHA256_PATTERN = r"^[0-9a-f]{64}$"
+UUID_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
 
 class ReportModel(BaseModel):
@@ -37,6 +49,7 @@ class Calibration(ReportModel):
 
 
 class ModelProvenance(ReportModel):
+    artifact_id: str = Field(pattern=ARTIFACT_ID_PATTERN)
     fold: int = Field(ge=0)
     routing: Routing
     temperature: float = Field(gt=0)
@@ -108,14 +121,42 @@ class Round(ReportModel):
         return self
 
 
+class Cs2DemoSource(ReportModel):
+    kind: Literal["cs2_demo"] = "cs2_demo"
+    sha256: str = Field(pattern=SHA256_PATTERN)
+
+
+class ValorantMatchSource(ReportModel):
+    kind: Literal["valorant_match"] = "valorant_match"
+    match_id: str = Field(pattern=UUID_PATTERN)
+
+
+class CorpusSource(ReportModel):
+    kind: Literal["corpus"] = "corpus"
+    game_id: int = Field(ge=0)
+
+
+ReportSource = Annotated[
+    Cs2DemoSource | ValorantMatchSource | CorpusSource, Field(discriminator="kind")
+]
+
+
 class Report(ReportModel):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     game: GameName
+    source: ReportSource
+    created_at: AwareDatetime
     model: ModelProvenance
     highlight_threshold: HighlightThreshold
     teams: tuple[Team, Team]
     players: dict[str, Player]
     rounds: list[Round] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_created_at_is_utc(self) -> Self:
+        if self.created_at.utcoffset() != timedelta(0):
+            raise ValueError("created_at must be in UTC.")
+        return self
 
     @model_validator(mode="after")
     def validate_play_order(self) -> Self:
