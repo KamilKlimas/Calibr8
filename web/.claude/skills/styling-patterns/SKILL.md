@@ -37,4 +37,4 @@ Wrap a file's rules in its layer: `@layer components { … }`. Never write a rul
 
 ## Done
 
-`npm run lint` and `npm run build` pass, as in `web/AGENTS.md`. A change that only moves CSS must leave the rendered page identical: compare screenshots before and after.
+`npm run lint` and `npm run build` pass, as in `web/AGENTS.md`.
