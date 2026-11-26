@@ -28,31 +28,37 @@ Done when clicking a round changes the curve, with zero `useEffect`.
 
 ### Stage D
 - [x] D1 state inventory, game switch (label only)
-- [ ] D2 `HighlightsPanel`
+- [x] D2 `HighlightsPanel`
 
 ### Stage E: honest presentation
-- [ ] E1 events as `ReferenceDot` + tooltip
-- [ ] E2 axis and legend by team
-- [ ] E3 calibration note + interpretation-limit sentence
+- [x] E1 events as `ReferenceDot` + tooltip
+- [x] E2 axis and legend by team
+- [x] E3 calibration note + interpretation-limit sentence
 
 Done when someone outside the project can read who is ahead and why the number is trustworthy.
 
 ### Stage F: first API
-- [ ] F1 `api/app.py` (factory, `/api/ping`, lifespan loading)
-- [ ] F2 corpus report endpoint
-- [ ] F3 Vite proxy + types generated from OpenAPI
-- [ ] F4 hand-written fetch, then TanStack Query
+- [x] F1 `api/app.py` (factory, `/api/ping`, lifespan loading)
+- [x] F2 corpus report endpoint
+- [x] F3 Vite proxy + types generated from OpenAPI
+- [x] F4 hand-written fetch, then TanStack Query
 
 ### Stage G: jobs
-- [ ] G1 job store
-- [ ] G2 runner + exception mapping
-- [ ] G3 `POST` CS2
-- [ ] G4 status and report
-- [ ] G5 Valorant
-- [ ] G6 GIL measurement
-- [ ] G7 TTL
-- [ ] G8 upload form (`useMutation`)
-- [ ] G9 polling (`refetchInterval` as a function)
+- [x] G1 job store
+- [x] G2 runner + exception mapping
+- [x] G3 `POST` CS2
+- [x] G4 status and report
+- [x] G5 Valorant
+- [x] G6 GIL measurement
+- [x] G7 TTL
+- [x] G8 upload form (`useMutation`)
+- [x] G9 polling (`refetchInterval` as a function)
+- [x] G10 Valorant match form (match id -> the same polling and report)
+
+### Stage R: Calibr8 brand (before Docker)
+The web app is called Calibr8 since S5; the engine is still `winprob`.
+- [ ] R1 decide the scope: brand only (API title, `openapi.json`, project description in `AGENTS.md` and docs) or a full rename (package, CLI, `WINPROB_*` variables, `pyproject.toml`, `uv.lock`, CI)
+- [ ] R2 apply it as one `refactor` commit, before H, so image and service names in `compose.yaml` start with the final name
 
 ### Stage H: Docker
 - [ ] H1 `.dockerignore`
