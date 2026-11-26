@@ -8,6 +8,7 @@ import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
 import { ReportErrorBoundary } from './components/ReportErrorBoundary'
 import { ReportView } from './components/ReportView'
+import { SavedGamesPanel } from './components/SavedGamesPanel'
 import { StorageStatus } from './components/StorageStatus'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
@@ -65,6 +66,11 @@ function App() {
     setShown(null)
   }
 
+  const activeSavedId =
+    shown?.kind === 'saved'
+      ? historyId(shown.report.source, shown.report.model.artifact_id)
+      : undefined
+
   return (
     <div className="app" data-game={game}>
       <FpsBackground />
@@ -75,51 +81,61 @@ function App() {
         </h1>
         {view === 'analyze' ? <GameSwitch game={game} onChange={showGame} /> : null}
       </header>
-      <div className="toggle-group" role="group" aria-label="View">
-        <button aria-pressed={view === 'analyze'} onClick={() => setView('analyze')}>
-          Analyze
-        </button>
-        <button aria-pressed={view === 'history'} onClick={() => setView('history')}>
-          Already analyzed
-        </button>
+      <div className="app-body">
+        <SavedGamesPanel
+          key={game}
+          game={game}
+          activeId={activeSavedId}
+          onOpen={openFromHistory}
+        />
+        <main className="app-main">
+          <div className="toggle-group" role="group" aria-label="View">
+            <button aria-pressed={view === 'analyze'} onClick={() => setView('analyze')}>
+              Analyze
+            </button>
+            <button aria-pressed={view === 'history'} onClick={() => setView('history')}>
+              Already analyzed
+            </button>
+          </div>
+          <div className="analyze-view" hidden={view !== 'analyze'}>
+            {game === 'cs2' ? (
+              <UploadForm onStarted={clearShown} onAccepted={showJob} />
+            ) : (
+              <ValorantMatchForm
+                onStarted={clearShown}
+                onAccepted={showJob}
+                onOpenSaved={showSaved}
+              />
+            )}
+            <p
+              key={shown?.kind === 'saved' ? shown.openedAt : 'caption'}
+              className="report-source"
+              tabIndex={shown?.kind === 'saved' ? -1 : undefined}
+              ref={shown?.kind === 'saved' ? focusElement : undefined}
+            >
+              {shown === null ? 'Showcase' : shown.kind === 'saved' ? 'Saved' : 'Your'}{' '}
+              {GAME_LABELS[game]} match
+            </p>
+            {shown?.kind === 'job' ? (
+              <JobView key={shown.jobId} jobId={shown.jobId} />
+            ) : shown?.kind === 'saved' ? (
+              <ReportErrorBoundary
+                key={`${historyId(shown.report.source, shown.report.model.artifact_id)}@${shown.openedAt}`}
+              >
+                <ReportView report={shown.report} />
+              </ReportErrorBoundary>
+            ) : (
+              <Showcase game={game} />
+            )}
+          </div>
+          {view === 'history' ? (
+            <>
+              <HistoryList onOpen={openFromHistory} />
+              <StorageStatus />
+            </>
+          ) : null}
+        </main>
       </div>
-      <div className="analyze-view" hidden={view !== 'analyze'}>
-        {game === 'cs2' ? (
-          <UploadForm onStarted={clearShown} onAccepted={showJob} />
-        ) : (
-          <ValorantMatchForm
-            onStarted={clearShown}
-            onAccepted={showJob}
-            onOpenSaved={showSaved}
-          />
-        )}
-        <p
-          key={shown?.kind === 'saved' ? shown.openedAt : 'caption'}
-          className="report-source"
-          tabIndex={shown?.kind === 'saved' ? -1 : undefined}
-          ref={shown?.kind === 'saved' ? focusElement : undefined}
-        >
-          {shown === null ? 'Showcase' : shown.kind === 'saved' ? 'Saved' : 'Your'}{' '}
-          {GAME_LABELS[game]} match
-        </p>
-        {shown?.kind === 'job' ? (
-          <JobView key={shown.jobId} jobId={shown.jobId} />
-        ) : shown?.kind === 'saved' ? (
-          <ReportErrorBoundary
-            key={`${historyId(shown.report.source, shown.report.model.artifact_id)}@${shown.openedAt}`}
-          >
-            <ReportView report={shown.report} />
-          </ReportErrorBoundary>
-        ) : (
-          <Showcase game={game} />
-        )}
-      </div>
-      {view === 'history' ? (
-        <>
-          <HistoryList onOpen={openFromHistory} />
-          <StorageStatus />
-        </>
-      ) : null}
     </div>
   )
 }

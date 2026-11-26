@@ -7,13 +7,22 @@
   }
 
   .app,
+  .app-main,
   .report {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
   }
 
+  .app-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
   .app > *,
+  .app-main > *,
   .report > *,
   .round-detail > * {
     margin-block: 0;
@@ -58,6 +67,23 @@
         'chart side'
         'note side';
       align-items: start;
+    }
+  }
+
+  @media (min-width: 75em) {
+    .app {
+      max-width: 92rem;
+    }
+
+    .app-body {
+      grid-template-columns: 16rem minmax(0, 1fr);
+    }
+
+    .saved-panel {
+      position: sticky;
+      inset-block-start: var(--space-4);
+      max-block-size: calc(100dvh - 2 * var(--space-4));
+      overflow-y: auto;
     }
   }
 }
