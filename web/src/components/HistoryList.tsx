@@ -13,26 +13,10 @@ import {
 import { formatDateTime } from '../format'
 import { GAME_LABELS, GAMES } from '../games'
 import { SUPPORTED_SCHEMA_VERSION } from '../history'
-import type { HistoryMeta, HistorySource, ImportSummary } from '../history'
+import type { HistoryMeta, ImportSummary } from '../history'
+import { isPreviousModel, sourceLabel } from './historyLabels'
 import { AlertMessage, StatusMessage } from './Notice'
 import './HistoryList.css'
-
-const SHORT_SHA_LENGTH = 12
-
-function sourceLabel(source: HistorySource): string {
-  switch (source.kind) {
-    case 'cs2_demo':
-      return `CS2 demo ${source.sha256.slice(0, SHORT_SHA_LENGTH)}`
-    case 'valorant_match':
-      return `Valorant match ${source.match_id}`
-    case 'corpus':
-      return `Corpus game ${source.game_id}`
-  }
-}
-
-function isPreviousModel(meta: HistoryMeta, currentArtifactId: string | undefined): boolean {
-  return currentArtifactId !== undefined && currentArtifactId !== meta.artifact_id
-}
 
 function describeEntry(meta: HistoryMeta, currentArtifactId: string | undefined): string {
   const previous = isPreviousModel(meta, currentArtifactId) ? ', previous model' : ''
