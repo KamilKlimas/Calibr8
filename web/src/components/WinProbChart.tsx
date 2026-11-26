@@ -8,6 +8,8 @@ import {
   ResponsiveContainer,
   XAxis,
   YAxis,
+  useXAxisScale,
+  useYAxisScale,
   type DotProps,
 } from 'recharts'
 import type { CurvePoint, ReportEvent, Round, Team } from '../api/report'
@@ -45,6 +47,56 @@ function formatPercent(p: number) {
   return `${Math.round(p * 100)}%`
 }
 
+const BAR_SPACING = 16
+const BAR_WIDTH = 8
+
+type StepBarsProps = {
+  curve: readonly CurvePoint[]
+  perspective: Team
+  id: string
+}
+
+function StepBars({ curve, perspective, id }: StepBarsProps) {
+  const x = useXAxisScale()
+  const y = useYAxisScale()
+  if (x === undefined || y === undefined) {
+    return null
+  }
+  const base = y(0) ?? 0
+  const endMs = curve.at(-1)?.t_ms ?? 0
+  const width = (x(endMs) ?? 0) - (x(0) ?? 0)
+  const count = Math.floor(width / BAR_SPACING)
+  const samples = Array.from({ length: count }, (_, slot) => {
+    const t_ms = ((slot + 0.5) / count) * endMs
+    const step = curve.findLast((point) => point.t_ms <= t_ms) ?? curve[0]
+    return { t_ms, p: valueFor(step.p_by_team, perspective) }
+  })
+  return (
+    <g className="step-bars">
+      <defs>
+        <linearGradient id={`${id}-bar`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--team)" stopOpacity={0} />
+          <stop offset="35%" stopColor="var(--team)" stopOpacity={0.05} />
+          <stop offset="100%" stopColor="var(--team)" stopOpacity={0.6} />
+        </linearGradient>
+      </defs>
+      {samples.map((sample) => {
+        const top = y(sample.p) ?? base
+        return (
+          <rect
+            key={sample.t_ms}
+            x={(x(sample.t_ms) ?? 0) - BAR_WIDTH / 2}
+            y={top}
+            width={BAR_WIDTH}
+            height={Math.max(base - top, 0)}
+            fill={`url(#${id}-bar)`}
+          />
+        )
+      })}
+    </g>
+  )
+}
+
 function pointOf(round: Round, event: ReportEvent) {
   const point = round.curve.find((candidate) => candidate.r_step_idx === event.r_step_idx)
   if (point === undefined) {
@@ -69,6 +121,7 @@ export function WinProbChart({
   const selected = round.events.find((event) => event.event_id === selectedId)
   const selectedP =
     selected === undefined ? undefined : valueFor(pointOf(round, selected).p_by_team, perspective)
+
 
   const hoveredEvents =
     hovered === null ? [] : round.events.filter((event) => event.r_step_idx === hovered.r_step_idx)
@@ -107,8 +160,7 @@ export function WinProbChart({
             <XAxis<CurvePoint, number>
               dataKey="t_ms"
               type="number"
-              domain={[0, 'dataMax']}
-              tickFormatter={formatSeconds}
+              domain={[0, 'dataMax']}              tickFormatter={formatSeconds}
               stroke="var(--border)"
               tickLine={false}
               tick={AXIS_TICK}
@@ -122,13 +174,19 @@ export function WinProbChart({
               tick={AXIS_TICK}
               width={40}
             />
+            {exactSteps && (
+              <StepBars
+                curve={round.curve}
+                perspective={perspective}                id={fillId}
+              />
+            )}
             <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
             <Area<CurvePoint, number>
               dataKey={(point: CurvePoint) => valueFor(point.p_by_team, perspective)}
               type={exactSteps ? 'stepAfter' : 'monotoneX'}
-              fill={`url(#${fillId})`}
+              fill={exactSteps ? 'none' : `url(#${fillId})`}
               stroke="var(--team)"
-              strokeWidth={2.5}
+              strokeWidth={exactSteps ? 2 : 2.5}
               strokeLinejoin="round"
               dot={false}
               activeDot={false}
