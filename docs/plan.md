@@ -71,6 +71,52 @@ The web app is called Calibr8 since S5; the engine is still `winprob`.
 - The game switch works on the same engine.
 - Everything starts with `docker compose up`.
 
+### Stage I: local report history (before Stages R and H)
+Analysed reports are kept in the viewer's browser and reopened without running the model again. There are no accounts. The design and its boundaries are in `docs/architecture.md`, under "Report history and integration". By an owner decision on 2026-11-26, the whole Stage I (I0–I7) is implemented before Stages R and H. The Docker part of the done criterion is checked after H, because IndexedDB is bound to the origin: the dev origin (`localhost:5173`) and the container's origin keep separate histories, so a history saved in development does not appear in the container.
+
+- [x] I0 decisions recorded before any code:
+  - the engine stays stateless and holds no history;
+  - history lives in the client, in IndexedDB (the rejected alternative is a server-side history volume, because on a public deployment without accounts every viewer would see every viewer's history);
+  - how `artifact_id` identifies a model;
+  - which IndexedDB access to use (the native API or a small wrapper such as `idb`, installed with the npm cooldown).
+- [x] I1 self-describing report, `schema_version` 2:
+  - `model.artifact_id` identifies the exact artifacts that scored the game, computed once at startup;
+  - `source` is one of `{kind: "cs2_demo", sha256}` (the hash the upload already computes), `{kind: "valorant_match", match_id}` or `{kind: "corpus", game_id}`;
+  - `created_at` is set by the server;
+  - `GET /api/games/{game}/model` returns the current `artifact_id`.
+  - Update `docs/spec.md`, regenerate `web/openapi.json`, add unit tests.
+  - Done when the generated TS types contain the new fields and `npm run build` is green.
+- [x] I2 `HistoryStore` port in `web/src/history/`: `list()`, `get(id)`, `save(entry)`, `remove(id)`, plus an IndexedDB implementation.
+  - The entry is `{id, game, source, artifact_id, schema_version, created_at, saved_at, report}`; the list reads only the metadata, never every `report`.
+  - Components depend on the port, never on IndexedDB.
+- [x] I3 save on success: a job that reaches `done` saves its report once.
+  - The key `(source, artifact_id)` prevents duplicates; the same input under a new model is a new entry.
+  - Before submitting a Valorant match id that is already in history under the current `artifact_id`, the UI offers the saved report.
+  - A CS2 file is not hashed in the browser (up to 1 GiB in memory), so its duplicate is found only after the job.
+- [x] I4 "Already analyzed" tab: list newest first, open an entry in the existing report view with zero API calls, remove an entry.
+  - An entry whose `artifact_id` differs from the current one is marked "scored by a previous model".
+  - An entry with an unknown `schema_version` is listed but not rendered, with a message saying why.
+- [x] I5 storage durability: request `navigator.storage.persist()` and show the result. Show the quota estimate from `navigator.storage.estimate()`.
+- [x] I6 export and import of the whole history as one JSON file `{format_version, entries}`.
+  - Import validates each entry and skips the existing `(source, artifact_id)` pairs.
+  - The file is also the migration path into another application.
+- [x] I7 integration section in `docs/spec.md` for an external application (accounts and history on its side):
+  - the HTTP flow (submit, poll, fetch);
+  - the history table, which is the I2 entry plus `user_id`;
+  - the import format from I6.
+
+Done when a report analysed once is still in the tab after the browser and `docker compose` restart, opens with no request in the network tab, and survives an export → clear site data → import round trip.
+
+### Stage V: Valorant match lookup by Riot ID
+The viewer types a Riot ID (`name#tag`) and picks one of the player's recent matches instead of pasting a match id. The pick goes into the existing G10 flow, so the model, the adapter and the report do not change. The step-by-step plan is in `docs/learning/P6_riot_id_plan.md`. Its position relative to Stages R and H is an owner decision.
+
+- [ ] V0 decisions recorded before any code: which HenrikDev endpoint lists matches and its real size limit, how the region is resolved and what happens outside `eu`, filtering to the standard mode, the rate-limit budget, no caching of the list, the Riot ID never stored or logged in full.
+- [ ] V1 match list source in `adapters/valorant/`: one request, the named `PlayerNotFound` rejection, unit tests on a fake `get`.
+- [ ] V2 `GET` endpoint returning the list (match id, map, start time, score, mode, region), 503 without `HENRIK_API_KEY`, regenerated `web/openapi.json`.
+- [ ] V3 Riot ID form and match list in `web/`: a click starts the G10 job, and a match already in history under the current `artifact_id` offers the saved report.
+
+Done when a Riot ID typed in the browser lists at most 20 recent standard matches with a single upstream request, and a click on one ends in a report.
+
 ## Phase 7: portfolio completion
 
 - [ ] `README.md` with the full narrative, a diagram, a demo GIF or video, and an interpretation-limits section
