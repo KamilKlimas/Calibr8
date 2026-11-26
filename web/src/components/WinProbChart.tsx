@@ -12,14 +12,15 @@ import {
   useYAxisScale,
   type DotProps,
 } from 'recharts'
-import type { CurvePoint, ReportEvent, Round, Team } from '../api/report'
-import { formatPoints } from '../format'
-import { valueFor, type RoundTeams, type TeamSlot } from '../teams'
+import type { CurvePoint, Report, ReportEvent, Round, Team } from '../api/report'
+import { valueFor, type TeamSlot } from '../teams'
+import { EventTooltip } from './EventTooltip'
 import './WinProbChart.css'
 
 type WinProbChartProps = {
   round: Round
-  teams: RoundTeams
+  reportTeams: Report['teams']
+  players: Report['players']
   perspective: Team
   perspectiveSlot: TeamSlot
   exactSteps: boolean
@@ -107,7 +108,8 @@ function pointOf(round: Round, event: ReportEvent) {
 
 export function WinProbChart({
   round,
-  teams,
+  reportTeams,
+  players,
   perspective,
   perspectiveSlot,
   exactSteps,
@@ -268,19 +270,15 @@ export function WinProbChart({
           </AreaChart>
         </ResponsiveContainer>
         {hovered !== null && (
-          <div
-            className="event-tooltip"
-            data-align={hovered.align}
-            style={{ left: hovered.x, top: hovered.y }}
-          >
-            {hoveredEvents.map((event) => (
-              <p key={event.event_id}>
-                {event.event_type}
-                {event.actor_side ? ` · ${teams[event.actor_side].name}` : ''} · Δp for{' '}
-                {perspective.name} {formatPoints(valueFor(event.delta_p_by_team, perspective))}
-              </p>
-            ))}
-          </div>
+          <EventTooltip
+            events={hoveredEvents}
+            reportTeams={reportTeams}
+            players={players}
+            perspective={perspective}
+            x={hovered.x}
+            y={hovered.y}
+            align={hovered.align}
+          />
         )}
       </div>
     </div>

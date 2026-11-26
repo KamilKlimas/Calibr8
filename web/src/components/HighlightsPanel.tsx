@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { EventType, Report, ReportEvent, Round, Team } from '../api/report'
+import type { Report, ReportEvent, Round, Team } from '../api/report'
+import { EVENT_LABELS } from '../eventLabels'
 import { formatPoints } from '../format'
 import { valueFor, type RoundTeams } from '../teams'
 import { EventIcon } from './EventIcon'
@@ -7,14 +8,6 @@ import { TeamLabel } from './TeamLabel'
 import './HighlightsPanel.css'
 
 type Order = 'impact' | 'time'
-
-const EVENT_LABELS: Readonly<Record<EventType, string>> = {
-  KILL: 'Kill',
-  DEATH_NO_ACTOR: 'Death',
-  PLANT: 'Plant',
-  DEFUSE: 'Defuse',
-  EXPLODE: 'Explosion',
-}
 
 type HighlightsPanelProps = {
   round: Round

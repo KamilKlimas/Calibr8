@@ -1,0 +1,120 @@
+@layer components {
+  .event-tooltip {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    min-width: 11rem;
+    max-width: min(20rem, 70%);
+    border: 1px solid var(--rule);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+    box-shadow: 0 var(--space-2) var(--space-4) color-mix(in srgb, var(--bg) 70%, transparent);
+    font-size: var(--text-sm);
+    pointer-events: none;
+  }
+
+  .event-tooltip[data-align='start'] {
+    transform: translateY(calc(-100% - var(--space-3)));
+  }
+
+  .event-tooltip[data-align='end'] {
+    transform: translate(-100%, calc(-100% - var(--space-3)));
+  }
+
+  .tooltip-event {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .tooltip-event + .tooltip-event {
+    border-block-start: 1px solid var(--rule);
+  }
+
+  .tooltip-event > p {
+    margin: 0;
+  }
+
+  .tooltip-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+  }
+
+  .tooltip-head svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .tooltip-type {
+    color: var(--ink);
+    font-family: var(--font-heading);
+    font-size: var(--text-md);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .tooltip-time {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tooltip-feed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-mark);
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  .tooltip-player {
+    overflow: hidden;
+    color: var(--team);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tooltip-arrow {
+    flex: none;
+    width: 1rem;
+    fill: none;
+    stroke: var(--muted);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+
+  .tooltip-delta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-heading);
+  }
+
+  .tooltip-delta[data-sign='up'] {
+    color: var(--accent);
+  }
+
+  .tooltip-delta[data-sign='down'] {
+    color: var(--muted);
+  }
+
+  .tooltip-delta-for {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+}

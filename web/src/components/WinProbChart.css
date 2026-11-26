@@ -83,28 +83,6 @@
     filter: drop-shadow(0 0 var(--space-1) var(--team));
   }
 
-  .event-tooltip {
-    position: absolute;
-    width: max-content;
-    max-width: 50%;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--border);
-    background: var(--raised);
-    pointer-events: none;
-  }
-
-  .event-tooltip[data-align='start'] {
-    transform: translateY(calc(-100% - var(--space-3)));
-  }
-
-  .event-tooltip[data-align='end'] {
-    transform: translate(-100%, calc(-100% - var(--space-3)));
-  }
-
-  .event-tooltip p {
-    margin: 0;
-  }
-
   @media (min-width: 56.25em) {
     .chart-plot {
       height: 18rem;

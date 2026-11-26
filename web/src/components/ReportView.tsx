@@ -53,7 +53,8 @@ export function ReportView({ report }: ReportViewProps) {
           <div className="round-panel">
             <WinProbChart
               round={selectedRound}
-              teams={selectedTeams}
+              reportTeams={report.teams}
+              players={report.players}
               perspective={perspective}
               perspectiveSlot={teamSlot(report.teams, perspective)}
               exactSteps={exactSteps}
@@ -62,6 +63,7 @@ export function ReportView({ report }: ReportViewProps) {
             <HighlightsPanel
               round={selectedRound}
               teams={selectedTeams}
+              reportTeams={report.teams}
               perspective={perspective}
               threshold={report.highlight_threshold.value}
             />
