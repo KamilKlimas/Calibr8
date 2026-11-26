@@ -16,4 +16,19 @@
     color: var(--muted);
     font-size: var(--text-sm);
   }
+
+  .storage-status-meter {
+    block-size: var(--space-2);
+    overflow: hidden;
+    background: var(--raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-mark);
+  }
+
+  .storage-status-meter-fill {
+    min-inline-size: 2px;
+    max-inline-size: 100%;
+    block-size: 100%;
+    background: var(--accent);
+  }
 }

@@ -33,15 +33,22 @@ export function StorageStatus() {
       <h2 id="storage-status-title" className="storage-status-title">
         Browser storage
       </h2>
-      <p>
-        {data.persisted
-          ? 'Persistent: the browser will not evict saved reports under storage pressure.'
-          : 'Not persistent: the browser may evict saved reports when space runs low.'}
-      </p>
       {data.usage !== null && data.quota !== null ? (
-        <p className="storage-status-quota">
-          About {formatBytes(data.usage)} of {formatBytes(data.quota)} available to this site.
-        </p>
+        <div
+          className="storage-status-meter"
+          role="meter"
+          aria-label="Browser storage used"
+          aria-valuemin={0}
+          aria-valuemax={data.quota}
+          aria-valuenow={data.usage}
+          aria-valuetext={`${formatBytes(data.usage)} of ${formatBytes(data.quota)}`}
+          title={`${formatBytes(data.usage)} of ${formatBytes(data.quota)}`}
+        >
+          <div
+            className="storage-status-meter-fill"
+            style={{ inlineSize: `${data.quota > 0 ? (data.usage / data.quota) * 100 : 0}%` }}
+          />
+        </div>
       ) : (
         <p className="storage-status-quota">
           Quota estimate is not available
