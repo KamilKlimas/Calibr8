@@ -64,6 +64,19 @@ function isIsoUtc(value: unknown): value is string {
   return !Number.isNaN(time.getTime()) && time.toISOString().slice(0, 19) === value.slice(0, 19)
 }
 
+function parseTeamNames(value: unknown): readonly [string, string] | undefined | string {
+  if (value === undefined) return undefined
+  if (
+    !Array.isArray(value) ||
+    value.length !== 2 ||
+    typeof value[0] !== 'string' ||
+    typeof value[1] !== 'string'
+  ) {
+    return 'team_names is not a pair of strings'
+  }
+  return [value[0], value[1]]
+}
+
 function parseEntry(raw: unknown): HistoryExportEntry | string {
   if (!isRecord(raw)) return 'entry is not an object'
   if (typeof raw.id !== 'string') return 'id is not a string'
@@ -82,6 +95,8 @@ function parseEntry(raw: unknown): HistoryExportEntry | string {
   }
   if (!isIsoUtc(raw.created_at)) return 'created_at is not an ISO UTC timestamp ending in Z'
   if (!isIsoUtc(raw.saved_at)) return 'saved_at is not an ISO UTC timestamp ending in Z'
+  const teamNames = parseTeamNames(raw.team_names)
+  if (typeof teamNames === 'string') return teamNames
   if (raw.report === undefined || raw.report === null) return 'report is missing'
   const expected = historyId(source, raw.artifact_id)
   if (raw.id !== expected) return `id does not match its source and artifact_id (${expected})`
@@ -93,6 +108,7 @@ function parseEntry(raw: unknown): HistoryExportEntry | string {
     schema_version: raw.schema_version,
     created_at: raw.created_at,
     saved_at: raw.saved_at,
+    ...(teamNames === undefined ? {} : { team_names: teamNames }),
     report: raw.report,
   }
 }

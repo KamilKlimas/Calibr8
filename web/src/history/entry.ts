@@ -14,6 +14,7 @@ export type HistoryMeta = {
   readonly schema_version: number
   readonly created_at: string
   readonly saved_at: string
+  readonly team_names?: readonly [string, string]
 }
 
 export type HistoryExportEntry = HistoryMeta & { readonly report: unknown }
@@ -60,6 +61,7 @@ export function metaFromReport(report: Report, savedAt: Date): HistoryMeta {
     schema_version: report.schema_version,
     created_at: report.created_at,
     saved_at: savedAt.toISOString(),
+    team_names: [report.teams[0].name, report.teams[1].name],
   }
 }
 
@@ -78,6 +80,24 @@ function sourceIdentity(source: unknown): string | undefined {
   }
 }
 
+export function teamNamesFromReport(report: unknown): readonly [string, string] | undefined {
+  if (!isRecord(report) || !Array.isArray(report.teams) || report.teams.length !== 2) {
+    return undefined
+  }
+  const [first, second]: unknown[] = report.teams
+  if (!isRecord(first) || !isRecord(second)) return undefined
+  if (typeof first.name !== 'string' || typeof second.name !== 'string') return undefined
+  return [first.name, second.name]
+}
+
+function teamNamesMatch(names: readonly [string, string], teams: unknown): boolean {
+  return (
+    Array.isArray(teams) &&
+    teams.length === 2 &&
+    teams.every((team: unknown, index) => isRecord(team) && team.name === names[index])
+  )
+}
+
 export function reportMismatchedFields(meta: HistoryMeta, report: unknown): string[] {
   if (!isRecord(report)) return ['report']
   const r = report
@@ -93,5 +113,8 @@ export function reportMismatchedFields(meta: HistoryMeta, report: unknown): stri
   }
   if (r.schema_version !== meta.schema_version) mismatched.push('schema_version')
   if (r.created_at !== meta.created_at) mismatched.push('created_at')
+  if (meta.team_names !== undefined && !teamNamesMatch(meta.team_names, r.teams)) {
+    mismatched.push('team_names')
+  }
   return mismatched
 }

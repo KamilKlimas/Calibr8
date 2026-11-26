@@ -1,10 +1,11 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb'
 import type { Report } from '../api/report'
 import {
   SUPPORTED_SCHEMA_VERSION,
   historyId,
   metaFromReport,
   reportMismatchedFields,
+  teamNamesFromReport,
   type HistoryExport,
   type HistoryMeta,
 } from './entry'
@@ -20,7 +21,7 @@ import {
 import type { HistoryStore } from './store'
 
 const DB_NAME = 'calibr8-history'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 interface HistoryDb extends DBSchema {
   entries_meta: { key: string; value: HistoryMeta }
@@ -29,14 +30,34 @@ interface HistoryDb extends DBSchema {
 
 type Connection = IDBPDatabase<HistoryDb>
 
+type UpgradeTransaction = IDBPTransaction<
+  HistoryDb,
+  ('entries_meta' | 'reports')[],
+  'versionchange'
+>
+
+async function backfillTeamNames(tx: UpgradeTransaction): Promise<void> {
+  const metas = tx.objectStore('entries_meta')
+  const reports = tx.objectStore('reports')
+  for (const meta of await metas.getAll()) {
+    if (meta.team_names !== undefined) continue
+    if (meta.schema_version !== SUPPORTED_SCHEMA_VERSION) continue
+    const teamNames = teamNamesFromReport(await reports.get(meta.id))
+    if (teamNames !== undefined) await metas.put({ ...meta, team_names: teamNames })
+  }
+}
+
 function openHistoryDb(onBlocking: () => void, onTerminated: () => void): Promise<Connection> {
   return new Promise<Connection>((resolve, reject) => {
     let blockedFired = false
     openDB<HistoryDb>(DB_NAME, DB_VERSION, {
-      upgrade(db, oldVersion) {
+      async upgrade(db, oldVersion, _newVersion, tx) {
         if (oldVersion < 1) {
           db.createObjectStore('entries_meta', { keyPath: 'id' })
           db.createObjectStore('reports')
+        }
+        if (oldVersion < 2) {
+          await backfillTeamNames(tx)
         }
       },
       blocked() {
