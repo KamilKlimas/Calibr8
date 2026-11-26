@@ -11,6 +11,102 @@
     margin: 0;
   }
 
+  .highlights-intro,
+  .highlights-empty {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .highlight-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  .highlight {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--rule);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+  }
+
+  .highlight-icon {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    aspect-ratio: 1;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--muted);
+  }
+
+  .highlight-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .highlight-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+
+  .highlight-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-family: var(--font-heading);
+    font-size: var(--text-md);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .highlight-time {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+  }
+
+  .highlight-delta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-heading);
+    white-space: nowrap;
+  }
+
+  .highlight-delta[data-sign='up'] {
+    color: var(--accent);
+  }
+
+  .highlight-delta[data-sign='down'] {
+    color: var(--muted);
+  }
+
+  .highlight-delta-for {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
   @media (min-width: 56.25em) {
     .highlights {
       padding: 0 0 0 var(--space-4);
