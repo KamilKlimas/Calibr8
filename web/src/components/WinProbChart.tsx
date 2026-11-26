@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
@@ -34,12 +34,8 @@ type HoveredStep = {
 const PROBABILITY_TICKS = [0, 0.25, 0.5, 0.75, 1]
 const AXIS_TICK = { fill: 'var(--muted)', fontSize: 'var(--text-sm)' }
 
-const HIGHLIGHT_HALF = 8
-const EVENT_HALF = 5
-
-function diamondPath(cx: number, cy: number, half: number) {
-  return `M${cx} ${cy - half}l${half} ${half}l${-half} ${half}l${-half} ${-half}z`
-}
+const HIGHLIGHT_RADIUS = 7
+const EVENT_RADIUS = 5
 
 function formatSeconds(ms: number) {
   return `${Math.round(ms / 1000)} s`
@@ -68,6 +64,11 @@ export function WinProbChart({
   const role = perspective.team_id === round.attacking_team_id ? 'attacking' : 'defending'
   const [hovered, setHovered] = useState<HoveredStep | null>(null)
   const plot = useRef<HTMLDivElement>(null)
+  const fillId = useId()
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const selected = round.events.find((event) => event.event_id === selectedId)
+  const selectedP =
+    selected === undefined ? undefined : valueFor(pointOf(round, selected).p_by_team, perspective)
 
   const hoveredEvents =
     hovered === null ? [] : round.events.filter((event) => event.r_step_idx === hovered.r_step_idx)
@@ -91,11 +92,17 @@ export function WinProbChart({
       </div>
       <div className="chart-plot" ref={plot}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart<CurvePoint>
+          <AreaChart<CurvePoint>
             data={round.curve}
             accessibilityLayer={false}
             margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
           >
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--team)" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="var(--team)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} stroke="var(--rule)" />
             <XAxis<CurvePoint, number>
               dataKey="t_ms"
@@ -116,9 +123,10 @@ export function WinProbChart({
               width={40}
             />
             <ReferenceLine y={0.5} stroke="var(--muted)" strokeDasharray="4 4" />
-            <Line<CurvePoint, number>
+            <Area<CurvePoint, number>
               dataKey={(point: CurvePoint) => valueFor(point.p_by_team, perspective)}
               type={exactSteps ? 'stepAfter' : 'monotoneX'}
+              fill={`url(#${fillId})`}
               stroke="var(--team)"
               strokeWidth={2.5}
               strokeLinejoin="round"
@@ -126,33 +134,52 @@ export function WinProbChart({
               activeDot={false}
               isAnimationActive={false}
             />
-            {round.events
-              .filter((event) => round.highlights.includes(event.event_id))
-              .map((event) => (
-                <ReferenceLine
-                  key={event.event_id}
-                  segment={[
-                    { x: event.t_ms, y: 0 },
-                    { x: event.t_ms, y: valueFor(pointOf(round, event).p_by_team, perspective) },
-                  ]}
-                  stroke="var(--team)"
-                  strokeOpacity={0.5}
-                  strokeDasharray="2 3"
-                />
-              ))}
+            {selected !== undefined && selectedP !== undefined && (
+              <ReferenceLine
+                segment={[
+                  { x: selected.t_ms, y: 0 },
+                  { x: selected.t_ms, y: selectedP },
+                ]}
+                stroke="var(--team)"
+                strokeOpacity={0.6}
+                strokeDasharray="2 3"
+              />
+            )}
+            {selected !== undefined && selectedP !== undefined && (
+              <ReferenceLine
+                segment={[
+                  { x: 0, y: selectedP },
+                  { x: selected.t_ms, y: selectedP },
+                ]}
+                stroke="var(--team)"
+                strokeOpacity={0.6}
+                strokeDasharray="2 3"
+              />
+            )}
             {round.events.map((event) => {
               const highlighted = round.highlights.includes(event.event_id)
+              const radius = highlighted ? HIGHLIGHT_RADIUS : EVENT_RADIUS
+              const toggle = () =>
+                setSelectedId(event.event_id === selectedId ? null : event.event_id)
               return (
                 <ReferenceDot
                   key={event.event_id}
                   x={event.t_ms}
                   y={valueFor(pointOf(round, event).p_by_team, perspective)}
                   shape={({ cx = 0, cy = 0 }: DotProps) => (
-                    <path
-                      d={diamondPath(cx, cy, highlighted ? HIGHLIGHT_HALF : EVENT_HALF)}
-                      fill="var(--team)"
-                      stroke="var(--surface)"
-                      strokeWidth={2}
+                    <g
+                      className="event-point"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={event.event_type}
+                      aria-pressed={event.event_id === selectedId}
+                      onClick={toggle}
+                      onKeyDown={(keyEvent) => {
+                        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                          keyEvent.preventDefault()
+                          toggle()
+                        }
+                      }}
                       onMouseEnter={() => {
                         const width = plot.current?.clientWidth
                         if (width !== undefined) {
@@ -165,12 +192,22 @@ export function WinProbChart({
                         }
                       }}
                       onMouseLeave={() => setHovered(null)}
-                    />
+                    >
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={radius}
+                        fill="var(--surface)"
+                        stroke="var(--team)"
+                        strokeWidth={2}
+                      />
+                      <circle cx={cx} cy={cy} r={radius * 0.45} fill="var(--team)" />
+                    </g>
                   )}
                 />
               )
             })}
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
         {hovered !== null && (
           <div

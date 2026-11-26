@@ -77,6 +77,20 @@
     height: 14rem;
   }
 
+  .win-prob-chart .recharts-area-curve {
+    filter: drop-shadow(0 0 var(--space-1) var(--team));
+  }
+
+  .event-point {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .event-point[aria-pressed='true'],
+  .event-point:focus-visible {
+    filter: drop-shadow(0 0 var(--space-1) var(--team));
+  }
+
   .event-tooltip {
     position: absolute;
     width: max-content;
