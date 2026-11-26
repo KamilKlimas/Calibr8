@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { GameName } from './api/report'
 import { useReport } from './api/useReport'
+import { FpsBackground } from './components/FpsBackground'
 import { GameSwitch } from './components/GameSwitch'
 import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
@@ -26,6 +27,7 @@ function App() {
 
   return (
     <div className="app" data-game={game}>
+      <FpsBackground />
       <header className="app-header">
         <h1 className="brand">
           <img src={GAME_LOGOS[game]} alt="" />
