@@ -166,8 +166,8 @@ export function HistoryList({ onOpen }: HistoryListProps) {
         >
           Export history
         </button>
-        <label className="history-import">
-          Import history
+        <label className="field">
+          <span className="field-label">Import history</span>
           <input
             type="file"
             accept=".json,application/json"
