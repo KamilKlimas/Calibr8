@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReportEvent, Round, Team } from '../api/report'
 import { formatPoints } from '../format'
 import { valueFor, type RoundTeams } from '../teams'
+import './HighlightsPanel.css'
 
 type Order = 'impact' | 'time'
 

@@ -59,3 +59,17 @@
     color: var(--muted);
   }
 }
+
+@layer components {
+  .round-panel {
+    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-2);
+  }
+
+  .round-panel::before {
+    background: var(--surface);
+  }
+
+  .round-panel::after {
+    background: var(--rule);
+  }
+}

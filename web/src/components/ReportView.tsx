@@ -50,21 +50,23 @@ export function ReportView({ report }: ReportViewProps) {
               </span>
             </p>
           </header>
-          <WinProbChart
-            round={selectedRound}
-            teams={selectedTeams}
-            perspective={perspective}
-            perspectiveSlot={teamSlot(report.teams, perspective)}
-            exactSteps={exactSteps}
-            onExactStepsChange={setExactSteps}
-          />
+          <div className="round-panel">
+            <WinProbChart
+              round={selectedRound}
+              teams={selectedTeams}
+              perspective={perspective}
+              perspectiveSlot={teamSlot(report.teams, perspective)}
+              exactSteps={exactSteps}
+              onExactStepsChange={setExactSteps}
+            />
+            <HighlightsPanel
+              round={selectedRound}
+              teams={selectedTeams}
+              perspective={perspective}
+              threshold={report.highlight_threshold.value}
+            />
+          </div>
           <CalibrationNote model={report.model} perspective={perspective} />
-          <HighlightsPanel
-            round={selectedRound}
-            teams={selectedTeams}
-            perspective={perspective}
-            threshold={report.highlight_threshold.value}
-          />
         </section>
       ) : (
         <p className="round-prompt">
