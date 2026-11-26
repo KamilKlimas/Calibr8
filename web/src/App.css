@@ -50,6 +50,16 @@
     }
   }
 
+  .analyze-view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .analyze-view[hidden] {
+    display: none;
+  }
+
   .report-source {
     color: var(--muted);
   }

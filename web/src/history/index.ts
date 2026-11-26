@@ -1,0 +1,7 @@
+export type { HistoryStore } from './store'
+export type { HistoryMeta, HistorySource } from './entry'
+export { SUPPORTED_SCHEMA_VERSION, historyId } from './entry'
+export { HistoryImportAbortedError } from './errors'
+export { createIndexedDbHistoryStore } from './indexedDbHistoryStore'
+export { importHistory } from './importHistory'
+export type { ImportSummary } from './importHistory'

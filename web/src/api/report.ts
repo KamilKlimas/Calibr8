@@ -13,6 +13,7 @@ export type Calibration = DeepReadonly<Generated.Calibration>
 export type HighlightThreshold = DeepReadonly<Generated.HighlightThreshold>
 export type PendingJob = DeepReadonly<Generated.PendingJob>
 export type Job = DeepReadonly<Generated.GetJobApiJobsJobIdGetResponses[200]>
+export type GameModel = DeepReadonly<Generated.GameModel>
 export type UploadLimit = DeepReadonly<Generated.UploadLimit>
 
 export type GameName = Report['game']

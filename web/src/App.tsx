@@ -1,28 +1,68 @@
 import { useState } from 'react'
-import type { GameName } from './api/report'
+import type { GameName, Report } from './api/report'
 import { useReport } from './api/useReport'
 import { FpsBackground } from './components/FpsBackground'
 import { GameSwitch } from './components/GameSwitch'
+import { HistoryList } from './components/HistoryList'
 import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
+import { ReportErrorBoundary } from './components/ReportErrorBoundary'
 import { ReportView } from './components/ReportView'
+import { StorageStatus } from './components/StorageStatus'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
 import { GAME_LABELS, GAME_LOGOS } from './games'
+import { historyId } from './history'
 import './App.css'
+
+type View = 'analyze' | 'history'
+
+type Shown =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'saved'; report: Report; openedAt: number }
+  | null
+
+function focusElement(element: HTMLElement | null) {
+  element?.focus()
+}
+
+function Showcase({ game }: { game: GameName }) {
+  const report = useReport(game)
+  if (report.isPending) {
+    return <StatusMessage>Loading the report…</StatusMessage>
+  }
+  if (report.isError) {
+    return <AlertMessage title="Report unavailable">{report.error.message}</AlertMessage>
+  }
+  return <ReportView key={game} report={report.data} />
+}
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')
-  const [jobId, setJobId] = useState<string | null>(null)
-  const report = useReport(game)
+  const [view, setView] = useState<View>('analyze')
+  const [shown, setShown] = useState<Shown>(null)
 
   function showGame(next: GameName) {
     setGame(next)
-    setJobId(null)
+    setShown(null)
   }
 
-  function clearJob() {
-    setJobId(null)
+  function showJob(jobId: string) {
+    setShown({ kind: 'job', jobId })
+  }
+
+  function showSaved(saved: Report) {
+    setShown({ kind: 'saved', report: saved, openedAt: Date.now() })
+  }
+
+  function openFromHistory(saved: Report) {
+    setGame(saved.game)
+    showSaved(saved)
+    setView('analyze')
+  }
+
+  function clearShown() {
+    setShown(null)
   }
 
   return (
@@ -33,25 +73,53 @@ function App() {
           <img src={GAME_LOGOS[game]} alt="" />
           Calibr8
         </h1>
-        <GameSwitch game={game} onChange={showGame} />
+        {view === 'analyze' ? <GameSwitch game={game} onChange={showGame} /> : null}
       </header>
-      {game === 'cs2' ? (
-        <UploadForm onStarted={clearJob} onAccepted={setJobId} />
-      ) : (
-        <ValorantMatchForm onStarted={clearJob} onAccepted={setJobId} />
-      )}
-      <p className="report-source">
-        {jobId ? 'Your' : 'Showcase'} {GAME_LABELS[game]} match
-      </p>
-      {jobId ? (
-        <JobView key={jobId} jobId={jobId} />
-      ) : report.isPending ? (
-        <StatusMessage>Loading the report…</StatusMessage>
-      ) : report.isError ? (
-        <AlertMessage title="Report unavailable">{report.error.message}</AlertMessage>
-      ) : (
-        <ReportView key={game} report={report.data} />
-      )}
+      <div className="toggle-group" role="group" aria-label="View">
+        <button aria-pressed={view === 'analyze'} onClick={() => setView('analyze')}>
+          Analyze
+        </button>
+        <button aria-pressed={view === 'history'} onClick={() => setView('history')}>
+          Already analyzed
+        </button>
+      </div>
+      <div className="analyze-view" hidden={view !== 'analyze'}>
+        {game === 'cs2' ? (
+          <UploadForm onStarted={clearShown} onAccepted={showJob} />
+        ) : (
+          <ValorantMatchForm
+            onStarted={clearShown}
+            onAccepted={showJob}
+            onOpenSaved={showSaved}
+          />
+        )}
+        <p
+          key={shown?.kind === 'saved' ? shown.openedAt : 'caption'}
+          className="report-source"
+          tabIndex={shown?.kind === 'saved' ? -1 : undefined}
+          ref={shown?.kind === 'saved' ? focusElement : undefined}
+        >
+          {shown === null ? 'Showcase' : shown.kind === 'saved' ? 'Saved' : 'Your'}{' '}
+          {GAME_LABELS[game]} match
+        </p>
+        {shown?.kind === 'job' ? (
+          <JobView key={shown.jobId} jobId={shown.jobId} />
+        ) : shown?.kind === 'saved' ? (
+          <ReportErrorBoundary
+            key={`${historyId(shown.report.source, shown.report.model.artifact_id)}@${shown.openedAt}`}
+          >
+            <ReportView report={shown.report} />
+          </ReportErrorBoundary>
+        ) : (
+          <Showcase game={game} />
+        )}
+      </div>
+      {view === 'history' ? (
+        <>
+          <HistoryList onOpen={openFromHistory} />
+          <StorageStatus />
+        </>
+      ) : null}
     </div>
   )
 }

@@ -11,5 +11,10 @@ async function fetchUploadLimit(): Promise<UploadLimit> {
 }
 
 export function useUploadLimit() {
-  return useQuery({ queryKey: ['upload-limit'], queryFn: fetchUploadLimit })
+  return useQuery({
+    queryKey: ['upload-limit'],
+    queryFn: fetchUploadLimit,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
 }
