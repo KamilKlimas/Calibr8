@@ -57,10 +57,37 @@
     margin-block-start: var(--space-2);
   }
 
-  .calibration-note-trigger:hover ~ .calibration-note-tooltip,
   .calibration-note-trigger:focus-visible ~ .calibration-note-tooltip,
-  .calibration-note-tooltip:hover {
+  .calibration-note-trigger[aria-expanded='true'] ~ .calibration-note-tooltip {
     visibility: visible;
     opacity: 1;
+  }
+
+  .calibration-note-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+  }
+
+  @media (hover: hover) {
+    .calibration-note-trigger:hover ~ .calibration-note-tooltip,
+    .calibration-note-tooltip:hover {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+
+  @media (hover: none) {
+    .calibration-note-backdrop {
+      background: color-mix(in srgb, var(--bg) 70%, transparent);
+    }
+
+    .calibration-note-tooltip {
+      position: fixed;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      width: calc(100vw - 2 * var(--space-4));
+      transform: translate(-50%, -50%);
+    }
   }
 }

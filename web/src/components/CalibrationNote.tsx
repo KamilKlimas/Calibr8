@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { ModelProvenance, Routing, Team } from '../api/report'
 import { formatGapPoints } from '../format'
 import './CalibrationNote.css'
@@ -17,14 +17,28 @@ export function CalibrationNote({ model, perspective }: CalibrationNoteProps) {
   const { calibration } = model
   const tooltipId = useId()
   const labelId = useId()
+  const [open, setOpen] = useState(false)
 
   return (
     <aside className="calibration-note">
+      {open && (
+        <div
+          className="calibration-note-backdrop"
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+        />
+      )}
       <button
         type="button"
         className="calibration-note-trigger"
         aria-labelledby={labelId}
         aria-describedby={tooltipId}
+        aria-expanded={open}
+        aria-controls={tooltipId}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpen(false)
+        }}
       >
         <svg className="calibration-note-icon" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -33,7 +47,12 @@ export function CalibrationNote({ model, perspective }: CalibrationNoteProps) {
         </svg>
       </button>
       <span id={labelId}>About the model and Δp</span>
-      <div className="calibration-note-tooltip" role="tooltip" id={tooltipId}>
+      <div
+        className="calibration-note-tooltip"
+        role="tooltip"
+        id={tooltipId}
+        onClick={() => setOpen(false)}
+      >
         <p>
           This report comes from model fold {model.fold}, {ROUTING_LABELS[model.routing]}. On{' '}
           {calibration.n_rows.toLocaleString('en-US')} moments from matches this fold never saw,
