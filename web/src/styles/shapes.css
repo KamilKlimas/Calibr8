@@ -112,7 +112,7 @@
     );
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel) {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot) {
     --cut: var(--slant);
     --outer: 0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 0;
 
@@ -120,19 +120,19 @@
     isolation: isolate;
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel)::before,
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel)::after {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::before,
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::after {
     position: absolute;
     inset: 0;
     z-index: -1;
     content: '';
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel)::before {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::before {
     clip-path: polygon(var(--outer));
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel)::after {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::after {
     clip-path: polygon(
       evenodd,
       var(--outer),

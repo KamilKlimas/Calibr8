@@ -69,17 +69,18 @@
 
   .home-step {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
-    align-items: start;
+    align-items: center;
+  }
+
+  .home-step-text {
     max-inline-size: var(--measure);
   }
 
-  .home-step:nth-child(even) {
-    margin-inline-start: auto;
-  }
-
   .home-step-number {
+    display: block;
+    margin-block-end: var(--space-2);
     color: var(--accent);
     font-family: var(--font-heading);
     font-size: calc(var(--text-2xl) * 1.5);
@@ -94,6 +95,42 @@
   .home-step p {
     margin: 0;
     color: var(--muted);
+  }
+
+  .home-shot {
+    margin: 0;
+    padding: var(--space-3);
+    justify-self: center;
+    filter: drop-shadow(0 var(--space-4) var(--space-6) color-mix(in srgb, var(--glow) 18%, transparent));
+  }
+
+  .home-shot::before {
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+  }
+
+  .home-shot::after {
+    background: color-mix(in srgb, var(--border) 45%, var(--rule));
+  }
+
+  .home-shot img {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  @media (min-width: 56.25em) {
+    .home-step {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: var(--space-7);
+    }
+
+    .home-step:nth-child(even) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .home-step:nth-child(even) > .home-step-text {
+      order: 1;
+    }
   }
 
   .home-start {
@@ -115,12 +152,25 @@
 
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      .home-step,
+      .home-step-text,
       .home-start {
         animation: home-reveal linear both;
         animation-timeline: view();
         animation-range: entry 10% cover 35%;
       }
+
+      .home-shot {
+        animation: home-shot-reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 5% cover 40%;
+      }
+    }
+  }
+
+  @keyframes home-shot-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-7)) scale(0.94);
     }
   }
 
