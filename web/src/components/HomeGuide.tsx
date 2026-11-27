@@ -183,7 +183,6 @@ export function HomeGuide({ onStart }: HomeGuideProps) {
       <section className="home-start" aria-labelledby="home-start-heading">
         <p className="home-kicker">Ready</p>
         <h2 id="home-start-heading">Pick your game</h2>
-        <p className="home-start-lead">One engine for both games; only the input differs.</p>
         <div className="home-games">
           {GAMES.map((game) => (
             <button

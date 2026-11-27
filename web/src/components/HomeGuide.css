@@ -262,10 +262,6 @@
     margin: 0;
   }
 
-  .home-start-lead {
-    color: var(--muted);
-  }
-
   .home-games {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
