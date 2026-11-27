@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Report, ReportEvent, Round, Team } from '../api/report'
 import { EVENT_LABELS } from '../eventLabels'
-import { formatPoints } from '../format'
+import { formatGapPoints, formatPoints } from '../format'
 import { valueFor, type RoundTeams } from '../teams'
 import { EventIcon } from './EventIcon'
 import { TeamLabel } from './TeamLabel'
@@ -43,7 +43,7 @@ export function HighlightsPanel({
     <section className="highlights">
       <h3>Highlights</h3>
       <p className="highlights-intro">
-        Events whose Δp reached the highlight threshold of {formatPoints(threshold)}.
+        Events whose Δp reached the highlight threshold of {formatGapPoints(threshold)}.
       </p>
       <div className="toggle-group">
         <button aria-pressed={order === 'impact'} onClick={() => setOrder('impact')}>

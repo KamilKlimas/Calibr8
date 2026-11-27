@@ -1,6 +1,7 @@
 export function formatPoints(p: number) {
-  const points = (p * 100).toFixed(1)
-  return p > 0 ? `+${points} pp` : `${points} pp`
+  const magnitude = Math.abs(p * 100).toFixed(1)
+  if (Number(magnitude) === 0) return `${magnitude} pp`
+  return p > 0 ? `+${magnitude} pp` : `−${magnitude} pp`
 }
 
 export function formatGapPoints(p: number) {
