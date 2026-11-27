@@ -1,0 +1,54 @@
+@layer components {
+  .riot-lookup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .riot-lookup > p {
+    margin: 0;
+  }
+
+  .recent-matches {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .recent-match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    box-sizing: border-box;
+    width: 100%;
+    text-align: start;
+  }
+
+  .recent-match-map {
+    font-weight: 600;
+  }
+
+  .recent-match-meta {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .recent-match-result[data-result='win'] {
+    color: var(--accent);
+  }
+
+  .recent-match-result[data-result='loss'] {
+    color: var(--muted);
+  }
+
+  .recent-match-score {
+    margin-inline-start: auto;
+    font-family: var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+}

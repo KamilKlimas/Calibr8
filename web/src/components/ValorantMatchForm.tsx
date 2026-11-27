@@ -1,10 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import type { PendingJob, Report } from '../api/report'
+import type { Report } from '../api/report'
 import { normalizeMatchId } from '../api/matchId'
-import { submitValorantMatch } from '../api/submitValorantMatch'
-import { useFindSavedValorantMatch } from '../api/useSavedMatch'
-import { AlertMessage } from './Notice'
+import { useStartValorantMatch } from '../api/useStartValorantMatch'
+import { ValorantStartFeedback } from './ValorantStartFeedback'
 
 type ValorantMatchFormProps = {
   onStarted: () => void
@@ -12,42 +10,10 @@ type ValorantMatchFormProps = {
   onOpenSaved: (report: Report) => void
 }
 
-type Attempt = { matchId: string; analyzeAnyway: boolean }
-type Outcome =
-  | { kind: 'job'; job: PendingJob }
-  | { kind: 'saved'; report: Report; matchId: string }
-  | { kind: 'lookup_failed'; message: string; matchId: string }
-
 export function ValorantMatchForm({ onStarted, onAccepted, onOpenSaved }: ValorantMatchFormProps) {
-  const findSaved = useFindSavedValorantMatch()
+  const flow = useStartValorantMatch({ onStarted, onAccepted })
+  const { submit, start, saved } = flow
   const [typed, setTyped] = useState('')
-  const submit = useMutation({
-    mutationFn: async ({ matchId, analyzeAnyway }: Attempt): Promise<Outcome> => {
-      if (!analyzeAnyway) {
-        try {
-          const saved = await findSaved(matchId)
-          if (saved) {
-            return { kind: 'saved', report: saved, matchId }
-          }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'unknown error'
-          return { kind: 'lookup_failed', message, matchId }
-        }
-      }
-      onStarted()
-      return { kind: 'job', job: await submitValorantMatch(matchId) }
-    },
-  })
-
-  function start(attempt: Attempt) {
-    submit.mutate(attempt, {
-      onSuccess: (outcome) => {
-        if (outcome.kind === 'job') {
-          onAccepted(outcome.job.job_id)
-        }
-      },
-    })
-  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -57,9 +23,7 @@ export function ValorantMatchForm({ onStarted, onAccepted, onOpenSaved }: Valora
     }
   }
 
-  const saved = submit.data?.kind === 'saved' ? submit.data : null
   const offer = saved && normalizeMatchId(saved.matchId) === normalizeMatchId(typed) ? saved : null
-  const lookupFailure = submit.data?.kind === 'lookup_failed' ? submit.data : null
 
   return (
     <form className="upload-form" onSubmit={handleSubmit}>
@@ -83,49 +47,7 @@ export function ValorantMatchForm({ onStarted, onAccepted, onOpenSaved }: Valora
       <button type="submit" disabled={submit.isPending}>
         {submit.isPending ? 'Sending…' : 'Analyze'}
       </button>
-      <div className={offer ? 'notice notice-status' : undefined}>
-        <p role="status">
-          {offer
-            ? `Match ${offer.matchId} is already saved in this browser, scored by the current model.`
-            : ''}
-        </p>
-        {offer ? (
-          <>
-            <button
-              type="button"
-              disabled={submit.isPending}
-              onClick={() => {
-                onOpenSaved(offer.report)
-                submit.reset()
-              }}
-            >
-              Open saved report
-            </button>
-            <button
-              type="button"
-              disabled={submit.isPending}
-              onClick={() => start({ matchId: offer.matchId, analyzeAnyway: true })}
-            >
-              Analyze again
-            </button>
-          </>
-        ) : null}
-      </div>
-      {lookupFailure ? (
-        <>
-          <AlertMessage title="Could not check saved reports">{lookupFailure.message}</AlertMessage>
-          <button
-            type="button"
-            disabled={submit.isPending}
-            onClick={() => start({ matchId: lookupFailure.matchId, analyzeAnyway: true })}
-          >
-            Analyze anyway
-          </button>
-        </>
-      ) : null}
-      {submit.isError ? (
-        <AlertMessage title="Match not sent">{submit.error.message}</AlertMessage>
-      ) : null}
+      <ValorantStartFeedback flow={flow} offer={offer} onOpenSaved={onOpenSaved} />
     </form>
   )
 }

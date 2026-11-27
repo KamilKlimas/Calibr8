@@ -15,6 +15,13 @@ export type PendingJob = DeepReadonly<Generated.PendingJob>
 export type Job = DeepReadonly<Generated.GetJobApiJobsJobIdGetResponses[200]>
 export type GameModel = DeepReadonly<Generated.GameModel>
 export type UploadLimit = DeepReadonly<Generated.UploadLimit>
+export type RecentMatchItem = DeepReadonly<Generated.RecentMatchItem>
+export type RecentMatchesRequest = DeepReadonly<
+  Generated.PostRecentMatchesApiValorantRecentMatchesPostData['body']
+>
+export type RecentMatchesResponse = DeepReadonly<
+  Generated.PostRecentMatchesApiValorantRecentMatchesPostResponses[200]
+>
 
 export type GameName = Report['game']
 export type FailureKind = Extract<Job, { status: 'failed' }>['kind']

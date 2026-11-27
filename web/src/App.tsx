@@ -10,6 +10,7 @@ import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
 import { ReportErrorBoundary } from './components/ReportErrorBoundary'
 import { ReportView } from './components/ReportView'
+import { RiotIdLookup } from './components/RiotIdLookup'
 import { SavedGamesPanel } from './components/SavedGamesPanel'
 import { StorageStatus } from './components/StorageStatus'
 import { UploadForm } from './components/UploadForm'
@@ -135,11 +136,18 @@ function App() {
             {game === 'cs2' ? (
               <UploadForm onStarted={clearShown} onAccepted={showJob} />
             ) : (
-              <ValorantMatchForm
-                onStarted={clearShown}
-                onAccepted={showJob}
-                onOpenSaved={showSaved}
-              />
+              <>
+                <RiotIdLookup
+                  onStarted={clearShown}
+                  onAccepted={showJob}
+                  onOpenSaved={showSaved}
+                />
+                <ValorantMatchForm
+                  onStarted={clearShown}
+                  onAccepted={showJob}
+                  onOpenSaved={showSaved}
+                />
+              </>
             )}
             <p
               key={shown?.kind === 'saved' ? shown.openedAt : 'caption'}
