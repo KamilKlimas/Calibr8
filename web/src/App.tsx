@@ -5,6 +5,7 @@ import { FpsBackground } from './components/FpsBackground'
 import { GameSwitch } from './components/GameSwitch'
 import { HomeGuide } from './components/HomeGuide'
 import { HistoryList } from './components/HistoryList'
+import { Intro } from './components/Intro'
 import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
 import { ReportErrorBoundary } from './components/ReportErrorBoundary'
@@ -44,6 +45,7 @@ function App() {
   const [game, setGame] = useState<GameName>('cs2')
   const [view, setView] = useState<View>('home')
   const [shown, setShown] = useState<Shown>(null)
+  const [introDone, setIntroDone] = useState(false)
 
   function showGame(next: GameName) {
     function update() {
@@ -98,6 +100,7 @@ function App() {
   return (
     <div className="app" data-game={view === 'home' ? 'guide' : game}>
       <FpsBackground />
+      {introDone ? null : <Intro onDone={() => setIntroDone(true)} />}
       <header className="app-header">
         <h1 className="brand">
           <button type="button" className="brand-link" onClick={showHome}>
