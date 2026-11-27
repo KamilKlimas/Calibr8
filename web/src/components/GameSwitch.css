@@ -1,4 +1,8 @@
 @layer components {
+  .game-switch > button {
+    padding-block: var(--space-3);
+  }
+
   :root[data-game-wipe]::view-transition-image-pair(root) {
     background: linear-gradient(var(--glow), color-mix(in srgb, var(--glow) 55%, var(--ink)));
   }
