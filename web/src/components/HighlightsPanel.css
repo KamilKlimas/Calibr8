@@ -73,7 +73,7 @@
 
   .highlight-time {
     color: var(--muted);
-    font-family: var(--font-body);
+    font-family: var(--font-numeric);
     font-size: var(--text-sm);
     font-weight: 400;
     font-variant-numeric: tabular-nums;

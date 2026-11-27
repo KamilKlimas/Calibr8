@@ -1,6 +1,7 @@
 @layer tokens {
   :root {
-    --font-body: Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
+    --font-body: Tomorrow, system-ui, 'Segoe UI', Roboto, sans-serif;
+    --font-numeric: Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
     --font-heading: 'Barlow Condensed', Barlow, system-ui, 'Segoe UI', Roboto, sans-serif;
 
     --text-sm: 0.8rem;

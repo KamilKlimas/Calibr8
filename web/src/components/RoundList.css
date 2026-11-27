@@ -35,6 +35,7 @@
     box-sizing: border-box;
     width: 3.25rem;
     padding-inline: 0;
+    font-family: var(--font-numeric);
     font-variant-numeric: tabular-nums;
   }
 

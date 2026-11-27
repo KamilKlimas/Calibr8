@@ -62,6 +62,7 @@
 
   .tooltip-time {
     margin-inline-start: auto;
+    font-family: var(--font-numeric);
     font-variant-numeric: tabular-nums;
   }
 
