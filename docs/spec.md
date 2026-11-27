@@ -1,6 +1,6 @@
 # Specification
 
-What WinProb takes in, what it returns, and how to read the result. Items marked **Planned** belong to the Phase 6 web application and do not exist yet.
+What Calibr8 takes in, what it returns, and how to read the result. Items marked **Planned** belong to the Phase 6 web application and do not exist yet.
 
 ## Inputs
 

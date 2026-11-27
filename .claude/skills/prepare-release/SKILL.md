@@ -1,6 +1,6 @@
 ---
 name: prepare-release
-description: Manual release checklist for WinProb: version, tag, release notes, secret and local-path scan, publication items. Run only via /prepare-release.
+description: Manual release checklist for Calibr8: version, tag, release notes, secret and local-path scan, publication items. Run only via /prepare-release.
 disable-model-invocation: true
 ---
 

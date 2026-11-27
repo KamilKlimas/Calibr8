@@ -4,7 +4,7 @@ Every rule that can break the project is stated here. `src/winprob/AGENTS.md` an
 
 ## Project
 
-WinProb is a win-probability and impact-attribution (WPA, Win Probability Added) engine for tactical FPS games. For every moment of a round it computes a calibrated probability that the attackers win the round, then attributes the jumps of that curve to events (kills, plant, defuse) and to players.
+Calibr8 is a win-probability and impact-attribution (WPA, Win Probability Added) engine for tactical FPS games. Its technical name is `winprob`: the Python package, the CLI and the `WINPROB_*` variables keep it. For every moment of a round it computes a calibrated probability that the attackers win the round, then attributes the jumps of that curve to events (kills, plant, defuse) and to players.
 
 - Two games, one core: CS2 (`.dem` demos, 64 Hz tick data, parsed with `demoparser2`) and Valorant (match JSON from the unofficial HenrikDev API). Each game's adapter translates raw data into a canonical schema; the core never knows which game the data came from.
 - Model: a unidirectional many-to-many LSTM on 8 features with per-fold temperature scaling. Baseline: an empirical "man advantage -> P(win)" table.

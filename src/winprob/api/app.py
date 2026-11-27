@@ -307,7 +307,7 @@ def create_app(
         finally:
             app.state.runner.shutdown()
 
-    app = FastAPI(title="WinProb", lifespan=lifespan)
+    app = FastAPI(title="Calibr8", lifespan=lifespan)
     app.state.uploads_dir = uploads_dir
     app.state.max_upload_bytes = max_upload_bytes
     app.include_router(api)

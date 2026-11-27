@@ -116,6 +116,27 @@ raw data (local only): CS2 demos | Valorant match JSONs + manifest
   - each fold's own calibration.
 - A sanity check refuses to write a report whose curves mostly end on the losing side.
 
+## Report history and integration (Stage I)
+
+The self-describing report (`schema_version` 2 with `source`, `created_at` and `model.artifact_id`) and `GET /api/games/{game}/model` exist, and so does the browser history in Calibr8 (history tab, export, import, storage status). The Docker part of the Stage I done criterion waits for Stage H. The steps are in `docs/plan.md`, Stage I.
+
+- The engine is a stateless service: input in, report out.
+  - It has no accounts, sessions or persistent history.
+  - The in-memory job store with a TTL stays as it is.
+- A report describes itself:
+  - `schema_version` gives its shape;
+  - `model.artifact_id` names the artifacts that scored it;
+  - `source` names the input;
+  - `created_at` gives the time.
+
+  A stored report can therefore be checked against the current model without rerunning the model; the current `artifact_id` comes from `GET /api/games/{game}/model`. This follows the rule against mixing artifacts from different corpora.
+- The Calibr8 frontend keeps history behind a `HistoryStore` port (`list`, `get`, `save`, `remove`). The implementation is IndexedDB, bound to the page's origin. Reopening a stored report renders it and makes no API call.
+- An external application with accounts integrates over HTTP:
+  - it submits a job, polls it and stores the returned report with its own `user_id`;
+  - it never imports the `winprob` package, because the package would then have to repeat fold routing and serving and could drift from it (training–serving skew);
+  - in `compose.yaml` the engine is reachable only on the internal network, so end users never call it and no CORS is needed.
+- The export file is the migration path into such an application. Its entries are the external history table without `user_id`.
+
 ## Production layout (planned, Phase 6)
 
 - A single container: FastAPI serves the API under `/api` and the built React app as static files.
