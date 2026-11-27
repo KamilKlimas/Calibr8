@@ -11,11 +11,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
+from winprob.adapters.valorant.fetch import (
+    HenrikMatchSource,
+    PlayerNotFound,
+    RecentMatch,
+    RecentMatches,
+)
 from winprob.api.app import (
     HENRIK_KEY_ENV,
     GameServing,
     create_app,
     henrik_fetcher,
+    henrik_lister,
     load_game,
 )
 from winprob.api.jobs import DoneJob, FailedJob
@@ -705,6 +712,200 @@ def test_configured_key_gives_a_fetcher_and_stays_out_of_the_log(monkeypatch, ca
         assert callable(henrik_fetcher())
 
     assert "secret-key" not in caplog.text
+
+
+RECENT = RecentMatch(
+    match_id=NEW_UUID,
+    map_name="Ascent",
+    queue="Competitive",
+    started_at=datetime(2026, 5, 1, 18, 30, tzinfo=UTC),
+    region="eu",
+    agent="Jett",
+    won=True,
+    rounds_won=13,
+    rounds_lost=9,
+)
+
+
+class FakeLister:
+    def __init__(
+        self,
+        matches: tuple[RecentMatch, ...] = (),
+        error: Exception | None = None,
+        games_checked: int = 10,
+    ) -> None:
+        self.matches = matches
+        self.error = error
+        self.games_checked = games_checked
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, name: str, tag: str) -> RecentMatches:
+        self.calls.append((name, tag))
+        if self.error:
+            raise self.error
+        return RecentMatches(self.games_checked, self.matches)
+
+
+def lister_app(lister: FakeLister | None):
+    return create_app(
+        lambda game, _: serving(),
+        {"valorant": GAMES["valorant"]},
+        make_match_lister=lambda: lister,
+    )
+
+
+RECENT_PATH = "/api/valorant/recent-matches"
+RIOT_ID = {"name": "Kamil", "tag": "EUW"}
+
+
+def test_recent_matches_are_the_sources_matches_mapped_to_the_response_fields():
+    lister = FakeLister((RECENT,), games_checked=7)
+
+    with TestClient(lister_app(lister)) as client:
+        response = client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "games_checked": 7,
+        "matches": [
+            {
+                "match_id": NEW_UUID,
+                "map": "Ascent",
+                "queue": "Competitive",
+                "started_at": "2026-05-01T18:30:00Z",
+                "region": "eu",
+                "agent": "Jett",
+                "won": True,
+                "rounds_won": 13,
+                "rounds_lost": 9,
+            }
+        ],
+    }
+
+
+def test_player_without_standard_matches_still_reports_how_many_games_were_checked():
+    with TestClient(lister_app(FakeLister(games_checked=10))) as client:
+        response = client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert response.status_code == 200
+    assert response.json() == {"games_checked": 10, "matches": []}
+
+
+def test_recent_matches_ask_the_source_once_with_the_name_and_tag():
+    lister = FakeLister()
+
+    with TestClient(lister_app(lister)) as client:
+        client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert lister.calls == [("Kamil", "EUW")]
+
+
+def test_player_name_with_a_space_reaches_the_source_unchanged():
+    lister = FakeLister()
+
+    with TestClient(lister_app(lister)) as client:
+        client.post(RECENT_PATH, json={"name": "Big Kamil", "tag": "EUW"})
+
+    assert lister.calls == [("Big Kamil", "EUW")]
+
+
+def test_recent_matches_without_a_key_are_503_while_the_server_keeps_working():
+    with TestClient(lister_app(None)) as client:
+        response = client.post(RECENT_PATH, json=RIOT_ID)
+        ping = client.get("/api/ping")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "This server has no Valorant data source key."
+    assert ping.status_code == 200
+
+
+def test_unknown_player_is_not_found_with_the_sources_message():
+    lister = FakeLister(error=PlayerNotFound("Player Kamil#EUW was not found."))
+
+    with TestClient(lister_app(lister)) as client:
+        response = client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Player Kamil#EUW was not found."
+
+
+def test_unavailable_source_is_503_with_its_message():
+    lister = FakeLister(error=UpstreamUnavailable("Source is down."))
+
+    with TestClient(lister_app(lister)) as client:
+        response = client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Source is down."
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "Ka", "tag": "EUW"},
+        {"name": "k" * 17, "tag": "EUW"},
+        {"name": "Kamil", "tag": "EU"},
+        {"name": "Kamil", "tag": "EUWEST"},
+        {"name": "Kamil"},
+        {"name": "Kamil", "tag": "EUW", "region": "na"},
+    ],
+)
+def test_body_outside_the_riot_id_limits_is_refused_before_any_lookup(body):
+    lister = FakeLister()
+
+    with TestClient(lister_app(lister)) as client:
+        response = client.post(RECENT_PATH, json=body)
+
+    assert response.status_code == 422
+    assert lister.calls == []
+
+
+def test_recent_matches_do_not_occupy_a_parse_slot():
+    app = lister_app(FakeLister((RECENT,)))
+
+    with TestClient(app) as client:
+        threads: list[str] = []
+        app.state.list_matches = lambda name, tag: (
+            threads.append(current_thread().name) or RecentMatches(0, ())
+        )
+        client.post(RECENT_PATH, json=RIOT_ID)
+
+    assert len(threads) == 1
+    assert not threads[0].startswith(JOB_THREAD_PREFIX)
+
+
+def test_missing_key_means_no_lister_and_no_second_warning(monkeypatch, caplog):
+    monkeypatch.delenv(HENRIK_KEY_ENV, raising=False)
+
+    with caplog.at_level("WARNING", logger="winprob.api.app"):
+        assert henrik_lister() is None
+
+    assert caplog.text == ""
+
+
+def test_configured_key_gives_the_recent_matches_lookup_of_a_henrik_source(
+    monkeypatch,
+):
+    monkeypatch.setenv(HENRIK_KEY_ENV, "secret-key")
+
+    lister = henrik_lister()
+
+    assert isinstance(lister.__self__, HenrikMatchSource)
+    assert lister.__func__ is HenrikMatchSource.recent_matches
+
+
+def test_openapi_takes_the_riot_id_in_a_body_and_never_in_the_path():
+    paths = create_app(CountingLoader(), GAMES).openapi()["paths"]
+    operation = paths[RECENT_PATH]["post"]
+
+    assert not [path for path in paths if "{name}" in path or "{tag}" in path]
+    assert operation["requestBody"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/RecentMatchesRequest"
+    }
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/RecentMatchesResponse"
+    }
+    assert {"404", "503", "422"} <= set(operation["responses"])
 
 
 def test_openapi_describes_the_valorant_job_by_a_uuid_answered_with_a_pending_job():

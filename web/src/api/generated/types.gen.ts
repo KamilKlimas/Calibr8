@@ -263,6 +263,76 @@ export type Player = {
 };
 
 /**
+ * RecentMatchItem
+ */
+export type RecentMatchItem = {
+    /**
+     * Match Id
+     */
+    match_id: string;
+    /**
+     * Map
+     */
+    map: string;
+    /**
+     * Queue
+     */
+    queue: string | null;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Region
+     */
+    region: string;
+    /**
+     * Agent
+     */
+    agent: string;
+    /**
+     * Won
+     */
+    won: boolean;
+    /**
+     * Rounds Won
+     */
+    rounds_won: number;
+    /**
+     * Rounds Lost
+     */
+    rounds_lost: number;
+};
+
+/**
+ * RecentMatchesRequest
+ */
+export type RecentMatchesRequest = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tag
+     */
+    tag: string;
+};
+
+/**
+ * RecentMatchesResponse
+ */
+export type RecentMatchesResponse = {
+    /**
+     * Games Checked
+     */
+    games_checked: number;
+    /**
+     * Matches
+     */
+    matches: Array<RecentMatchItem>;
+};
+
+/**
  * Report
  */
 export type Report = {
@@ -639,6 +709,39 @@ export type SubmitValorantJobApiJobsValorantPostResponses = {
 };
 
 export type SubmitValorantJobApiJobsValorantPostResponse = SubmitValorantJobApiJobsValorantPostResponses[keyof SubmitValorantJobApiJobsValorantPostResponses];
+
+export type PostRecentMatchesApiValorantRecentMatchesPostData = {
+    body: RecentMatchesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/valorant/recent-matches';
+};
+
+export type PostRecentMatchesApiValorantRecentMatchesPostErrors = {
+    /**
+     * The player was not found.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * No Valorant data source key, or the source failed.
+     */
+    503: unknown;
+};
+
+export type PostRecentMatchesApiValorantRecentMatchesPostError = PostRecentMatchesApiValorantRecentMatchesPostErrors[keyof PostRecentMatchesApiValorantRecentMatchesPostErrors];
+
+export type PostRecentMatchesApiValorantRecentMatchesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecentMatchesResponse;
+};
+
+export type PostRecentMatchesApiValorantRecentMatchesPostResponse = PostRecentMatchesApiValorantRecentMatchesPostResponses[keyof PostRecentMatchesApiValorantRecentMatchesPostResponses];
 
 export type GetJobApiJobsJobIdGetData = {
     body?: never;

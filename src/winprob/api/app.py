@@ -12,7 +12,7 @@ import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from winprob.adapters.valorant.fetch import HenrikMatchSource
+from winprob.adapters.valorant.fetch import HenrikMatchSource, RecentMatches
 from winprob.api.jobs import Job, JobStore, PendingJob
 from winprob.api.runner import JobRunner
 from winprob.api.uploads import (
@@ -26,6 +26,7 @@ from winprob.api.uploads import (
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
 from winprob.demo_hashes import read_demo_hashes
+from winprob.errors import InputRejected, UpstreamUnavailable
 from winprob.games import GAMES, GameDefaults, game_adapter, manifest_entries
 from winprob.paths import UPLOADS_DIR
 from winprob.report.build import build_report
@@ -51,6 +52,9 @@ UPLOAD_ID = 1
 HENRIK_KEY_ENV = "HENRIK_API_KEY"
 
 MatchFetcher = Callable[[str], None]
+MatchLister = Callable[[str, str], RecentMatches]
+
+NO_VALORANT_KEY = "This server has no Valorant data source key."
 
 DEMO_REQUEST_BODY = {
     "requestBody": {
@@ -152,9 +156,20 @@ def henrik_fetcher() -> MatchFetcher | None:
     """Only Valorant needs the key, so a missing one must not stop the server."""
     key = os.environ.get(HENRIK_KEY_ENV)
     if not key:
-        logger.warning("%s is not set: Valorant jobs answer 503.", HENRIK_KEY_ENV)
+        logger.warning(
+            "%s is not set: Valorant jobs and player lookups answer 503.",
+            HENRIK_KEY_ENV,
+        )
         return None
     return HenrikMatchSource(key, GAMES["valorant"].sources).ensure_cached
+
+
+def henrik_lister() -> MatchLister | None:
+    """Stays silent about a missing key because henrik_fetcher already warned."""
+    key = os.environ.get(HENRIK_KEY_ENV)
+    if not key:
+        return None
+    return HenrikMatchSource(key, GAMES["valorant"].sources).recent_matches
 
 
 class Ping(BaseModel):
@@ -185,6 +200,34 @@ class ValorantJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     match_id: UUID
+
+
+class RecentMatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    match_id: UUID
+    map: str
+    queue: str | None
+    started_at: datetime
+    region: str
+    agent: str
+    won: bool
+    rounds_won: int
+    rounds_lost: int
+
+
+class RecentMatchesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=3, max_length=16)
+    tag: str = Field(min_length=3, max_length=5)
+
+
+class RecentMatchesResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    games_checked: int
+    matches: list[RecentMatchItem]
 
 
 api = APIRouter(prefix="/api")
@@ -246,12 +289,51 @@ def submit_valorant_job(body: ValorantJobRequest, request: Request) -> PendingJo
     state = request.app.state
     fetch_match: MatchFetcher | None = state.fetch_match
     if fetch_match is None:
-        raise HTTPException(503, "This server has no Valorant data source key.")
+        raise HTTPException(503, NO_VALORANT_KEY)
     serving: GameServing = state.games["valorant"]
     runner: JobRunner = state.runner
     match_uuid = str(body.match_id)
     return runner.submit(
         "valorant", lambda: valorant_report(serving, fetch_match, match_uuid)
+    )
+
+
+@api.post(
+    "/valorant/recent-matches",
+    responses={
+        404: {"description": "The player was not found."},
+        503: {"description": "No Valorant data source key, or the source failed."},
+    },
+)
+def post_recent_matches(
+    body: RecentMatchesRequest, request: Request
+) -> RecentMatchesResponse:
+    """A read, but POST keeps the Riot ID out of URLs and so out of access logs."""
+    list_matches: MatchLister | None = request.app.state.list_matches
+    if list_matches is None:
+        raise HTTPException(503, NO_VALORANT_KEY)
+    try:
+        recent = list_matches(body.name, body.tag)
+    except InputRejected as error:
+        raise HTTPException(404, str(error)) from error
+    except UpstreamUnavailable as error:
+        raise HTTPException(503, str(error)) from error
+    return RecentMatchesResponse(
+        games_checked=recent.games_checked,
+        matches=[
+            RecentMatchItem(
+                match_id=m.match_id,
+                map=m.map_name,
+                queue=m.queue,
+                started_at=m.started_at,
+                region=m.region,
+                agent=m.agent,
+                won=m.won,
+                rounds_won=m.rounds_won,
+                rounds_lost=m.rounds_lost,
+            )
+            for m in recent.matches
+        ],
     )
 
 
@@ -285,6 +367,7 @@ def create_app(
     uploads_dir: Path = UPLOADS_DIR,
     max_upload_bytes: int = MAX_UPLOAD_BYTES,
     make_fetcher: Callable[[], MatchFetcher | None] = henrik_fetcher,
+    make_match_lister: Callable[[], MatchLister | None] = henrik_lister,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -300,6 +383,7 @@ def create_app(
                 serving.stats.threshold.value,
             )
         app.state.fetch_match = make_fetcher()
+        app.state.list_matches = make_match_lister()
         app.state.jobs = JobStore()
         app.state.runner = JobRunner(app.state.jobs)
         try:

@@ -210,6 +210,51 @@
         }
       }
     },
+    "/api/valorant/recent-matches": {
+      "post": {
+        "summary": "Post Recent Matches",
+        "description": "A read, but POST keeps the Riot ID out of URLs and so out of access logs.",
+        "operationId": "post_recent_matches_api_valorant_recent_matches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecentMatchesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentMatchesResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The player was not found."
+          },
+          "503": {
+            "description": "No Valorant data source key, or the source failed."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}": {
       "get": {
         "summary": "Get Job",
@@ -736,6 +781,114 @@
           "team_id"
         ],
         "title": "Player"
+      },
+      "RecentMatchItem": {
+        "properties": {
+          "match_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Match Id"
+          },
+          "map": {
+            "type": "string",
+            "title": "Map"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent"
+          },
+          "won": {
+            "type": "boolean",
+            "title": "Won"
+          },
+          "rounds_won": {
+            "type": "integer",
+            "title": "Rounds Won"
+          },
+          "rounds_lost": {
+            "type": "integer",
+            "title": "Rounds Lost"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match_id",
+          "map",
+          "queue",
+          "started_at",
+          "region",
+          "agent",
+          "won",
+          "rounds_won",
+          "rounds_lost"
+        ],
+        "title": "RecentMatchItem"
+      },
+      "RecentMatchesRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 3,
+            "title": "Name"
+          },
+          "tag": {
+            "type": "string",
+            "maxLength": 5,
+            "minLength": 3,
+            "title": "Tag"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "tag"
+        ],
+        "title": "RecentMatchesRequest"
+      },
+      "RecentMatchesResponse": {
+        "properties": {
+          "games_checked": {
+            "type": "integer",
+            "title": "Games Checked"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/RecentMatchItem"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "games_checked",
+          "matches"
+        ],
+        "title": "RecentMatchesResponse"
       },
       "Report": {
         "properties": {
