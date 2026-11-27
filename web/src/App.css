@@ -56,7 +56,25 @@
     gap: var(--space-5);
   }
 
-  .analyze-view[hidden] {
+  .brand-link {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  @media (hover: hover) {
+    .brand-link:hover {
+      background: transparent;
+      color: var(--accent);
+    }
+  }
+
+  :is(.app-body, .analyze-view)[hidden] {
     display: none;
   }
 

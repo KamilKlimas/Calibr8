@@ -3,6 +3,7 @@ import type { GameName, Report } from './api/report'
 import { useReport } from './api/useReport'
 import { FpsBackground } from './components/FpsBackground'
 import { GameSwitch } from './components/GameSwitch'
+import { HomeGuide } from './components/HomeGuide'
 import { HistoryList } from './components/HistoryList'
 import { JobView } from './components/JobView'
 import { AlertMessage, StatusMessage } from './components/Notice'
@@ -16,7 +17,7 @@ import { GAME_LABELS, GAME_LOGOS } from './games'
 import { historyId } from './history'
 import './App.css'
 
-type View = 'analyze' | 'history'
+type View = 'home' | 'analyze' | 'history'
 
 type Shown =
   | { kind: 'job'; jobId: string }
@@ -40,12 +41,18 @@ function Showcase({ game }: { game: GameName }) {
 
 function App() {
   const [game, setGame] = useState<GameName>('cs2')
-  const [view, setView] = useState<View>('analyze')
+  const [view, setView] = useState<View>('home')
   const [shown, setShown] = useState<Shown>(null)
 
   function showGame(next: GameName) {
     setGame(next)
     setShown(null)
+    setView('analyze')
+  }
+
+  function showHome() {
+    setView('home')
+    window.scrollTo({ top: 0 })
   }
 
   function showJob(jobId: string) {
@@ -76,12 +83,19 @@ function App() {
       <FpsBackground />
       <header className="app-header">
         <h1 className="brand">
-          <img src={GAME_LOGOS[game]} alt="" />
-          Calibr8
+          <button type="button" className="brand-link" onClick={showHome}>
+            <img src={GAME_LOGOS[game]} alt="" />
+            Calibr8
+          </button>
         </h1>
-        {view === 'analyze' ? <GameSwitch game={game} onChange={showGame} /> : null}
+        <GameSwitch game={view === 'analyze' ? game : null} onChange={showGame}>
+          <button aria-pressed={view === 'home'} onClick={showHome}>
+            Guide
+          </button>
+        </GameSwitch>
       </header>
-      <div className="app-body">
+      {view === 'home' ? <HomeGuide onStart={showGame} /> : null}
+      <div className="app-body" hidden={view === 'home'}>
         <SavedGamesPanel
           key={game}
           game={game}

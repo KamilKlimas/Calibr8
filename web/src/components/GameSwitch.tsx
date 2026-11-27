@@ -1,11 +1,13 @@
+import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { GameName } from '../api/report'
 import { GAME_LABELS, GAMES } from '../games'
 import './GameSwitch.css'
 
 type GameSwitchProps = {
-  game: GameName
+  game: GameName | null
   onChange: (game: GameName) => void
+  children?: ReactNode
 }
 
 function wipeTo(direction: 'left' | 'right', update: () => void) {
@@ -26,9 +28,9 @@ function wipeTo(direction: 'left' | 'right', update: () => void) {
   })
 }
 
-export function GameSwitch({ game, onChange }: GameSwitchProps) {
+export function GameSwitch({ game, onChange, children }: GameSwitchProps) {
   function select(option: GameName) {
-    if (option === game) {
+    if (game === null || option === game) {
       onChange(option)
       return
     }
@@ -37,12 +39,13 @@ export function GameSwitch({ game, onChange }: GameSwitchProps) {
   }
 
   return (
-    <div className="toggle-group game-switch">
+    <nav className="toggle-group game-switch" aria-label="Main">
+      {children}
       {GAMES.map((option) => (
         <button key={option} aria-pressed={option === game} onClick={() => select(option)}>
           {GAME_LABELS[option]}
         </button>
       ))}
-    </div>
+    </nav>
   )
 }

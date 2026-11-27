@@ -6,7 +6,7 @@
     gap: var(--space-1) var(--space-2);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit']) {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta) {
     --cut-start: var(--slant);
     --cut-end: var(--slant);
     --outer: var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%;
@@ -31,7 +31,7 @@
     padding-inline-end: var(--space-4);
   }
 
-  button[type='submit'] {
+  :is(button[type='submit'], button.cta) {
     --cut-start: 0px;
 
     padding-inline: var(--space-4) calc(var(--space-4) + var(--slant));
@@ -42,20 +42,20 @@
     margin-inline-start: calc(var(--space-1) - var(--slant) - var(--space-2));
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'])::before,
-  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::before,
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::after {
     position: absolute;
     z-index: -1;
     clip-path: var(--shape);
     content: '';
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'])::before {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::before {
     inset: 0;
     background: var(--border);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::after {
     inset: 1px;
     background: var(--surface);
   }
@@ -72,31 +72,31 @@
 
   :is(.toggle-group > button, .round-list button)[aria-pressed='true']::before,
   :is(.toggle-group > button, .round-list button)[aria-pressed='true']::after,
-  button[type='submit']::before,
-  button[type='submit']::after {
+  :is(button[type='submit'], button.cta)::before,
+  :is(button[type='submit'], button.cta)::after {
     background: var(--accent);
   }
 
   @media (hover: hover) {
-    button[type='submit']:where(:not(:disabled)):hover::after {
+    :is(button[type='submit'], button.cta):where(:not(:disabled)):hover::after {
       background: color-mix(in srgb, var(--accent) 82%, var(--ink));
     }
   }
 
-  button[type='submit']:disabled {
+  :is(button[type='submit'], button.cta):disabled {
     color: var(--muted);
   }
 
-  button[type='submit']:disabled::before,
-  button[type='submit']:disabled::after {
+  :is(button[type='submit'], button.cta):disabled::before,
+  :is(button[type='submit'], button.cta):disabled::after {
     background: var(--raised);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta):focus-visible {
     z-index: 1;
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible::before {
+  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta):focus-visible::before {
     inset: -3px;
     background: var(--ink);
     clip-path: polygon(

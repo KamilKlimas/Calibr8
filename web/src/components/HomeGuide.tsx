@@ -1,0 +1,79 @@
+import type { GameName } from '../api/report'
+import { GAME_LABELS, GAMES } from '../games'
+import './HomeGuide.css'
+
+type HomeGuideProps = {
+  onStart: (game: GameName) => void
+}
+
+type Step = { title: string; body: string }
+
+const STEPS: readonly Step[] = [
+  {
+    title: 'Pick a game',
+    body: 'Choose CS2 or Valorant in the top bar. Each game opens with a showcase match, so you can look around before bringing your own.',
+  },
+  {
+    title: 'Bring a match',
+    body: 'For CS2, upload a .dem demo. For Valorant, paste a match id. The server parses the match and scores every moment of every round; this takes a short while.',
+  },
+  {
+    title: 'Read the curve',
+    body: 'Pick a round. The line is the chance that the chosen team wins it, moment by moment. Above 50% they are favored. Switch the team to see the same round from the other side.',
+  },
+  {
+    title: 'Find the swings',
+    body: 'Kills, plants and defuses sit on the curve as markers. Δp is how far each one moved the chance. Events past the highlight threshold land in Highlights. Δp is association, not cause.',
+  },
+  {
+    title: 'Check the model',
+    body: 'The note under each round tells which model fold scored the match and how far its probabilities typically were from reality on matches it never saw.',
+  },
+  {
+    title: 'Come back later',
+    body: 'Analyzed matches are saved in this browser. Reopen them from the side panel or from Already analyzed.',
+  },
+]
+
+export function HomeGuide({ onStart }: HomeGuideProps) {
+  return (
+    <main className="home">
+      <section className="home-hero">
+        <p className="home-kicker">Win probability for tactical shooters</p>
+        <h2 className="home-title">Who is winning the round, moment by moment</h2>
+        <p className="home-lead">
+          Calibr8 reads a CS2 or Valorant match and draws, for every round, a calibrated chance
+          that each team wins it. Calibrated means: when it says 70%, teams in that state won
+          about 7 rounds in 10. It sees only players alive, equipment value, the objective and the
+          clock.
+        </p>
+        <span className="home-scroll" aria-hidden="true">
+          Scroll for the guide
+        </span>
+      </section>
+      <ol className="home-steps">
+        {STEPS.map((step, index) => (
+          <li key={step.title} className="home-step">
+            <span className="home-step-number" aria-hidden="true">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <section className="home-start" aria-labelledby="home-start-heading">
+        <h2 id="home-start-heading">Start</h2>
+        <div className="home-start-actions">
+          {GAMES.map((game) => (
+            <button key={game} type="button" className="cta" onClick={() => onStart(game)}>
+              Open {GAME_LABELS[game]}
+            </button>
+          ))}
+        </div>
+      </section>
+    </main>
+  )
+}
