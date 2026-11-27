@@ -5,7 +5,7 @@ import readCurve from '../assets/guide/03-read-curve.png'
 import findSwings from '../assets/guide/04-find-swings.png'
 import checkModel from '../assets/guide/05-check-model.png'
 import comeBack from '../assets/guide/06-come-back.png'
-import { GAME_LABELS, GAMES } from '../games'
+import { GAME_LABELS, GAME_LOGOS, GAMES } from '../games'
 import './HomeGuide.css'
 
 type HomeGuideProps = {
@@ -78,6 +78,11 @@ const STEPS: readonly Step[] = [
     },
   },
 ]
+
+const GAME_INPUTS: Record<GameName, string> = {
+  cs2: 'Upload a .dem demo',
+  valorant: 'Paste a match id',
+}
 
 const REACHED_RATIO = 0.75
 
@@ -176,11 +181,32 @@ export function HomeGuide({ onStart }: HomeGuideProps) {
         </ol>
       </div>
       <section className="home-start" aria-labelledby="home-start-heading">
-        <h2 id="home-start-heading">Start</h2>
-        <div className="home-start-actions">
+        <p className="home-kicker">Ready</p>
+        <h2 id="home-start-heading">Pick your game</h2>
+        <p className="home-start-lead">One engine for both games; only the input differs.</p>
+        <div className="home-games">
           {GAMES.map((game) => (
-            <button key={game} type="button" className="cta" onClick={() => onStart(game)}>
-              Open {GAME_LABELS[game]}
+            <button
+              key={game}
+              type="button"
+              className="home-game"
+              data-card={game}
+              onClick={() => onStart(game)}
+            >
+              <img className="home-game-logo" src={GAME_LOGOS[game]} alt="" />
+              <span className="home-game-body">
+                <span className="home-game-name">{GAME_LABELS[game]}</span>
+                <span className="home-game-input">{GAME_INPUTS[game]}</span>
+              </span>
+              <svg className="home-game-go" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M5 12h13m-5-6 6 6-6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="square"
+                />
+              </svg>
             </button>
           ))}
         </div>

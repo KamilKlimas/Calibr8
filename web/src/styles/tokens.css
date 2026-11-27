@@ -34,6 +34,9 @@
     --accent: #ff6a13;
     --on-accent: #1b1917;
     --glow: #ff6a13;
+    --glow-2: var(--glow);
+    --brand-cs2: #ff6a13;
+    --brand-valorant: #ff4654;
     --team-a: #f0e2c8;
     --team-b: #c3593f;
   }
@@ -43,6 +46,12 @@
     --glow: #ff4654;
     --team-a: #ff5865;
     --team-b: #5b9bff;
+  }
+
+  :root:has([data-game='guide']) {
+    --accent: color-mix(in srgb, var(--brand-cs2) 55%, var(--brand-valorant));
+    --glow: var(--brand-cs2);
+    --glow-2: var(--brand-valorant);
   }
 
   [data-team='a'] {

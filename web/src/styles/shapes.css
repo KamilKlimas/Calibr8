@@ -6,7 +6,7 @@
     gap: var(--space-1) var(--space-2);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta) {
+  :is(.toggle-group > button, .round-list button, button[type='submit']) {
     --cut-start: var(--slant);
     --cut-end: var(--slant);
     --outer: var(--cut-start) 0, 100% 0, calc(100% - var(--cut-end)) 100%, 0 100%;
@@ -31,7 +31,7 @@
     padding-inline-end: var(--space-4);
   }
 
-  :is(button[type='submit'], button.cta) {
+  button[type='submit'] {
     --cut-start: 0px;
 
     padding-inline: var(--space-4) calc(var(--space-4) + var(--slant));
@@ -42,20 +42,20 @@
     margin-inline-start: calc(var(--space-1) - var(--slant) - var(--space-2));
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::before,
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::after {
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::before,
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
     position: absolute;
     z-index: -1;
     clip-path: var(--shape);
     content: '';
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::before {
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::before {
     inset: 0;
     background: var(--border);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta)::after {
+  :is(.toggle-group > button, .round-list button, button[type='submit'])::after {
     inset: 1px;
     background: var(--surface);
   }
@@ -72,31 +72,31 @@
 
   :is(.toggle-group > button, .round-list button)[aria-pressed='true']::before,
   :is(.toggle-group > button, .round-list button)[aria-pressed='true']::after,
-  :is(button[type='submit'], button.cta)::before,
-  :is(button[type='submit'], button.cta)::after {
+  button[type='submit']::before,
+  button[type='submit']::after {
     background: var(--accent);
   }
 
   @media (hover: hover) {
-    :is(button[type='submit'], button.cta):where(:not(:disabled)):hover::after {
+    button[type='submit']:where(:not(:disabled)):hover::after {
       background: color-mix(in srgb, var(--accent) 82%, var(--ink));
     }
   }
 
-  :is(button[type='submit'], button.cta):disabled {
+  button[type='submit']:disabled {
     color: var(--muted);
   }
 
-  :is(button[type='submit'], button.cta):disabled::before,
-  :is(button[type='submit'], button.cta):disabled::after {
+  button[type='submit']:disabled::before,
+  button[type='submit']:disabled::after {
     background: var(--raised);
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta):focus-visible {
+  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible {
     z-index: 1;
   }
 
-  :is(.toggle-group > button, .round-list button, button[type='submit'], button.cta):focus-visible::before {
+  :is(.toggle-group > button, .round-list button, button[type='submit']):focus-visible::before {
     inset: -3px;
     background: var(--ink);
     clip-path: polygon(
@@ -112,7 +112,7 @@
     );
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot) {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot, .home-game) {
     --cut: var(--slant);
     --outer: 0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 0;
 
@@ -120,19 +120,19 @@
     isolation: isolate;
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::before,
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::after {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot, .home-game)::before,
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot, .home-game)::after {
     position: absolute;
     inset: 0;
     z-index: -1;
     content: '';
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::before {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot, .home-game)::before {
     clip-path: polygon(var(--outer));
   }
 
-  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot)::after {
+  :is(.app-header, .notice-alert, .round-panel, .saved-panel, .home-shot, .home-game)::after {
     clip-path: polygon(
       evenodd,
       var(--outer),

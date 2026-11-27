@@ -79,7 +79,7 @@ function App() {
       : undefined
 
   return (
-    <div className="app" data-game={game}>
+    <div className="app" data-game={view === 'home' ? 'guide' : game}>
       <FpsBackground />
       <header className="app-header">
         <h1 className="brand">

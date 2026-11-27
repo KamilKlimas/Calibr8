@@ -23,8 +23,15 @@
     margin: 0;
   }
 
+  .home-kicker,
+  .home-step-number {
+    inline-size: fit-content;
+    background: linear-gradient(90deg, var(--brand-cs2), var(--brand-valorant));
+    background-clip: text;
+    color: transparent;
+  }
+
   .home-kicker {
-    color: var(--accent);
     font-family: var(--font-heading);
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -100,7 +107,7 @@
     inset-inline-start: -1px;
     inline-size: 4px;
     block-size: 100%;
-    background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 70%, var(--ink)));
+    background: linear-gradient(var(--brand-cs2), var(--brand-valorant));
     box-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--glow) 60%, transparent);
   }
 
@@ -193,7 +200,6 @@
   .home-step-number {
     display: block;
     margin-block-end: var(--space-2);
-    color: var(--accent);
     font-family: var(--font-heading);
     font-size: calc(var(--text-2xl) * 1.5);
     font-weight: 700;
@@ -248,18 +254,108 @@
   .home-start {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    align-items: flex-start;
+    gap: var(--space-2);
+    padding-inline-start: var(--axis-gutter, var(--space-7));
   }
 
-  .home-start h2 {
+  .home-start > * {
     margin: 0;
   }
 
-  .home-start-actions {
+  .home-start-lead {
+    color: var(--muted);
+  }
+
+  .home-games {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-inline-size: 52rem;
+    margin-block-start: var(--space-4);
+  }
+
+  @media (min-width: 40em) {
+    .home-games {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .home-game {
+    --card: var(--brand-cs2);
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-4) var(--space-5);
+    border: 0;
+    background: transparent;
+    text-align: start;
+    transition: translate 200ms ease;
+  }
+
+  .home-game[data-card='valorant'] {
+    --card: var(--brand-valorant);
+  }
+
+  .home-game::before {
+    background: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--card) 22%, var(--surface)),
+      var(--surface) 65%
+    );
+  }
+
+  .home-game::after {
+    background: color-mix(in srgb, var(--card) 45%, var(--rule));
+  }
+
+  @media (hover: hover) {
+    .home-game:hover {
+      background: transparent;
+      translate: 0 calc(-1 * var(--space-1));
+      filter: drop-shadow(0 var(--space-2) var(--space-4) color-mix(in srgb, var(--card) 35%, transparent));
+    }
+
+    .home-game:hover::after {
+      background: var(--card);
+    }
+
+    .home-game:hover .home-game-go {
+      translate: var(--space-1) 0;
+    }
+  }
+
+  .home-game-logo {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+
+  .home-game-body {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .home-game-name {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--leading-heading);
+    text-transform: uppercase;
+  }
+
+  .home-game-input {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .home-game-go {
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    color: var(--card);
+    transition: translate 200ms ease;
   }
 
   @supports (animation-timeline: view()) {

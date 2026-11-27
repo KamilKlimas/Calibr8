@@ -10,6 +10,7 @@ type Particle = {
   size: number
   phase: number
   warm: boolean
+  alt: boolean
 }
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number }
@@ -41,6 +42,7 @@ function mountBackground(canvas: HTMLCanvasElement | null) {
   let width = 0
   let height = 0
   let glow = '#ff6a13'
+  let glow2 = glow
   let ink = '#f2eee8'
   let colorsReadAt = -Infinity
   let lastFrame = performance.now()
@@ -49,6 +51,7 @@ function mountBackground(canvas: HTMLCanvasElement | null) {
   function readColors(now: number) {
     const style = getComputedStyle(document.documentElement)
     glow = style.getPropertyValue('--glow').trim() || glow
+    glow2 = style.getPropertyValue('--glow-2').trim() || glow
     ink = style.getPropertyValue('--ink').trim() || ink
     colorsReadAt = now
   }
@@ -66,6 +69,7 @@ function mountBackground(canvas: HTMLCanvasElement | null) {
       size: 1 + Math.random() * 1.8,
       phase: Math.random() * Math.PI * 2,
       warm: Math.random() < 0.55,
+      alt: Math.random() < 0.5,
     }
   }
 
@@ -145,7 +149,7 @@ function mountBackground(canvas: HTMLCanvasElement | null) {
 
     for (const p of particles) {
       ctx!.globalAlpha = 0.18 + 0.3 * (0.5 + 0.5 * Math.sin(p.phase))
-      ctx!.fillStyle = p.warm ? glow : ink
+      ctx!.fillStyle = p.warm ? (p.alt ? glow2 : glow) : ink
       ctx!.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size)
     }
 

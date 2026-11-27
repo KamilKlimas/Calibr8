@@ -15,8 +15,8 @@
       ),
       radial-gradient(
         26rem 30rem at 88% 24%,
-        color-mix(in srgb, var(--glow) 22%, transparent) 0%,
-        color-mix(in srgb, var(--glow) 6%, transparent) 50%,
+        color-mix(in srgb, var(--glow-2) 22%, transparent) 0%,
+        color-mix(in srgb, var(--glow-2) 6%, transparent) 50%,
         transparent 75%
       ),
       radial-gradient(
@@ -26,8 +26,8 @@
       ),
       radial-gradient(
         22rem 26rem at 6% 82%,
-        color-mix(in srgb, var(--glow) 20%, transparent) 0%,
-        color-mix(in srgb, var(--glow) 5%, transparent) 50%,
+        color-mix(in srgb, var(--glow-2) 20%, transparent) 0%,
+        color-mix(in srgb, var(--glow-2) 5%, transparent) 50%,
         transparent 75%
       ),
       radial-gradient(
