@@ -13,6 +13,7 @@ import { SavedGamesPanel } from './components/SavedGamesPanel'
 import { StorageStatus } from './components/StorageStatus'
 import { UploadForm } from './components/UploadForm'
 import { ValorantMatchForm } from './components/ValorantMatchForm'
+import { wipeTo } from './components/wipe'
 import { GAME_LABELS, GAME_LOGOS } from './games'
 import { historyId } from './history'
 import './App.css'
@@ -45,14 +46,30 @@ function App() {
   const [shown, setShown] = useState<Shown>(null)
 
   function showGame(next: GameName) {
-    setGame(next)
-    setShown(null)
-    setView('analyze')
+    function update() {
+      setGame(next)
+      setShown(null)
+      setView('analyze')
+    }
+    if (view !== 'home') {
+      update()
+      return
+    }
+    wipeTo('right', () => {
+      update()
+      window.scrollTo({ top: 0 })
+    })
   }
 
   function showHome() {
-    setView('home')
-    window.scrollTo({ top: 0 })
+    if (view === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    wipeTo('left', () => {
+      setView('home')
+      window.scrollTo({ top: 0 })
+    })
   }
 
   function showJob(jobId: string) {

@@ -1,31 +1,13 @@
 import type { ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import type { GameName } from '../api/report'
 import { GAME_LABELS, GAMES } from '../games'
 import './GameSwitch.css'
+import { wipeTo } from './wipe'
 
 type GameSwitchProps = {
   game: GameName | null
   onChange: (game: GameName) => void
   children?: ReactNode
-}
-
-function wipeTo(direction: 'left' | 'right', update: () => void) {
-  if (
-    !('startViewTransition' in document) ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    update()
-    return
-  }
-  const root = document.documentElement
-  root.dataset.gameWipe = direction
-  const transition = document.startViewTransition(() => {
-    flushSync(update)
-  })
-  void transition.finished.finally(() => {
-    delete root.dataset.gameWipe
-  })
 }
 
 export function GameSwitch({ game, onChange, children }: GameSwitchProps) {
