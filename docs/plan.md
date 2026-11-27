@@ -57,7 +57,7 @@ Done when someone outside the project can read who is ahead and why the number i
 
 ### Stage R: Calibr8 brand (before Docker)
 The web app is called Calibr8 since S5; the engine is still `winprob`.
-- [ ] R1 decide the scope: brand only (API title, `openapi.json`, project description in `AGENTS.md` and docs) or a full rename (package, CLI, `WINPROB_*` variables, `pyproject.toml`, `uv.lock`, CI)
+- [x] R1 decide the scope: brand only (API title, `openapi.json`, project description in `AGENTS.md` and docs) or a full rename (package, CLI, `WINPROB_*` variables, `pyproject.toml`, `uv.lock`, CI) — decided 2026-11-27: brand only
 - [ ] R2 apply it as one `refactor` commit, before H, so image and service names in `compose.yaml` start with the final name
 
 ### Stage H: Docker
