@@ -1,6 +1,6 @@
 # Architecture
 
-WinProb computes, for every moment of a round in a tactical FPS, a calibrated probability that the attacking side wins. It then attributes the movements of that curve to in-game events and players. This document describes the shape of the code. The reasoning behind each decision, with rejected alternatives and measurements, is kept in a decision log that will be published with the deployment.
+Calibr8 (technical name `winprob`) computes, for every moment of a round in a tactical FPS, a calibrated probability that the attacking side wins. It then attributes the movements of that curve to in-game events and players. This document describes the shape of the code. The reasoning behind each decision, with rejected alternatives and measurements, is kept in a decision log that will be published with the deployment.
 
 ## Layers
 
