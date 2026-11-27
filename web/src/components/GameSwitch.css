@@ -1,0 +1,65 @@
+@layer components {
+  :root[data-game-wipe]::view-transition-image-pair(root) {
+    background: linear-gradient(var(--glow), color-mix(in srgb, var(--glow) 55%, var(--ink)));
+  }
+
+  :root[data-game-wipe]::view-transition-old(root),
+  :root[data-game-wipe]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation-duration: 850ms;
+    animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+    animation-fill-mode: both;
+  }
+
+  :root[data-game-wipe='right']::view-transition-new(root) {
+    animation-name: game-wipe-new-right;
+  }
+
+  :root[data-game-wipe='right']::view-transition-old(root) {
+    animation-name: game-wipe-old-right;
+  }
+
+  :root[data-game-wipe='left']::view-transition-new(root) {
+    animation-name: game-wipe-new-left;
+  }
+
+  :root[data-game-wipe='left']::view-transition-old(root) {
+    animation-name: game-wipe-old-left;
+  }
+
+  @keyframes game-wipe-new-right {
+    from {
+      clip-path: polygon(-50% 0, -1.5rem 0, calc(-20% - 1.5rem) 100%, -50% 100%);
+    }
+    to {
+      clip-path: polygon(-50% 0, 120% 0, 100% 100%, -50% 100%);
+    }
+  }
+
+  @keyframes game-wipe-old-right {
+    from {
+      clip-path: polygon(0 0, 150% 0, 150% 100%, -20% 100%);
+    }
+    to {
+      clip-path: polygon(calc(120% + 1.5rem) 0, 150% 0, 150% 100%, calc(100% + 1.5rem) 100%);
+    }
+  }
+
+  @keyframes game-wipe-new-left {
+    from {
+      clip-path: polygon(150% 0, calc(100% + 1.5rem) 0, calc(120% + 1.5rem) 100%, 150% 100%);
+    }
+    to {
+      clip-path: polygon(150% 0, -20% 0, 0 100%, 150% 100%);
+    }
+  }
+
+  @keyframes game-wipe-old-left {
+    from {
+      clip-path: polygon(100% 0, -50% 0, -50% 100%, 120% 100%);
+    }
+    to {
+      clip-path: polygon(calc(-20% - 1.5rem) 0, -50% 0, -50% 100%, -1.5rem 100%);
+    }
+  }
+}
