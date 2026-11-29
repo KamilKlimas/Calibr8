@@ -29,7 +29,7 @@ const STEPS: readonly Step[] = [
   },
   {
     title: 'Bring a match',
-    body: 'For CS2, upload a .dem demo. For Valorant, paste a match id. The server parses the match and scores every moment of every round; this takes a short while.',
+    body: 'For CS2, upload a .dem demo. For Valorant, paste a match id, or search by Riot ID (name#tag, EU accounts) and pick one of the recent matches. The server parses the match and scores every moment of every round; this takes a short while.',
     shot: {
       src: bringMatch,
       alt: 'The CS2 upload form with a chosen demo file and the Analyze button',
@@ -81,7 +81,7 @@ const STEPS: readonly Step[] = [
 
 const GAME_INPUTS: Record<GameName, string> = {
   cs2: 'Upload a .dem demo',
-  valorant: 'Paste a match id',
+  valorant: 'Paste a match id or search by Riot ID',
 }
 
 const REACHED_RATIO = 0.75
