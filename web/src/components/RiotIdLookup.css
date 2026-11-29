@@ -39,11 +39,11 @@
   }
 
   .recent-match-result[data-result='win'] {
-    color: var(--accent);
+    color: var(--win);
   }
 
   .recent-match-result[data-result='loss'] {
-    color: var(--muted);
+    color: var(--loss);
   }
 
   .recent-match-score {

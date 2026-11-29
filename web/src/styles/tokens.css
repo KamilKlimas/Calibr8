@@ -40,6 +40,8 @@
     --brand-valorant: #ff4654;
     --team-a: #f0e2c8;
     --team-b: #c3593f;
+    --win: #9dc08b;
+    --loss: #de8a7e;
   }
 
   :root:has([data-game='valorant']) {
