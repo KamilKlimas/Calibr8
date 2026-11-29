@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { gameModelOptions } from '../api/gameModel'
 import type { GameName, Report } from '../api/report'
 import { HISTORY_LIST_KEY, useHistoryList, useOpenHistoryEntry } from '../api/useHistoryList'
@@ -10,6 +11,8 @@ import type { HistoryMeta } from '../history'
 import { isPreviousModel, matchLabel, sourceIdLabel } from './historyLabels'
 import { AlertMessage, StatusMessage } from './Notice'
 import './SavedGamesPanel.css'
+
+const TOAST_MS = 2500
 
 type SavedGamesPanelProps = {
   game: GameName
@@ -23,7 +26,24 @@ export function SavedGamesPanel({ game, activeId, onOpen }: SavedGamesPanelProps
   const open = useOpenHistoryEntry()
   const model = useQuery(gameModelOptions(game))
   const [openLabel, setOpenLabel] = useState('')
+  const [toast, setToast] = useState('')
+  const toastTimer = useRef<number>(undefined)
   const label = GAME_LABELS[game]
+
+  function showToast(message: string) {
+    window.clearTimeout(toastTimer.current)
+    setToast(message)
+    toastTimer.current = window.setTimeout(() => setToast(''), TOAST_MS)
+  }
+
+  async function copyMatchId(matchId: string) {
+    try {
+      await navigator.clipboard.writeText(matchId)
+      showToast('Match id copied')
+    } catch {
+      showToast('Could not copy the match id')
+    }
+  }
 
   function openEntry(meta: HistoryMeta) {
     setOpenLabel(matchLabel(meta))
@@ -53,7 +73,14 @@ export function SavedGamesPanel({ game, activeId, onOpen }: SavedGamesPanelProps
           activeId={activeId}
           busy={open.isPending}
           onOpen={openEntry}
+          onCopyMatchId={(matchId) => void copyMatchId(matchId)}
         />
+      )}
+      {createPortal(
+        <div className="copy-toast" role="status">
+          {toast}
+        </div>,
+        document.body,
       )}
       {open.isError ? (
         <AlertMessage title="Entry not opened">
@@ -76,6 +103,7 @@ type SavedGameListProps = {
   activeId: string | undefined
   busy: boolean
   onOpen: (meta: HistoryMeta) => void
+  onCopyMatchId: (matchId: string) => void
 }
 
 function SavedGameList({
@@ -85,30 +113,37 @@ function SavedGameList({
   activeId,
   busy,
   onOpen,
+  onCopyMatchId,
 }: SavedGameListProps) {
   if (entries.length === 0) {
     return <p className="saved-panel-empty">{emptyText}</p>
   }
   return (
     <ul className="saved-panel-list">
-      {entries.map((meta) => (
-        <li key={meta.id} className="saved-panel-item">
-          <button
-            type="button"
-            className="saved-panel-entry"
-            aria-current={meta.id === activeId ? 'true' : undefined}
-            disabled={busy || meta.schema_version !== SUPPORTED_SCHEMA_VERSION}
-            onClick={() => onOpen(meta)}
-          >
-            <span className="saved-panel-entry-title">{matchLabel(meta)}</span>
-            <span className="saved-panel-entry-meta">
-              Saved {formatDateTime(meta.saved_at)}
-              {isPreviousModel(meta, currentArtifactId) ? ', previous model' : ''}
-            </span>
-          </button>
-          <SourceIdInfo text={sourceIdLabel(meta.source)} />
-        </li>
-      ))}
+      {entries.map((meta) => {
+        const matchId = meta.source.kind === 'valorant_match' ? meta.source.match_id : null
+        return (
+          <li key={meta.id} className="saved-panel-item">
+            <button
+              type="button"
+              className="saved-panel-entry"
+              aria-current={meta.id === activeId ? 'true' : undefined}
+              disabled={busy || meta.schema_version !== SUPPORTED_SCHEMA_VERSION}
+              onClick={() => onOpen(meta)}
+            >
+              <span className="saved-panel-entry-title">{matchLabel(meta)}</span>
+              <span className="saved-panel-entry-meta">
+                Saved {formatDateTime(meta.saved_at)}
+                {isPreviousModel(meta, currentArtifactId) ? ', previous model' : ''}
+              </span>
+            </button>
+            <SourceIdInfo
+              text={sourceIdLabel(meta.source)}
+              onCopy={matchId === null ? undefined : () => onCopyMatchId(matchId)}
+            />
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -116,7 +151,7 @@ function SavedGameList({
 const TOOLTIP_GAP_PX = 6
 const VIEWPORT_MARGIN_PX = 8
 
-function SourceIdInfo({ text }: { text: string }) {
+function SourceIdInfo({ text, onCopy }: { text: string; onCopy?: () => void }) {
   const tooltipId = useId()
   const tooltipRef = useRef<HTMLSpanElement>(null)
 
@@ -139,8 +174,10 @@ function SourceIdInfo({ text }: { text: string }) {
       <button
         type="button"
         className="saved-panel-info-trigger"
-        aria-label="Source id"
+        aria-label={onCopy ? 'Copy match id' : 'Source id'}
         aria-describedby={tooltipId}
+        data-copy={onCopy ? true : undefined}
+        onClick={onCopy}
         onMouseEnter={(event) => show(event.currentTarget)}
         onMouseLeave={hide}
         onFocus={(event) => show(event.currentTarget)}
@@ -163,6 +200,7 @@ function SourceIdInfo({ text }: { text: string }) {
         popover="manual"
       >
         {text}
+        {onCopy ? <span className="saved-panel-info-hint">Click to copy</span> : null}
       </span>
     </span>
   )

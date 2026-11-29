@@ -94,6 +94,10 @@
     cursor: help;
   }
 
+  .saved-panel-info-trigger[data-copy] {
+    cursor: copy;
+  }
+
   .saved-panel-info-trigger:hover,
   .saved-panel-info-trigger:focus-visible {
     color: var(--ink);
@@ -118,5 +122,31 @@
     color: var(--ink);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
+  }
+
+  .saved-panel-info-hint {
+    display: block;
+    color: var(--muted);
+  }
+
+  .copy-toast {
+    position: fixed;
+    inset-block-end: var(--space-5);
+    inset-inline: 0;
+    z-index: 10;
+    width: fit-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    margin-inline: auto;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    pointer-events: none;
+  }
+
+  .copy-toast:empty {
+    visibility: hidden;
   }
 }
