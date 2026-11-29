@@ -1,0 +1,16 @@
+*
+
+!pyproject.toml
+!uv.lock
+!README.md
+!.python-version
+!src
+!web
+
+**/.claude
+**/CLAUDE.md
+**/AGENTS.md
+**/__pycache__
+**/*.pyc
+web/node_modules
+web/dist
