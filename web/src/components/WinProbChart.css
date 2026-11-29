@@ -83,6 +83,21 @@
     filter: drop-shadow(0 0 var(--space-1) var(--team));
   }
 
+  .axis-badge {
+    pointer-events: none;
+  }
+
+  .axis-badge rect {
+    fill: var(--surface);
+    stroke: var(--team);
+  }
+
+  .axis-badge text {
+    fill: var(--ink);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
   @media (min-width: 56.25em) {
     .chart-plot {
       height: 18rem;

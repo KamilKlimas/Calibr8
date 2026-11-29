@@ -48,6 +48,40 @@ function formatPercent(p: number) {
   return `${Math.round(p * 100)}%`
 }
 
+function formatExactSeconds(ms: number) {
+  return `${(ms / 1000).toFixed(1)} s`
+}
+
+function formatExactPercent(p: number) {
+  return `${(p * 100).toFixed(1)}%`
+}
+
+const Y_AXIS_WIDTH = 48
+const BADGE_WIDTH = 46
+const BADGE_HEIGHT = 20
+
+type AxisBadgeProps = {
+  x: number
+  y: number
+  text: string
+}
+
+function AxisBadge({ x, y, text }: AxisBadgeProps) {
+  return (
+    <g className="axis-badge">
+      <rect x={x} y={y} width={BADGE_WIDTH} height={BADGE_HEIGHT} rx={3} />
+      <text
+        x={x + BADGE_WIDTH / 2}
+        y={y + BADGE_HEIGHT / 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+      >
+        {text}
+      </text>
+    </g>
+  )
+}
+
 const BAR_SPACING = 16
 const BAR_WIDTH = 8
 
@@ -174,7 +208,7 @@ export function WinProbChart({
               axisLine={false}
               tickLine={false}
               tick={AXIS_TICK}
-              width={40}
+              width={Y_AXIS_WIDTH}
             />
             {exactSteps && (
               <StepBars
@@ -267,6 +301,32 @@ export function WinProbChart({
                 />
               )
             })}
+            {selected !== undefined && selectedP !== undefined && (
+              <ReferenceDot
+                x={0}
+                y={selectedP}
+                shape={({ cx = 0, cy = 0 }: DotProps) => (
+                  <AxisBadge
+                    x={cx - BADGE_WIDTH - 1}
+                    y={cy - BADGE_HEIGHT / 2}
+                    text={formatExactPercent(selectedP)}
+                  />
+                )}
+              />
+            )}
+            {selected !== undefined && (
+              <ReferenceDot
+                x={selected.t_ms}
+                y={0}
+                shape={({ cx = 0, cy = 0 }: DotProps) => (
+                  <AxisBadge
+                    x={cx - BADGE_WIDTH / 2}
+                    y={cy + 4}
+                    text={formatExactSeconds(selected.t_ms)}
+                  />
+                )}
+              />
+            )}
           </AreaChart>
         </ResponsiveContainer>
         {hovered !== null && (
