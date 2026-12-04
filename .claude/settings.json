@@ -10,6 +10,7 @@
     ],
     "deny": [
       "Read(./.env)",
+      "Bash(docker compose config)",
       "Edit(./tests/golden/**)",
       "Bash(make golden)",
       "Bash(uv run python -m tests.probes.probe_parse_demo_golden *)",

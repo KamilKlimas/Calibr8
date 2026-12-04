@@ -13,9 +13,9 @@ Calibr8 is a win-probability and impact-attribution (WPA, Win Probability Added)
 
 ## Exists vs planned
 
-Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the in-memory job store and runner, the job endpoints for a CS2 upload, a Valorant match id, job status and job report, expiry and clean-up of jobs and uploads, the OpenAPI export to `web/openapi.json`) and a `web/` app under construction (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, strict lint, CI). Progress is in `docs/plan.md`.
+Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the in-memory job store and runner, the job endpoints for a CS2 upload, a Valorant match id, job status and job report, expiry and clean-up of jobs and uploads, the OpenAPI export to `web/openapi.json`, the built frontend served as static files at `/`), a `web/` app (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, the upload and Valorant match forms with job polling, the browser history, strict lint, CI) and the container setup (`Dockerfile`, `compose.yaml`, `.dockerignore`). Progress is in `docs/plan.md`.
 
-Planned for Phase 6, does not exist yet: the frontend for uploading and polling jobs, and Docker images and `compose.yaml`. Do not search for these, import them, or describe them as existing. The plan is in `docs/plan.md`.
+Not yet verified: a clean `docker compose up` run end to end (the last step of Stage H in `docs/plan.md`). Do not describe the deployment as tested.
 
 ## Repository map
 
@@ -33,14 +33,17 @@ src/winprob/
   errors.py           error hierarchy
   paths.py            every path, overridable by WINPROB_* environment variables
   manifest.py         CS2 manifest handling
-  api/                FastAPI app: factory, /api router, startup loading, jobs, uploads (Phase 6, in progress)
+  api/                FastAPI app: factory, /api router, startup loading, jobs, uploads, static frontend
 tests/
   unit/               no external data; the only tests CI runs
   integration/        need local demos and parquets; skip without them
   golden/             tracked reference parquets for the parse_demo characterization test
   support/            shared builders and fakes
   probes/             golden reference generators and measurement scripts; run manually, not tests
-web/                  React frontend (scaffold)
+web/                  React frontend
+Dockerfile            multi-stage image: uv builder, web build, slim non-root runtime; contains no data
+compose.yaml          one service `api`, one worker; mounts corpora, models and demos from the host
+.dockerignore         allowlist: only sources and lock files reach the build context
 data/manifest.csv     CS2 manifest (";" separator, UTF-8 with BOM)
 data/raw/manifest.csv Valorant manifest (match_uuid, id_match, id_game)
 docs/                 architecture.md, spec.md, plan.md; DECISIONS.md (private until the deployment)
@@ -69,7 +72,9 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | train | `uv run winprob train` | 5 LSTM folds + calibration + baseline |
 | OOF evaluation | `uv run winprob evaluate-oof` | metrics from saved artifacts |
 | JSON report | `uv run winprob export-report --game cs2 --game-id 12` | corpus game, out-of-fold routing |
-| API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them. Valorant jobs also need `HENRIK_API_KEY` in the environment (`uv run --env-file .env uvicorn ...`) and answer 503 without it |
+| container | `docker compose up --build` | needs local corpora, models and demos; reads `HENRIK_API_KEY` from `.env` if present; serves the app and the API on `127.0.0.1:8000` only, because there is no authentication; a missing host directory (`data`, `models`, `models_valorant`, `demo`, `data/raw/matches`) fails the start instead of being created empty; on a Linux host `data/raw/matches` must be writable by uid 1000. Never run `docker compose config` here: it prints `.env` values |
+| image only | `docker build -t calibr8 .` | builds the image with no data inside |
+| API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them. Valorant jobs also need `HENRIK_API_KEY` in the environment (`uv run --env-file .env uvicorn ...`) and answer 503 without it. Serves `web/dist` at `/` when it exists (`WINPROB_WEB_DIST_DIR`) |
 | OpenAPI contract | `uv run python -m winprob.api.openapi` | writes `web/openapi.json`; a unit test fails while it is stale |
 
 ## Definition of done
@@ -86,7 +91,7 @@ A web change is done when `npm run lint` and `npm run build` pass in `web/`. Thi
 
 ## Data boundary
 
-Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests.
+Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests. The Docker image contains none of this data: `compose.yaml` mounts it from the host, read-only except the Valorant match cache.
 
 - A green `uv run pytest tests` without local data proves nothing about the adapters: the integration and golden tests were skipped. Say so explicitly; never claim adapter correctness from skipped tests.
 - Never read, print or commit `.env`: it holds the HenrikDev API key.

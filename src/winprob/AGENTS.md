@@ -1,6 +1,6 @@
 # src/winprob/AGENTS.md
 
-Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/` or the CLI, or `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the HTTP API, partly planned; they are not repeated here.
+Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/` or the CLI, or `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the HTTP API; they are not repeated here.
 
 ## Dependency direction
 
@@ -76,7 +76,7 @@ WinprobError
 - Module constants are UPPER_CASE. A constant with a non-obvious reason gets a one-sentence docstring below it (`FIXED_FOLD`, `END_AGREEMENT_FLOOR`, `BALANCE_TOLERANCE`).
 - Library code logs through `logging.getLogger(__name__)`, never `print`; the CLI may print summaries. Adapter log lines carry `[M:{match_id} G:{game_id}]`.
 - One responsibility per module, short named functions. Production docstrings are one sentence about why, not what.
-- Paths go only through `paths.py`. Overrides: `WINPROB_ROOT`, `WINPROB_DATA_DIR`, `WINPROB_DEMO_DIR`, `WINPROB_MODELS_DIR`, `WINPROB_VALORANT_MODELS_DIR`, `WINPROB_REPORTS_DIR`, `WINPROB_LOGS_DIR`, `WINPROB_RAW_MATCHES_DIR`, `WINPROB_UPLOADS_DIR`.
+- Paths go only through `paths.py`. Overrides: `WINPROB_ROOT`, `WINPROB_DATA_DIR`, `WINPROB_DEMO_DIR`, `WINPROB_MODELS_DIR`, `WINPROB_VALORANT_MODELS_DIR`, `WINPROB_REPORTS_DIR`, `WINPROB_LOGS_DIR`, `WINPROB_RAW_MATCHES_DIR`, `WINPROB_UPLOADS_DIR`, `WINPROB_WEB_DIST_DIR`.
 
 ## CLI and games
 

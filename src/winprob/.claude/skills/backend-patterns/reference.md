@@ -145,7 +145,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ## HTTP API contract (Phase 6)
 
-The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints, the job status and report endpoints, and the expiry and clean-up of jobs and uploads exist. Everything after them is planned.
+The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints, the job status and report endpoints, the expiry and clean-up of jobs and uploads, the static frontend and the container setup (`Dockerfile`, `compose.yaml`) exist.
 
 ### App structure
 
@@ -218,9 +218,10 @@ The app structure, the corpus report endpoint, the job store, the job runner, th
 ### Frontend and deployment
 
 - Development uses the Vite proxy (`/api/*` to `localhost:8000`), which is why the root rule against CORS costs nothing.
-- Production layout A (decided): FastAPI serves the built `web/dist` as static files, mounted after the `/api` router. One container, one upload limit in code. Nginx was rejected.
-- Docker steps:
-  1. `.dockerignore` first, because without it `demo/` and `.venv` enter the build context.
-  2. Multi-stage build with uv, CPU torch, a non-root user and a healthcheck.
-  3. `compose.yaml` with `WINPROB_*` variables, `env_file` for the key, and volumes for `models/` and `data/`.
-  4. Test the whole thing after `docker system prune`.
+- Production layout A (exists): FastAPI serves the built `web/dist` (`WINPROB_WEB_DIST_DIR`) as static files with `StaticFiles(html=True)` at `/`, only when that directory exists. One container, one upload limit in code. Nginx was rejected.
+- Invariants:
+  - the static mount is added after the `/api` router, because a mount at `/` shadows every route added after it;
+  - one uvicorn worker, set in `compose.yaml`, because the job store is in memory;
+  - the last route of the `/api` router is a catch-all that answers an unknown path with 404 for every method (and a known path with the wrong method with 405), because otherwise a POST to an unknown path falls through to the static mount and answers 405.
+- The image holds no data: `compose.yaml` mounts corpora, models and demos read-only, keeps the Valorant match cache writable and puts uploads in a named volume (not tmpfs, which would count against container memory). Every host bind uses `create_host_path: false`, so a missing host directory fails the start, and the port is published on loopback only. The key comes from an optional `env_file`. `docker compose config` prints its values, so never run it in the repo.
+- Not yet verified: the full run after `docker system prune` (the last step of Stage H).

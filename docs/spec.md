@@ -1,13 +1,13 @@
 # Specification
 
-What Calibr8 takes in, what it returns, and how to read the result. Items marked **Planned** belong to the Phase 6 web application and do not exist yet.
+What Calibr8 takes in, what it returns, and how to read the result. Items marked **Planned** do not exist yet.
 
 ## Inputs
 
-| Game | Input | Today | Planned |
-|---|---|---|---|
-| CS2 | `.dem` demo | corpus games through the CLI | browser upload, up to 1 GiB |
-| Valorant | match id (uuid) | corpus games through the CLI | fetch by match id from the HenrikDev API, cached locally |
+| Game | Input | Available |
+|---|---|---|
+| CS2 | `.dem` demo | corpus games through the CLI; upload from the browser or the API, up to 1 GiB |
+| Valorant | match id (uuid) | corpus games through the CLI; fetch by match id from the HenrikDev API, cached locally, from the browser or the API |
 
 ## Output: the report (one game)
 
@@ -101,12 +101,12 @@ Every endpoint in the table below exists.
 
 ## Integration with an external application
 
-For an application that has accounts and keeps the history on its side. The engine stays stateless: input in, report out. The browser history (IndexedDB) is stored in the viewer's browser. In Calibr8 the history tab, opening a saved report without a report request, removal, export, import and the storage status exist. The part of the Stage I done criterion that is checked in the Docker container waits for Stage H. This section is the contract these follow, so that an external application can adopt the same shapes.
+For an application that has accounts and keeps the history on its side. The engine stays stateless: input in, report out. The browser history (IndexedDB) is stored in the viewer's browser. In Calibr8 the history tab, opening a saved report without a report request, removal, export, import and the storage status exist. The part of the Stage I done criterion that is checked in the Docker container is still to be verified. This section is the contract these follow, so that an external application can adopt the same shapes.
 
 ### Rules
 
 - Talk to the engine over HTTP only. Never import the `winprob` package: the application would have to repeat fold routing and serving, and could drift from them (training-serving skew).
-- When deployed behind such an external application (**Planned**; `compose.yaml` does not exist yet), the engine is reachable only on that application's internal network. Those are server-to-server calls, so no CORS is needed and none is to be added. In Calibr8 itself the frontend and the API share one origin.
+- When deployed behind such an external application (**Planned**; the repository's `compose.yaml` runs Calibr8 alone and publishes port 8000 on the loopback interface only), the engine is reachable only on that application's internal network. Those are server-to-server calls, so no CORS is needed and none is to be added. In Calibr8 itself the frontend and the API share one origin.
 - The engine keeps no history and no accounts. Whatever the application wants to keep, it must fetch and store itself.
 
 ### Flow

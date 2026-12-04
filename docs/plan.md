@@ -61,9 +61,9 @@ The web app is called Calibr8 since S5; the engine is still `winprob`.
 - [x] R2 apply it as one `refactor` commit, before H, so image and service names in `compose.yaml` start with the final name
 
 ### Stage H: Docker
-- [ ] H1 `.dockerignore`
-- [ ] H2 backend Dockerfile
-- [ ] H3 frontend in the image (FastAPI serves `web/dist`)
+- [x] H1 `.dockerignore`
+- [x] H2 backend Dockerfile
+- [x] H3 frontend in the image (FastAPI serves `web/dist`)
 - [ ] H4 `compose.yaml`
 
 ### Phase 6 checkpoint

@@ -118,7 +118,7 @@ raw data (local only): CS2 demos | Valorant match JSONs + manifest
 
 ## Report history and integration (Stage I)
 
-The self-describing report (`schema_version` 2 with `source`, `created_at` and `model.artifact_id`) and `GET /api/games/{game}/model` exist, and so does the browser history in Calibr8 (history tab, export, import, storage status). The Docker part of the Stage I done criterion waits for Stage H. The steps are in `docs/plan.md`, Stage I.
+The self-describing report (`schema_version` 2 with `source`, `created_at` and `model.artifact_id`) and `GET /api/games/{game}/model` exist, and so does the browser history in Calibr8 (history tab, export, import, storage status). The Docker part of the Stage I done criterion is still to be checked in the container. The steps are in `docs/plan.md`, Stage I.
 
 - The engine is a stateless service: input in, report out.
   - It has no accounts, sessions or persistent history.
@@ -134,11 +134,17 @@ The self-describing report (`schema_version` 2 with `source`, `created_at` and `
 - An external application with accounts integrates over HTTP:
   - it submits a job, polls it and stores the returned report with its own `user_id`;
   - it never imports the `winprob` package, because the package would then have to repeat fold routing and serving and could drift from it (training–serving skew);
-  - in `compose.yaml` the engine is reachable only on the internal network, so end users never call it and no CORS is needed.
+  - when deployed behind such an application, the engine is reachable only on the internal network, so end users never call it and no CORS is needed (the repository's `compose.yaml` publishes port 8000 for Calibr8 itself, on the loopback interface only).
 - The export file is the migration path into such an application. Its entries are the external history table without `user_id`.
 
-## Production layout (planned, Phase 6)
+## Production layout (Phase 6)
 
-- A single container: FastAPI serves the API under `/api` and the built React app as static files.
+- A single container: FastAPI serves the API under `/api` and the built React app (`web/dist`) as static files at `/`. The static mount comes after the API router and exists only when the build directory exists; development uses the Vite proxy instead.
 - One worker, an in-memory job store, and a bounded parse pool.
+- The image is built in stages (locked Python dependencies with CPU-only torch on Linux, the web build, a slim runtime as a non-root user with a healthcheck on `/api/ping`) and contains no data.
+- `compose.yaml` runs one service and publishes port 8000 on the loopback interface only, because the app has no authentication and anyone who could reach it could upload 1 GiB files and spend the Henrik key's quota. Corpora, models and demos are mounted read-only from the host, the Valorant match cache is mounted writable, and the Henrik key comes from an optional `.env`.
+  - Uploads live in a named volume, not in RAM: a queued upload waits on disk for its job, and a tmpfs would count against the container's memory on top of two parses. The volume needs no persistence, because the directory is emptied at startup. The image creates `/app/uploads` owned by the app user (uid 1000), and Docker copies that ownership into a fresh volume.
+  - Every host bind mount is declared with `create_host_path: false`, so a missing `./data`, `./models`, `./models_valorant`, `./demo` or `./data/raw/matches` fails `docker compose up` instead of silently creating an empty directory owned by root.
+  - On a Linux host, `data/raw/matches` must be writable by uid 1000, because the container runs as that user and caches fetched Valorant matches there. Docker Desktop on Windows needs no such step.
+- Not yet verified: a clean `docker compose up` run from scratch (the last step of Stage H in `plan.md`).
 - See `spec.md` for the API contract.

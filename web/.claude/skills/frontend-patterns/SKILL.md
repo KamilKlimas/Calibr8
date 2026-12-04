@@ -11,9 +11,9 @@ The rules (logic only in the backend, derived state, keys, purity, network types
 
 - Target: zero `useEffect` in the codebase. Before adding `useState`, check whether the value can be computed during render.
 
-## Server state (reads exist since F4; G8, G9 planned)
+## Server state (reads, upload and job polling exist)
 
-- TanStack Query: `useQuery` for reads (exists: `useReport`), `useMutation` for the upload (G8), `refetchInterval` as a function for job polling (G9).
+- TanStack Query: `useQuery` for reads (exists: `useReport`), `useMutation` for the upload and the Valorant match id (exists: `submitUpload`, `useStartValorantMatch`), `refetchInterval` as a function for job polling (exists: `useJob`).
 - Do not pass the query's `signal` to `fetch` for a request the server finishes anyway: the report endpoint is a plain `def`, so aborting saves the server nothing and throws away a result the cache could keep.
 - The hand-written `useEffect` fetch of F4a was a deliberate exercise in the response race and is gone. Do not bring it back.
 
