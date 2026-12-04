@@ -125,7 +125,7 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 - [x] static frontend sends `Cache-Control: no-cache` for `index.html` and `public, max-age=31536000, immutable` for the hashed files in `assets/`, so a rebuilt image never serves a cached `index.html` that points to asset files that no longer exist
 - [x] a full disk during an upload (`OSError` with `ENOSPC`) deletes the partial file and raises a named error that the API answers with 507 instead of a bare 500, with a unit test
 - [x] move `xgboost` from the main dependencies to the dev group and move the XGBoost comparison out of `eval/run.py` into its own module, so `winprob train`, the API and the image never import it. Reason: nothing outside that comparison uses it, yet on Linux it pulls ~400 MB of `nvidia-nccl-cu12` into the image; an extra was rejected because no command exposes the comparison
-- [ ] a clean `docker compose up` run end to end after the fixes above
+- [x] a clean `docker compose up` run end to end after the fixes above
 
 ### Portfolio
 - [ ] `.env.example` without values
