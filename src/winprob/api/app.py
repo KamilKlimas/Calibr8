@@ -10,11 +10,11 @@ from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.routing import Match
 
 from winprob.adapters.valorant.fetch import HenrikMatchSource, RecentMatches
+from winprob.api.frontend import FrontendFiles
 from winprob.api.jobs import Job, JobStore, PendingJob
 from winprob.api.runner import JobRunner
 from winprob.api.uploads import (
@@ -414,5 +414,5 @@ def create_app(
     app.include_router(api)
     # Mounted last: a mount at "/" would shadow every route added after it.
     if web_dist_dir.is_dir():
-        app.mount("/", StaticFiles(directory=web_dist_dir, html=True), name="web")
+        app.mount("/", FrontendFiles(directory=web_dist_dir, html=True), name="web")
     return app

@@ -150,6 +150,7 @@ def web_dist(tmp_path: Path) -> Path:
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<html>calibr8 frontend</html>")
     (dist / "assets" / "app.js").write_text("console.log('app')")
+    (dist / "favicon.svg").write_text("<svg/>")
     return dist
 
 
@@ -169,6 +170,36 @@ def test_built_frontend_assets_are_served_from_their_own_paths(tmp_path):
 
     assert response.status_code == 200
     assert response.text == "console.log('app')"
+
+
+@pytest.mark.parametrize("path", ["/", "/index.html", "/favicon.svg"])
+def test_frontend_files_without_a_content_hash_are_revalidated_on_every_use(
+    tmp_path, path
+):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get(path)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_hashed_frontend_assets_are_cached_for_a_year_as_immutable(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/assets/app.js")
+
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+def test_revalidated_index_page_answers_not_modified_and_stays_no_cache(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        etag = client.get("/").headers["etag"]
+        response = client.get("/", headers={"If-None-Match": etag})
+
+    assert response.status_code == 304
+    assert response.headers["cache-control"] == "no-cache"
 
 
 def test_ping_still_answers_with_the_frontend_mounted(tmp_path):
