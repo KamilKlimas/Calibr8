@@ -3,6 +3,8 @@ name = "winprob"
 version = "0.1.0"
 description = "Calibr8: game agnostic win probability and impact attribution for FPS games. It maps raw match data into a unified canonical state to calculate round-win probabilities in real time and assess impact of player decisions."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "KamilKlimas", email = "kamil.klimas1@gmail.com" }
 ]

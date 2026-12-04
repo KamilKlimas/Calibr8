@@ -128,7 +128,7 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 - [x] a clean `docker compose up` run end to end after the fixes above
 
 ### Portfolio
-- [ ] `.env.example` without values
+- [x] `.env.example` without values
 - [ ] `LICENSE`, plus the status of the CS2 demos and HenrikDev match data and the disclaimer Riot requires
 - [ ] small sample dataset so integration tests run in CI
 - [ ] optional: type checker in CI
