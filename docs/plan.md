@@ -131,7 +131,7 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 - [x] `.env.example` without values
 - [x] `LICENSE`, plus the status of the CS2 demos and HenrikDev match data and the disclaimer Riot requires
 - [x] CI covers everything that needs no raw game data; tests on demos and match JSONs stay local and say so (no sample dataset: raw data cannot be redistributed, and a synthetic one would only restate the adapter's assumptions)
-- [ ] optional: type checker in CI
+- [x] optional: type checker in CI (pyright, strict on `core/`, `report/`, `api/`)
 - [ ] model card
 - [ ] curated public `docs/`, including `DECISIONS.md` after its cleanup (then remove it from `.gitignore`)
 - [ ] `CONTRIBUTING.md`
@@ -149,7 +149,7 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 - Tickrate check on every plant→explode pair.
 - Sampling a second plant in a round.
 - Alive-count check per side, plus an explicit explosion case.
-- A type checker in CI.
+- ~~A type checker in CI.~~ Done 2026-12-04: pyright in the `python` CI job.
 
 ### Experiments to measure
 - HP as a feature.
