@@ -1,0 +1,62 @@
+name: calibr8
+
+services:
+  api:
+    image: calibr8
+    build: .
+    # No authentication: publish on loopback only.
+    ports:
+      - "127.0.0.1:8000:8000"
+    # The job store is in memory, so a second worker would lose jobs.
+    command:
+      - uvicorn
+      - winprob.api.app:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=1
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      WINPROB_DATA_DIR: /app/data
+      WINPROB_DEMO_DIR: /app/demo
+      WINPROB_MODELS_DIR: /app/models
+      WINPROB_VALORANT_MODELS_DIR: /app/models_valorant
+      WINPROB_RAW_MATCHES_DIR: /app/matches
+      WINPROB_UPLOADS_DIR: /app/uploads
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./models
+        target: /app/models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./models_valorant
+        target: /app/models_valorant
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./demo
+        target: /app/demo
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/raw/matches
+        target: /app/matches
+        bind:
+          create_host_path: false
+      - uploads:/app/uploads
+    restart: unless-stopped
+
+volumes:
+  uploads:
