@@ -10,7 +10,7 @@
 | 3 | Sequence model (the curve) | done |
 | 4 | WPA attribution | done |
 | 5 | Valorant adapter and transfer | done |
-| 6 | Application (FastAPI + React + Docker) | in progress |
+| 6 | Application (FastAPI + React + Docker) | done |
 | 7 | Portfolio completion | not started |
 
 ## Phase 6: application
@@ -64,7 +64,7 @@ The web app is called Calibr8 since S5; the engine is still `winprob`.
 - [x] H1 `.dockerignore`
 - [x] H2 backend Dockerfile
 - [x] H3 frontend in the image (FastAPI serves `web/dist`)
-- [ ] H4 `compose.yaml`
+- [x] H4 `compose.yaml`
 
 ### Phase 6 checkpoint
 - Upload a demo in the browser and get a report with the curve and highlights.
@@ -110,10 +110,10 @@ Done when a report analysed once is still in the tab after the browser and `dock
 ### Stage V: Valorant match lookup by Riot ID
 The viewer types a Riot ID (`name#tag`) and picks one of the player's recent matches instead of pasting a match id. The pick goes into the existing G10 flow, so the model, the adapter and the report do not change. The step-by-step plan is in `docs/learning/P6_riot_id_plan.md`. Its position relative to Stages R and H is an owner decision.
 
-- [ ] V0 decisions recorded before any code: which HenrikDev endpoint lists matches and its real size limit, how the region is resolved and what happens outside `eu`, filtering to the standard mode, the rate-limit budget, no caching of the list, the Riot ID never stored or logged in full.
-- [ ] V1 match list source in `adapters/valorant/`: one request, the named `PlayerNotFound` rejection, unit tests on a fake `get`.
-- [ ] V2 `GET` endpoint returning the list (match id, map, start time, score, mode, region), 503 without `HENRIK_API_KEY`, regenerated `web/openapi.json`.
-- [ ] V3 Riot ID form and match list in `web/`: a click starts the G10 job, and a match already in history under the current `artifact_id` offers the saved report.
+- [x] V0 decisions recorded before any code: which HenrikDev endpoint lists matches and its real size limit, how the region is resolved and what happens outside `eu`, filtering to the standard mode, the rate-limit budget, no caching of the list, the Riot ID never stored or logged in full.
+- [x] V1 match list source in `adapters/valorant/`: one request, the named `PlayerNotFound` rejection, unit tests on a fake `get`.
+- [x] V2 `POST` endpoint (the Riot ID travels in the body, never in the URL or access logs) returning the list (match id, map, start time, score, mode, region), 503 without `HENRIK_API_KEY`, regenerated `web/openapi.json`.
+- [x] V3 Riot ID form and match list in `web/`: a click starts the G10 job, and a match already in history under the current `artifact_id` offers the saved report.
 
 Done when a Riot ID typed in the browser lists at most 20 recent standard matches with a single upstream request, and a click on one ends in a report.
 
@@ -127,6 +127,11 @@ Done when a Riot ID typed in the browser lists at most 20 recent standard matche
 - [ ] small sample dataset so integration tests run in CI
 - [ ] curated public `docs/`, including `DECISIONS.md` after its cleanup (then remove it from `.gitignore`)
 - [ ] optional: type checker in CI
+
+### Final fixes (from the Docker review, 2026-11-29)
+- [ ] move `xgboost` from the main dependencies to an optional extra used only by `winprob train` (the baseline comparison in `eval/run.py`), keep it in the dev group, and say in `README.md` that training needs the extra installed. Reason: the API never imports it, yet on Linux it pulls ~400 MB of `nvidia-nccl-cu12` into the image
+- [ ] a full disk during an upload (`OSError` with `ENOSPC`) deletes the partial file and raises a named error that the API answers with 507 instead of a bare 500, with a unit test
+- [ ] static frontend sends `Cache-Control: no-cache` for `index.html` and `public, max-age=31536000, immutable` for the hashed files in `assets/`, so a rebuilt image never serves a cached `index.html` that points to asset files that no longer exist
 
 ## Backlog
 
