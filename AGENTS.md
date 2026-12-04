@@ -61,6 +61,7 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | install | `uv sync --dev` | CI uses `uv sync --locked --dev` |
 | lint | `uv run ruff check .` | `make lint` |
 | format | `uv run ruff format .` | CI checks with `--check` |
+| type check | `uv run pyright` | `make typecheck`; standard mode on `src/` and `tests/`, strict on `core/`, `report/` and `api/`; config in `pyproject.toml` |
 | unit tests | `uv run pytest tests/unit` | `make test`; the only tests in CI |
 | all tests | `uv run pytest tests` | `make test-all`; integration tests skip without local data |
 | build package | `uv build` | `make build` |
@@ -79,11 +80,12 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 
 ## Definition of done
 
-A Python change is done when all three pass:
+A Python change is done when all four pass:
 
 ```
 uv run ruff check .
 uv run ruff format --check .
+uv run pyright
 uv run pytest tests/unit
 ```
 
@@ -140,7 +142,7 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
   - `fix(cs2): round number is now calculated from decided rounds so aborted round cannot shift the numeration of the rest`
   - Fixing a silent bug is `fix`, a new capability is `feat`, cleanup without behavior change is `chore` or `refactor`.
 - CI runs on pushes and pull requests to `main`:
-  - `python` job: ruff check, ruff format --check, pytest tests/unit.
+  - `python` job: ruff check, ruff format --check, pyright, pytest tests/unit.
   - `web` job: npm ci, lint, build.
   - Keep it green before merging.
 - Pin GitHub Actions by full commit SHA with a version comment (`actions/checkout@<sha> # v7.0.1`), never by tag.

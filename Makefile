@@ -1,10 +1,13 @@
-.PHONY: lint format test test-all build golden dataset-cs2 dataset-valorant train evaluate
+.PHONY: lint format typecheck test test-all build golden dataset-cs2 dataset-valorant train evaluate
 
 lint:
 	uv run ruff check .
 
 format:
 	uv run ruff format .
+
+typecheck:
+	uv run pyright
 
 test:
 	uv run pytest tests/unit

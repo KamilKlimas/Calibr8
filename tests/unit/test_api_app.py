@@ -4,10 +4,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, current_thread
+from types import MethodType
 
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.support.canonical import metadata_for, snapshot
@@ -25,7 +27,7 @@ from winprob.api.app import (
     load_game,
 )
 from winprob.api.app import create_app as build_app
-from winprob.api.jobs import DoneJob, FailedJob
+from winprob.api.jobs import DoneJob, FailedJob, JobStore
 from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
 from winprob.api.uploads import UploadStorageFull
 from winprob.core.ports import MatchAdapter, ParsedGame
@@ -408,6 +410,14 @@ def upload_app(adapter, uploads_dir: Path, limit: int = 100, corpus_files=None):
     )
 
 
+def report_of(client: TestClient, job_id: str) -> Report:
+    assert isinstance(client.app, FastAPI)
+    store: JobStore = client.app.state.jobs
+    report = store.report(job_id)
+    assert report is not None
+    return report
+
+
 def finished_job(app, job_id: str):
     deadline = time.monotonic() + 5
     while not isinstance(job := app.state.jobs.get(job_id), DoneJob | FailedJob):
@@ -440,7 +450,7 @@ def test_upload_ends_with_a_report_from_the_fixed_fold(tmp_path):
     with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
         job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
         job = finished_job(client.app, job_id)
-        report = client.app.state.jobs.report(job_id)
+        report = report_of(client, job_id)
 
     assert isinstance(job, DoneJob)
     assert report.game == "cs2"
@@ -455,7 +465,7 @@ def test_uploaded_corpus_demo_is_scored_by_the_fold_that_held_its_match_out(tmp_
     with TestClient(app) as client:
         job_id = client.post("/api/jobs/cs2", content=b"corpus demo").json()["job_id"]
         finished_job(client.app, job_id)
-        report = client.app.state.jobs.report(job_id)
+        report = report_of(client, job_id)
 
     assert report.model.fold == 3
     assert report.model.routing == "out_of_fold"
@@ -468,7 +478,7 @@ def test_upload_differing_from_a_corpus_demo_goes_to_the_fixed_fold(tmp_path):
     with TestClient(app) as client:
         job_id = client.post("/api/jobs/cs2", content=b"corpus demo!").json()["job_id"]
         finished_job(client.app, job_id)
-        report = client.app.state.jobs.report(job_id)
+        report = report_of(client, job_id)
 
     assert report.model.routing == "fixed_fold"
 
@@ -753,7 +763,7 @@ def test_valorant_match_id_is_normalized_before_it_names_a_file():
 def test_valorant_match_outside_the_corpus_goes_to_the_fixed_fold():
     with TestClient(valorant_app()) as client:
         _, job = submit_valorant(client, NEW_UUID)
-        report = client.app.state.jobs.report(job.job_id)
+        report = report_of(client, job.job_id)
 
     assert report.game == "valorant"
     assert report.model.fold == FIXED_FOLD
@@ -764,7 +774,7 @@ def test_valorant_match_outside_the_corpus_goes_to_the_fixed_fold():
 def test_valorant_corpus_match_is_scored_by_the_fold_that_held_it_out(match_id):
     with TestClient(valorant_app()) as client:
         _, job = submit_valorant(client, match_id)
-        report = client.app.state.jobs.report(job.job_id)
+        report = report_of(client, job.job_id)
 
     assert report.model.fold == 3
     assert report.model.routing == "out_of_fold"
@@ -1032,6 +1042,7 @@ def test_configured_key_gives_the_recent_matches_lookup_of_a_henrik_source(
 
     lister = henrik_lister()
 
+    assert isinstance(lister, MethodType)
     assert isinstance(lister.__self__, HenrikMatchSource)
     assert lister.__func__ is HenrikMatchSource.recent_matches
 
@@ -1148,7 +1159,7 @@ def test_upload_report_names_the_sha256_of_the_uploaded_bytes(tmp_path):
     with TestClient(upload_app(FakeAdapter(), tmp_path)) as client:
         job_id = client.post("/api/jobs/cs2", content=b"demo").json()["job_id"]
         finished_job(client.app, job_id)
-        report = client.app.state.jobs.report(job_id)
+        report = report_of(client, job_id)
 
     assert report.source == Cs2DemoSource(sha256=hashlib.sha256(b"demo").hexdigest())
 
@@ -1160,7 +1171,7 @@ def test_uploaded_corpus_demo_keeps_the_demo_source_not_the_corpus_one(tmp_path)
     with TestClient(app) as client:
         job_id = client.post("/api/jobs/cs2", content=b"corpus demo").json()["job_id"]
         finished_job(client.app, job_id)
-        report = client.app.state.jobs.report(job_id)
+        report = report_of(client, job_id)
 
     assert report.model.routing == "out_of_fold"
     assert report.source == Cs2DemoSource(
@@ -1171,7 +1182,7 @@ def test_uploaded_corpus_demo_keeps_the_demo_source_not_the_corpus_one(tmp_path)
 def test_valorant_report_names_the_normalized_match_id_as_the_source():
     with TestClient(valorant_app()) as client:
         _, job = submit_valorant(client, NEW_UUID.upper())
-        report = client.app.state.jobs.report(job.job_id)
+        report = report_of(client, job.job_id)
 
     assert report.source == ValorantMatchSource(match_id=NEW_UUID)
 

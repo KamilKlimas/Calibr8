@@ -74,7 +74,7 @@ def test_illegal_job_shapes_are_rejected(payload):
 
 def test_status_must_match_the_variant_it_is_built_as():
     with pytest.raises(ValidationError):
-        PendingJob(**COMMON, status="done")
+        PendingJob.model_validate({**COMMON, "status": "done"})
 
 
 def test_jobs_are_immutable():
@@ -157,7 +157,9 @@ def test_report_is_not_part_of_the_job_payload():
 
     advance(store, job_id, "done")
 
-    assert "report" not in store.get(job_id).model_dump()
+    job = store.get(job_id)
+    assert job is not None
+    assert "report" not in job.model_dump()
 
 
 @pytest.mark.parametrize(

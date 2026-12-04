@@ -43,7 +43,7 @@ class GameMetadata(MetadataModel):
         if not referenced <= team_ids:
             raise ValueError(f"Unknown team_ids: {sorted(referenced - team_ids)}")
 
-        rostered = set().union(*(info.roster for info in self.rounds.values()))
+        rostered = set[str]().union(*(info.roster for info in self.rounds.values()))
         unknown = rostered - self.players.keys()
         if unknown:
             raise ValueError(f"Unknown players: {sorted(unknown)}")

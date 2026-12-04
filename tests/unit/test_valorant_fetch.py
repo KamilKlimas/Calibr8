@@ -190,7 +190,7 @@ def listed_match(
     queue_name: str | None = "Competitive",
     started_at: str = "2026-05-01T18:30:00.000Z",
     side: str = "Red",
-    won: bool = True,
+    won: object = True,
     rounds: tuple[int, int] = (13, 9),
     name: str = NAME,
     tag: str = TAG,

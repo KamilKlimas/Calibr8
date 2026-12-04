@@ -22,7 +22,8 @@ adapters -> core <- corpus, eval, seq, report, cli, api
 - `MatchAdapter` (Protocol, runtime_checkable): `parse(source: str, match_id: int, game_id: int) -> ParsedGame`. `source` is a demo path (CS2) or a match uuid (Valorant).
 - `WinProbModel` (Protocol, runtime_checkable): `predict_round(round_df) -> np.ndarray`, one probability per snapshot in `r_step_idx` order. Implemented by `FoldPredictor` (`seq/inference.py`) and `BaselineModel` (`eval/baseline.py`).
 - Adapters satisfy the protocols structurally, without inheritance. `parse_demo` and `parse_match` remain as entry points for golden and adapter unit tests.
-- No type checker runs in CI. Protocols document the contract, and `isinstance` on a runtime_checkable protocol checks method names only.
+- Pyright runs in CI and checks the full protocol signatures statically. `isinstance` on a runtime_checkable protocol checks method names only, so it is a smoke test, not the contract check.
+- `core/`, `report/` and `api/` are type-checked in strict mode: annotate empty containers (`list[Round] = []`) and convert pandas or numpy scalars at the boundary (`float(...)`, `int(...)`). Never silence an error with `# type: ignore` or `cast` when a narrowing `assert isinstance(...)` or a real annotation can fix it.
 
 ## Canonical schema
 

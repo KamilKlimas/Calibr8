@@ -31,7 +31,7 @@ Adapters know the game; the core does not. Consumers depend on the core and reac
 | `MatchAdapter` | Protocol | `parse(source, match_id, game_id) -> ParsedGame`; `source` is a demo path (CS2) or a match uuid (Valorant) |
 | `WinProbModel` | Protocol | `predict_round(round_df) -> ndarray`, one probability per step; implemented by the LSTM fold predictor and by the baseline |
 
-Adapters satisfy the protocols structurally. No type checker runs in CI yet, so the protocols document the contract rather than enforce it.
+Adapters satisfy the protocols structurally. Pyright in CI checks their signatures against the protocols; the runtime `isinstance` check sees method names only.
 
 ## Canonical data model
 

@@ -1,6 +1,6 @@
 import logging
 import os
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -10,6 +10,7 @@ from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.routing import Match
 
@@ -80,7 +81,7 @@ class GameServing:
     router: FoldRouter
     stats: ServingStats
     artifact_id: str
-    corpus_files: Mapping[str, int] = field(default_factory=dict)
+    corpus_files: Mapping[str, int] = field(default_factory=dict[str, int])
 
 
 def load_game(game: GameName, defaults: GameDefaults) -> GameServing:
@@ -331,7 +332,7 @@ def post_recent_matches(
         games_checked=recent.games_checked,
         matches=[
             RecentMatchItem(
-                match_id=m.match_id,
+                match_id=UUID(m.match_id),
                 map=m.map_name,
                 queue=m.queue,
                 started_at=m.started_at,
@@ -378,8 +379,10 @@ def get_job_report(job_id: str, request: Request) -> Report:
 async def unknown_api_path(request: Request) -> None:
     """Unknown /api paths are 404 for every method, not the static mount's 405."""
     for route in api.routes:
+        if not isinstance(route, APIRoute):
+            continue
         if route.matches(request.scope)[0] == Match.PARTIAL:
-            allowed = ", ".join(sorted(route.methods))
+            allowed = ", ".join(sorted(route.methods or ()))
             raise HTTPException(405, "Method Not Allowed", {"Allow": allowed})
     raise HTTPException(404)
 
@@ -394,11 +397,12 @@ def create_app(
     web_dist_dir: Path = WEB_DIST_DIR,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         clear_uploads(uploads_dir)
-        app.state.games = {}
+        loaded: dict[GameName, GameServing] = {}
+        app.state.games = loaded
         for name, defaults in games.items():
-            app.state.games[name] = serving = load(name, defaults)
+            loaded[name] = serving = load(name, defaults)
             logger.info(
                 "Loaded %s: %d corpus games, folds %s, highlight threshold %.4f",
                 name,

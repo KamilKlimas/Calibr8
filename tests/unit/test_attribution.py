@@ -150,7 +150,7 @@ def test_events_without_an_actor_side_get_nan_wpa_not_zero():
 
     df_wpa = compute_event_wpa(df_snap, df_events)
 
-    assert pd.isna(df_wpa.at[0, "wpa"])
+    assert df_wpa["wpa"].isna().iloc[0]
     assert df_wpa.at[0, "delta_p"] == pytest.approx(0.4, abs=TOL)
 
 
@@ -410,7 +410,7 @@ def test_a_player_without_any_event_still_appears():
     assert totals.at["P9", "total_wpa"] == 0.0
     assert totals.at["P9", "rounds_played"] == 1
     assert totals.at["P9", "total_events"] == 0
-    assert pd.isna(totals.at["P9", "wpa_per_event"])
+    assert totals["wpa_per_event"].isna().loc["P9"]
 
 
 def test_a_contribution_outside_the_roster_is_rejected():

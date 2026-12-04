@@ -159,13 +159,13 @@ def compute_noise_floor(
     threshold = background.quantile(quantile)
 
     stats = {
-        "threshold": threshold,
+        "threshold": float(threshold),
         "count": len(background),
-        "median": background.median(),
-        "q0.90": background.quantile(0.90),
-        "q0.95": background.quantile(0.95),
-        "q0.99": background.quantile(0.99),
-        "max": background.max(),
+        "median": float(background.median()),
+        "q0.90": float(background.quantile(0.90)),
+        "q0.95": float(background.quantile(0.95)),
+        "q0.99": float(background.quantile(0.99)),
+        "max": float(background.max()),
     }
 
     return stats
@@ -223,7 +223,7 @@ def find_round_highlights(
     df["abs_delta"] = df["delta_p"].abs()
     df = df[df["abs_delta"] >= threshold]
 
-    all_highlights = []
+    all_highlights: list[pd.DataFrame] = []
 
     for _, round_events in df.groupby(["id_game", "id_round"]):
         top_events = round_events.nlargest(top_n, "abs_delta")

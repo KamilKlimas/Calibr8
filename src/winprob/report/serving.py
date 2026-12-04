@@ -39,9 +39,9 @@ class ServingStats:
 
 def score_out_of_fold(corpus: pd.DataFrame, router: FoldRouter) -> pd.DataFrame:
     """Every match scored by the fold that held it out, through the report's path."""
-    parts = []
-    for match_id in sorted(corpus["id_match"].unique()):
-        route = router.route(int(match_id))
+    parts: list[pd.DataFrame] = []
+    for match_id in sorted(int(m) for m in corpus["id_match"].unique()):
+        route = router.route(match_id)
         part = score_rounds(corpus.loc[corpus["id_match"] == match_id], route.predictor)
         part["fold"] = route.fold
         parts.append(part)
@@ -59,14 +59,14 @@ def compute_serving_stats(
     wpa = compute_event_wpa(scored, events)
     floor = compute_noise_floor(prepare_step_deltas(scored, wpa), quantile=quantile)
 
-    calibration = {}
-    for fold in sorted(scored["fold"].unique()):
+    calibration: dict[int, Calibration] = {}
+    for fold in sorted(int(f) for f in scored["fold"].unique()):
         held_out = scored.loc[scored["fold"] == fold]
         y_true = held_out["attackers_won"].astype(int)
         y_prob = held_out["win_prob"]
         metrics = compute_metrics(y_true, y_prob)
         reliability = brier_decomposition(y_true, y_prob)["reliability"]
-        calibration[int(fold)] = Calibration(
+        calibration[fold] = Calibration(
             brier=metrics["brier"],
             logloss=metrics["logloss"],
             reliability=reliability,

@@ -53,11 +53,20 @@ select = ["E", "F", "W", "B", "I", "UP", "S"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+strict = ["src/winprob/core", "src/winprob/report", "src/winprob/api"]
+reportUnnecessaryTypeIgnoreComment = "error"
+
 [dependency-groups]
 dev = [
     "httpx2>=2.16.0",
     "ipykernel>=7.3.0",
     "jupyter>=1.1.1",
+    "pandas-stubs>=3.0.5,<3.1",
+    "pyright[nodejs]>=1.1.414",
     "pytest>=9.1.1",
     "ruff>=0.15.21",
     "winprob[api]",

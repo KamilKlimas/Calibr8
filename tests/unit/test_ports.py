@@ -12,6 +12,7 @@ from winprob.core.ports import MatchAdapter, ParsedGame, WinProbModel
 from winprob.errors import EngineError
 from winprob.eval.baseline import BaselineModel, fit_baseline
 from winprob.seq.inference import FoldPredictor
+from winprob.seq.model import SequenceModel
 
 
 def test_both_adapters_satisfy_the_match_adapter_protocol(tmp_path):
@@ -85,7 +86,7 @@ def test_both_predictors_satisfy_the_win_prob_model_protocol():
         )
     )
     assert isinstance(BaselineModel(table, fallback), WinProbModel)
-    assert isinstance(FoldPredictor(object(), {}), WinProbModel)
+    assert isinstance(FoldPredictor(SequenceModel(), {}), WinProbModel)
 
 
 def test_baseline_model_returns_the_curve_in_step_order():

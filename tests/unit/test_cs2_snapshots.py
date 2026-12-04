@@ -1,3 +1,5 @@
+from functools import partial
+
 import pandas as pd
 import pytest
 
@@ -97,12 +99,14 @@ def test_nobody_alive_on_the_end_tick_is_allowed():
 def test_more_than_ten_alive_is_an_engine_error(attackers: int, raises: bool) -> None:
     players = frame(player(0, "1", "T"))
     sides = (SideTotals(attackers, 0, 0), SideTotals(5, 0, 0))
-    kwargs = dict(tick=0, end_tick=100, real_players=REAL, label=LABEL)
+    verify = partial(
+        verify_alive_counts, tick=0, end_tick=100, real_players=REAL, label=LABEL
+    )
     if not raises:
-        verify_alive_counts(players, *sides, **kwargs)
+        verify(players, *sides)
         return
     with pytest.raises(TooManyPlayersAlive, match="11 players alive at tick 0"):
-        verify_alive_counts(players, *sides, **kwargs)
+        verify(players, *sides)
     assert issubclass(TooManyPlayersAlive, EngineError)
 
 

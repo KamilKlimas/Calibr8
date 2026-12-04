@@ -128,7 +128,7 @@ def build_report(
 
     metadata = parsed.metadata
     team_ids = (metadata.teams[0].team_id, metadata.teams[1].team_id)
-    rounds = []
+    rounds: list[Round] = []
     # ParsedGame guarantees these keys are exactly the snapshot rounds.
     for id_round, info in sorted(metadata.rounds.items()):
         round_snaps = scored.loc[scored["id_round"] == id_round]

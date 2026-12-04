@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import torch
 from sklearn.preprocessing import StandardScaler
@@ -44,12 +45,11 @@ def save_fold_artifact(
             f"Missing required meta keys bef saving artifact: {sorted(missing_keys)}"
         )
 
-    # just for lines below, to avoid mypy complaining about Optional[ndarray]
     if scaler.mean_ is None or scaler.scale_ is None:
         raise ValueError("The scaler is not fitted. Fit it before saving the artifact.")
 
-    scaler_mean = scaler.mean_.tolist()
-    scaler_scale = scaler.scale_.tolist()
+    scaler_mean = np.asarray(scaler.mean_).tolist()
+    scaler_scale = np.asarray(scaler.scale_).tolist()
 
     payload = {
         "weights": weights,

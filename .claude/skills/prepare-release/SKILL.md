@@ -30,8 +30,7 @@ The list is "Phase 7: portfolio completion" in `docs/plan.md`. Report which item
 - `CONTRIBUTING.md`: tests, commit convention, green CI.
 - The model card: data, features, metrics, calibration, limitations.
 - `.env.example`: the `WINPROB_*` variables and `HENRIK_API_KEY`, without values.
-- The sample dataset: a parquet slice from 2 matches, so integration tests stop skipping in CI.
-- The type checker, if added: `basedpyright` or `mypy` on `src/`.
+- The statement of what CI does not check: the CS2 adapter on real demos and the shape of real HenrikDev responses are tested only locally, because raw game data is not in the repository.
 
 ## 4. Version and notes
 
