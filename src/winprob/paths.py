@@ -40,6 +40,7 @@ VALORANT_MODELS_DIR = _resolve_dir(
 REPORTS_DIR = _resolve_dir("WINPROB_REPORTS_DIR", "reports", PROJECT_ROOT)
 LOGS_DIR = _resolve_dir("WINPROB_LOGS_DIR", "logs", PROJECT_ROOT)
 UPLOADS_DIR = _resolve_dir("WINPROB_UPLOADS_DIR", "data/uploads", PROJECT_ROOT)
+WEB_DIST_DIR = _resolve_dir("WINPROB_WEB_DIST_DIR", "web/dist", PROJECT_ROOT)
 RAW_MATCHES_DIR = _resolve_dir(
     "WINPROB_RAW_MATCHES_DIR",
     "data/raw/matches",

@@ -10,7 +10,9 @@ from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.routing import Match
 
 from winprob.adapters.valorant.fetch import HenrikMatchSource, RecentMatches
 from winprob.api.jobs import Job, JobStore, PendingJob
@@ -28,7 +30,7 @@ from winprob.corpus import ManifestEntry
 from winprob.demo_hashes import read_demo_hashes
 from winprob.errors import InputRejected, UpstreamUnavailable
 from winprob.games import GAMES, GameDefaults, game_adapter, manifest_entries
-from winprob.paths import UPLOADS_DIR
+from winprob.paths import UPLOADS_DIR, WEB_DIST_DIR
 from winprob.report.build import build_report
 from winprob.report.routing import FoldRouter, Route, load_fold_router
 from winprob.report.sanity import check_end_agreement
@@ -361,6 +363,20 @@ def get_job_report(job_id: str, request: Request) -> Report:
     return report
 
 
+@api.api_route(
+    "/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+    include_in_schema=False,
+)
+async def unknown_api_path(request: Request) -> None:
+    """Unknown /api paths are 404 for every method, not the static mount's 405."""
+    for route in api.routes:
+        if route.matches(request.scope)[0] == Match.PARTIAL:
+            allowed = ", ".join(sorted(route.methods))
+            raise HTTPException(405, "Method Not Allowed", {"Allow": allowed})
+    raise HTTPException(404)
+
+
 def create_app(
     load: Callable[[GameName, GameDefaults], GameServing] = load_game,
     games: Mapping[GameName, GameDefaults] = GAMES,
@@ -368,6 +384,7 @@ def create_app(
     max_upload_bytes: int = MAX_UPLOAD_BYTES,
     make_fetcher: Callable[[], MatchFetcher | None] = henrik_fetcher,
     make_match_lister: Callable[[], MatchLister | None] = henrik_lister,
+    web_dist_dir: Path = WEB_DIST_DIR,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -395,4 +412,7 @@ def create_app(
     app.state.uploads_dir = uploads_dir
     app.state.max_upload_bytes = max_upload_bytes
     app.include_router(api)
+    # Mounted last: a mount at "/" would shadow every route added after it.
+    if web_dist_dir.is_dir():
+        app.mount("/", StaticFiles(directory=web_dist_dir, html=True), name="web")
     return app

@@ -20,11 +20,11 @@ from winprob.adapters.valorant.fetch import (
 from winprob.api.app import (
     HENRIK_KEY_ENV,
     GameServing,
-    create_app,
     henrik_fetcher,
     henrik_lister,
     load_game,
 )
+from winprob.api.app import create_app as build_app
 from winprob.api.jobs import DoneJob, FailedJob
 from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
 from winprob.core.ports import MatchAdapter, ParsedGame
@@ -43,6 +43,12 @@ from winprob.report.schema import (
 )
 from winprob.report.serving import ServingStats
 from winprob.seq.artifacts import compute_artifact_id
+
+MISSING_WEB_DIST = Path(__file__).parent / "missing-web-dist"
+
+
+def create_app(*args, web_dist_dir: Path = MISSING_WEB_DIST, **kwargs):
+    return build_app(*args, web_dist_dir=web_dist_dir, **kwargs)
 
 
 class Constant:
@@ -137,6 +143,95 @@ def test_ping_answers_ok_under_the_api_prefix():
 def test_ping_outside_the_api_prefix_is_not_found():
     with TestClient(create_app(CountingLoader(), GAMES)) as client:
         assert client.get("/ping").status_code == 404
+
+
+def web_dist(tmp_path: Path) -> Path:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>calibr8 frontend</html>")
+    (dist / "assets" / "app.js").write_text("console.log('app')")
+    return dist
+
+
+def test_built_frontend_is_served_at_the_root_when_its_directory_exists(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "calibr8 frontend" in response.text
+
+
+def test_built_frontend_assets_are_served_from_their_own_paths(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/assets/app.js")
+
+    assert response.status_code == 200
+    assert response.text == "console.log('app')"
+
+
+def test_ping_still_answers_with_the_frontend_mounted(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/api/ping")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_unknown_api_path_is_a_json_not_found_and_not_the_frontend_page(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/api/nope")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"
+    assert "calibr8 frontend" not in response.text
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_unknown_api_path_is_not_found_for_every_method_with_the_frontend_mounted(
+    tmp_path, method
+):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.request(method, "/api/nope")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+
+
+def test_existing_api_path_with_the_wrong_method_is_405_naming_the_allowed_one(
+    tmp_path,
+):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.post("/api/ping")
+
+    assert response.status_code == 405
+    assert response.headers["allow"] == "GET"
+
+
+def test_catch_all_for_unknown_api_paths_is_not_part_of_the_openapi_contract():
+    paths = create_app(CountingLoader(), GAMES).openapi()["paths"]
+
+    assert not [path for path in paths if "{path" in path]
+
+
+def test_unknown_path_outside_the_api_is_not_found_instead_of_the_index_page(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=web_dist(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/somewhere/else")
+
+    assert response.status_code == 404
+
+
+def test_root_is_not_found_when_the_frontend_directory_is_missing(tmp_path):
+    app = create_app(CountingLoader(), GAMES, web_dist_dir=tmp_path / "missing")
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 404
+        assert client.get("/api/ping").status_code == 200
 
 
 def test_every_game_is_loaded_once_at_startup_however_many_requests_follow():
