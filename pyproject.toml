@@ -18,7 +18,6 @@ dependencies = [
     "requests>=2.34.2",
     "scikit-learn>=1.9.0",
     "torch>=2.13.0",
-    "xgboost>=3.3.0",
 ]
 
 [project.scripts]
@@ -60,4 +59,5 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.15.21",
     "winprob[api]",
+    "xgboost>=3.3.0",
 ]
