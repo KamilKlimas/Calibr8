@@ -27,6 +27,7 @@ from winprob.api.app import (
 from winprob.api.app import create_app as build_app
 from winprob.api.jobs import DoneJob, FailedJob
 from winprob.api.runner import JOB_THREAD_PREFIX, MAX_CONCURRENT_PARSES
+from winprob.api.uploads import UploadStorageFull
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
 from winprob.errors import ArtifactError, InputRejected, UpstreamUnavailable
@@ -490,6 +491,21 @@ def test_upload_over_the_limit_is_413_without_a_job_or_a_file(tmp_path):
 
     assert response.status_code == 413
     assert list(tmp_path.iterdir()) == []
+    assert adapter.calls == []
+
+
+def test_upload_on_a_full_disk_is_507_without_a_job(tmp_path, monkeypatch):
+    async def full_disk(*_):
+        raise UploadStorageFull("The server has no disk space left.")
+
+    adapter = FakeAdapter()
+    monkeypatch.setattr("winprob.api.app.save_upload", full_disk)
+
+    with TestClient(upload_app(adapter, tmp_path)) as client:
+        response = client.post("/api/jobs/cs2", content=b"1234")
+
+    assert response.status_code == 507
+    assert response.json() == {"detail": "The server has no disk space left."}
     assert adapter.calls == []
 
 

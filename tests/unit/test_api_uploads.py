@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import hashlib
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -7,12 +8,13 @@ import pytest
 
 from winprob.api.uploads import (
     SavedUpload,
+    UploadStorageFull,
     UploadTooLarge,
     clear_uploads,
     save_upload,
     size_label,
 )
-from winprob.errors import InputRejected
+from winprob.errors import EngineError, InputRejected
 
 
 async def stream(*chunks: bytes) -> AsyncIterator[bytes]:
@@ -93,6 +95,63 @@ def test_interrupted_transfer_leaves_nothing_on_disk(tmp_path):
 
 def test_oversized_upload_is_an_input_rejection():
     assert issubclass(UploadTooLarge, InputRejected)
+
+
+class DiskFullAfterFirstWrite:
+    def __init__(self, file):
+        self.file = file
+        self.writes = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.file.close()
+
+    def write(self, chunk: bytes) -> int:
+        if self.writes:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        self.writes += 1
+        return self.file.write(chunk)
+
+
+@pytest.fixture
+def full_disk(monkeypatch):
+    real_open = Path.open
+    monkeypatch.setattr(
+        Path,
+        "open",
+        lambda self, *args, **kwargs: DiskFullAfterFirstWrite(
+            real_open(self, *args, **kwargs)
+        ),
+    )
+
+
+def test_full_disk_is_a_named_error_and_the_partial_file_is_deleted(
+    tmp_path, full_disk
+):
+    with pytest.raises(UploadStorageFull) as raised:
+        save(stream(b"12", b"34"), tmp_path)
+
+    assert isinstance(raised.value.__cause__, OSError)
+    assert raised.value.__cause__.errno == errno.ENOSPC
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_other_os_errors_are_not_reported_as_a_full_disk(tmp_path):
+    async def failing() -> AsyncIterator[bytes]:
+        yield b"12"
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    with pytest.raises(PermissionError):
+        save(failing(), tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_full_disk_is_neither_the_users_fault_nor_an_engine_bug():
+    assert not issubclass(UploadStorageFull, InputRejected)
+    assert not issubclass(UploadStorageFull, EngineError)
 
 
 def test_clearing_removes_every_file_that_upload_saving_generated(tmp_path):

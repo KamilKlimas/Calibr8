@@ -670,6 +670,10 @@ export type SubmitCs2JobApiJobsCs2PostErrors = {
      * The file is over the upload limit.
      */
     413: unknown;
+    /**
+     * The server has no disk space left for the file.
+     */
+    507: unknown;
 };
 
 export type SubmitCs2JobApiJobsCs2PostResponses = {

@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import hashlib
 import re
 from collections.abc import AsyncIterable
@@ -6,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from winprob.errors import InputRejected
+from winprob.errors import InputRejected, WinprobError
 
 MAX_UPLOAD_BYTES = 1024**3
 """The largest corpus demo is 707 MB."""
@@ -26,6 +27,10 @@ def size_label(size: int) -> str:
 
 class UploadTooLarge(InputRejected):
     pass
+
+
+class UploadStorageFull(WinprobError):
+    """The server ran out of disk, so neither the user nor the engine is at fault."""
 
 
 @dataclass(frozen=True)
@@ -55,8 +60,10 @@ async def save_upload(
                 if total > limit:
                     raise UploadTooLarge(f"The file is over the {limit} byte limit.")
                 await asyncio.to_thread(absorb, chunk)
-    except BaseException:
+    except BaseException as error:
         path.unlink(missing_ok=True)
+        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+            raise UploadStorageFull("The server has no disk space left.") from error
         raise
     return SavedUpload(path, digest.hexdigest())
 

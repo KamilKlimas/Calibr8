@@ -165,6 +165,9 @@
           },
           "413": {
             "description": "The file is over the upload limit."
+          },
+          "507": {
+            "description": "The server has no disk space left for the file."
           }
         }
       }

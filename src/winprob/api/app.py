@@ -20,6 +20,7 @@ from winprob.api.runner import JobRunner
 from winprob.api.uploads import (
     MAX_UPLOAD_BYTES,
     SavedUpload,
+    UploadStorageFull,
     UploadTooLarge,
     clear_uploads,
     save_upload,
@@ -266,7 +267,10 @@ def get_corpus_report(game: GameName, game_id: int, request: Request) -> Report:
 @api.post(
     "/jobs/cs2",
     status_code=202,
-    responses={413: {"description": "The file is over the upload limit."}},
+    responses={
+        413: {"description": "The file is over the upload limit."},
+        507: {"description": "The server has no disk space left for the file."},
+    },
     openapi_extra=DEMO_REQUEST_BODY,
 )
 async def submit_cs2_job(request: Request) -> PendingJob:
@@ -277,6 +281,9 @@ async def submit_cs2_job(request: Request) -> PendingJob:
         )
     except UploadTooLarge as error:
         raise HTTPException(413, str(error)) from error
+    except UploadStorageFull as error:
+        logger.error("Upload refused: %s", error.__cause__)
+        raise HTTPException(507, str(error)) from error
     serving: GameServing = state.games["cs2"]
     runner: JobRunner = state.runner
     return runner.submit("cs2", lambda: upload_report("cs2", serving, upload))

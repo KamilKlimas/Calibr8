@@ -122,7 +122,7 @@ Done when a Riot ID typed in the browser lists at most 20 recent standard matche
 The final fixes come first, then a clean `docker compose up` check, then the documents, so the documents describe the final code. The step-by-step plan is in `docs/learning/P7_plan.md`.
 
 ### Final fixes (from the Docker review, 2026-11-29)
-- [ ] static frontend sends `Cache-Control: no-cache` for `index.html` and `public, max-age=31536000, immutable` for the hashed files in `assets/`, so a rebuilt image never serves a cached `index.html` that points to asset files that no longer exist
+- [x] static frontend sends `Cache-Control: no-cache` for `index.html` and `public, max-age=31536000, immutable` for the hashed files in `assets/`, so a rebuilt image never serves a cached `index.html` that points to asset files that no longer exist
 - [ ] a full disk during an upload (`OSError` with `ENOSPC`) deletes the partial file and raises a named error that the API answers with 507 instead of a bare 500, with a unit test
 - [ ] move `xgboost` from the main dependencies to an optional extra used only by `winprob train` (the baseline comparison in `eval/run.py`), keep it in the dev group, and say in `README.md` that training needs the extra installed. Reason: the API never imports it, yet on Linux it pulls ~400 MB of `nvidia-nccl-cu12` into the image
 - [ ] a clean `docker compose up` run end to end after the fixes above
