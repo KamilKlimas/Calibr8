@@ -129,8 +129,8 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 
 ### Portfolio
 - [x] `.env.example` without values
-- [ ] `LICENSE`, plus the status of the CS2 demos and HenrikDev match data and the disclaimer Riot requires
-- [ ] small sample dataset so integration tests run in CI
+- [x] `LICENSE`, plus the status of the CS2 demos and HenrikDev match data and the disclaimer Riot requires
+- [ ] CI covers everything that needs no raw game data; tests on demos and match JSONs stay local and say so (no sample dataset: raw data cannot be redistributed, and a synthetic one would only restate the adapter's assumptions)
 - [ ] optional: type checker in CI
 - [ ] model card
 - [ ] curated public `docs/`, including `DECISIONS.md` after its cleanup (then remove it from `.gitignore`)
