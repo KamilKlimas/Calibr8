@@ -132,8 +132,8 @@ The final fixes come first, then a clean `docker compose up` check, then the doc
 - [x] `LICENSE`, plus the status of the CS2 demos and HenrikDev match data and the disclaimer Riot requires
 - [x] CI covers everything that needs no raw game data; tests on demos and match JSONs stay local and say so (no sample dataset: raw data cannot be redistributed, and a synthetic one would only restate the adapter's assumptions)
 - [x] optional: type checker in CI (pyright, strict on `core/`, `report/`, `api/`)
-- [ ] model card
-- [ ] curated public `docs/`, including `DECISIONS.md` after its cleanup (then remove it from `.gitignore`)
+- [x] model card
+- [x] curated public `docs/`, including `DECISIONS.md` after its cleanup (then remove it from `.gitignore`)
 - [ ] `CONTRIBUTING.md`
 - [ ] `README.md` with the full narrative, a diagram, a demo GIF or video, and an interpretation-limits section
 - [ ] release
