@@ -7,6 +7,8 @@
 [![CI](https://github.com/KamilKlimas/Calibr8/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KamilKlimas/Calibr8/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
+[![Checked with pyright](https://microsoft.github.io/pyright/img/pyright_badge.svg)](https://microsoft.github.io/pyright/)
+
 
 **Calibrated win probability and impact attribution for tactical FPS rounds (CS2 and Valorant).**
 
