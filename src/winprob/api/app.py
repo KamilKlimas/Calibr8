@@ -27,6 +27,7 @@ from winprob.api.uploads import (
     save_upload,
     size_label,
 )
+from winprob.bundle import load_showcase
 from winprob.core.ports import MatchAdapter, ParsedGame
 from winprob.corpus import ManifestEntry
 from winprob.demo_hashes import read_demo_hashes
@@ -82,6 +83,7 @@ class GameServing:
     stats: ServingStats
     artifact_id: str
     corpus_files: Mapping[str, int] = field(default_factory=dict[str, int])
+    showcase: Mapping[int, Report] = field(default_factory=dict[int, Report])
 
 
 def load_game(game: GameName, defaults: GameDefaults) -> GameServing:
@@ -89,19 +91,21 @@ def load_game(game: GameName, defaults: GameDefaults) -> GameServing:
     router = load_fold_router(defaults.models, corpus)
     stats = compute_serving_stats(corpus, pd.read_parquet(defaults.events), router)
     entries = manifest_entries(game)
+    artifact_id = compute_artifact_id(
+        defaults.models, defaults.snapshots, defaults.events
+    )
     return GameServing(
         adapter=game_adapter(game),
         entries={entry.game_id: entry for entry in entries},
         router=router,
         stats=stats,
-        artifact_id=compute_artifact_id(
-            defaults.models, defaults.snapshots, defaults.events
-        ),
+        artifact_id=artifact_id,
         corpus_files=(
             read_demo_hashes(defaults.demo_hashes, entries)
             if defaults.demo_hashes
             else {}
         ),
+        showcase=load_showcase(defaults.showcase, game, artifact_id),
     )
 
 
@@ -127,7 +131,13 @@ def scored_report(
 
 def corpus_report(game: GameName, serving: GameServing, entry: ManifestEntry) -> Report:
     route = serving.router.route(entry.match_id)
-    parsed = serving.adapter.parse(entry.source, entry.match_id, entry.game_id)
+    try:
+        parsed = serving.adapter.parse(entry.source, entry.match_id, entry.game_id)
+    except FileNotFoundError:
+        stored = serving.showcase.get(entry.game_id)
+        if stored is None:
+            raise
+        return stored
     return scored_report(
         game, serving, route, parsed, CorpusSource(game_id=entry.game_id)
     )

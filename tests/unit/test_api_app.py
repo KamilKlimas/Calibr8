@@ -1219,3 +1219,42 @@ def test_loaded_game_artifact_id_covers_the_models_snapshots_and_events_of_its_d
     loaded = load_game("cs2", paths)
 
     assert loaded.artifact_id == compute_artifact_id(models, snapshots, events)
+
+
+class MissingSource:
+    def parse(self, source: str, match_id: int, game_id: int) -> ParsedGame:
+        raise FileNotFoundError(source)
+
+
+def scored_corpus_report() -> Report:
+    with client_for(serving()) as client:
+        return Report.model_validate_json(
+            client.get("/api/games/cs2/12/report").content
+        )
+
+
+def test_corpus_game_without_its_demo_is_served_from_its_showcase():
+    stored = scored_corpus_report()
+    cs2 = replace(serving(MissingSource()), showcase={ENTRY.game_id: stored})
+    with client_for(cs2) as client:
+        response = client.get("/api/games/cs2/12/report")
+
+    assert response.status_code == 200
+    assert Report.model_validate_json(response.content) == stored
+
+
+def test_corpus_game_with_its_demo_is_parsed_even_when_a_showcase_exists():
+    adapter = FakeAdapter()
+    stored = scored_corpus_report()
+    cs2 = replace(serving(adapter), showcase={ENTRY.game_id: stored})
+    with client_for(cs2) as client:
+        client.get("/api/games/cs2/12/report")
+
+    assert adapter.calls == [(ENTRY.source, ENTRY.match_id, ENTRY.game_id)]
+
+
+def test_corpus_game_without_its_demo_or_a_showcase_is_a_server_error():
+    with client_for(serving(MissingSource()), raise_server_exceptions=False) as client:
+        response = client.get("/api/games/cs2/12/report")
+
+    assert response.status_code == 500
