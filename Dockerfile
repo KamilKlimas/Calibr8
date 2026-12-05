@@ -29,6 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.13-slim AS runtime
 RUN useradd --create-home --uid 1000 app \
     && mkdir -p /app/uploads /app/demo /app/models /app/models_valorant \
+        /app/data /app/matches \
     && chown -R app:app /app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --from=web --chown=app:app /web/dist /app/web/dist

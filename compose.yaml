@@ -1,9 +1,34 @@
 name: calibr8
 
+x-winprob-dirs: &winprob-dirs
+  WINPROB_DATA_DIR: /app/data
+  WINPROB_DEMO_DIR: /app/demo
+  WINPROB_MODELS_DIR: /app/models
+  WINPROB_VALORANT_MODELS_DIR: /app/models_valorant
+  WINPROB_RAW_MATCHES_DIR: /app/matches
+  WINPROB_UPLOADS_DIR: /app/uploads
+
 services:
+  # Installs the published models, corpora and showcase reports once, then exits.
+  bundle:
+    image: calibr8
+    build: .
+    command: ["winprob", "fetch-bundle"]
+    environment:
+      <<: *winprob-dirs
+      WINPROB_BUNDLE_URL: ${WINPROB_BUNDLE_URL:-}
+    volumes:
+      - data:/app/data
+      - models:/app/models
+      - models_valorant:/app/models_valorant
+    restart: "no"
+
   api:
     image: calibr8
     build: .
+    depends_on:
+      bundle:
+        condition: service_completed_successfully
     # No authentication: publish on loopback only.
     ports:
       - "127.0.0.1:8000:8000"
@@ -19,44 +44,18 @@ services:
       - path: .env
         required: false
     environment:
-      WINPROB_DATA_DIR: /app/data
-      WINPROB_DEMO_DIR: /app/demo
-      WINPROB_MODELS_DIR: /app/models
-      WINPROB_VALORANT_MODELS_DIR: /app/models_valorant
-      WINPROB_RAW_MATCHES_DIR: /app/matches
-      WINPROB_UPLOADS_DIR: /app/uploads
+      <<: *winprob-dirs
     volumes:
-      - type: bind
-        source: ./data
-        target: /app/data
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./models
-        target: /app/models
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./models_valorant
-        target: /app/models_valorant
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./demo
-        target: /app/demo
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./data/raw/matches
-        target: /app/matches
-        bind:
-          create_host_path: false
+      - data:/app/data:ro
+      - models:/app/models:ro
+      - models_valorant:/app/models_valorant:ro
+      - matches:/app/matches
       - uploads:/app/uploads
     restart: unless-stopped
 
 volumes:
+  data:
+  models:
+  models_valorant:
+  matches:
   uploads:
