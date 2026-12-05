@@ -18,6 +18,7 @@ docs/*
 !docs/architecture.md
 !docs/spec.md
 !docs/plan.md
+!docs/DECISIONS.md
 
 notebooks/
 reports/
