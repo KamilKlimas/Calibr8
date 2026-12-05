@@ -115,7 +115,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 ### Contract
 
-- `report/schema.py` is the source of truth for the fields, and `docs/spec.md` describes them for readers. Read the fields there; they are not copied here.
+- `report/schema.py` is the source of truth for the fields, and `web/openapi.json` is generated from it. Read the fields there; they are not copied here.
 - Models use `extra="forbid"`, `frozen=True` and `allow_inf_nan=False`. Without the last one, a NaN from pandas would serialise as `null`.
 - A report covers one game (`id_game`), never a series. Its primary frame is P(attackers win); `p_by_team` and `delta_p_by_team` mirror it per team, computed in `core/perspective.py`, so the frontend never computes `1 - p`.
 - `id_round` is >= 1 and in game order; gaps are allowed. `curve` indices run 0..n-1 without gaps.
@@ -143,7 +143,7 @@ Every item below was found, measured and recorded in `docs/DECISIONS.md`. Withou
 
 - `END_AGREEMENT_FLOOR = 0.80`. Real games score well above it, while a flipped attackers frame would score near zero.
 
-## HTTP API contract (Phase 6)
+## HTTP API contract
 
 The app structure, the corpus report endpoint, the job store, the job runner, the CS2 and Valorant job endpoints, the job status and report endpoints, the expiry and clean-up of jobs and uploads, the static frontend and the container setup (`Dockerfile`, `compose.yaml`) exist.
 
@@ -223,5 +223,13 @@ The app structure, the corpus report endpoint, the job store, the job runner, th
   - the static mount is added after the `/api` router, because a mount at `/` shadows every route added after it;
   - one uvicorn worker, set in `compose.yaml`, because the job store is in memory;
   - the last route of the `/api` router is a catch-all that answers an unknown path with 404 for every method (and a known path with the wrong method with 405), because otherwise a POST to an unknown path falls through to the static mount and answers 405.
-- The image holds no data: `compose.yaml` mounts corpora, models and demos read-only, keeps the Valorant match cache writable and puts uploads in a named volume (not tmpfs, which would count against container memory). Every host bind uses `create_host_path: false`, so a missing host directory fails the start, and the port is published on loopback only. The key comes from an optional `env_file`. `docker compose config` prints its values, so never run it in the repo.
-- Not yet verified: the full run after `docker system prune` (the last step of Stage H).
+- The image holds no data. The `bundle` service runs `winprob fetch-bundle` into named volumes (`data`, `models`, `models_valorant`), and `api` mounts them read-only and starts only after `bundle` exits successfully. The Valorant match cache and uploads are writable named volumes (not tmpfs, which would count against container memory). The image creates every volume directory owned by uid 1000, so a fresh volume inherits that owner. The port is published on loopback only. The key comes from an optional `env_file`. `docker compose config` prints its values, so never run it in the repo.
+
+### Release bundle (`bundle.py`)
+
+- The archive mirrors the install roots (`data/`, `models/`, `models_valorant/`). A member outside them, with `..`, absolute or with a drive letter, is refused before anything is written.
+- `BUNDLE_SHA256` pins the archive, so models and corpora arrive as one unit (rule "Never mix artifacts from different corpora"). A wrong checksum installs nothing.
+- A marker file in the data volume holds the installed checksum: the same checksum skips the download, a new one reinstalls. Without a marker, any existing file in the roots stops the install, so a local corpus is never overwritten.
+- Events are published through `pseudonymize_players`; showcase reports through `anonymize_report`, which keeps names only for CS2 professionals.
+- `corpus_report` serves the stored showcase only when parsing raises `FileNotFoundError`; with the demo or match JSON present it parses as before. `load_showcase` stops startup when a showcase was scored by other artifacts than the ones served.
+- What was verified in the container, and what was not, is in "State" in the root `AGENTS.md`.

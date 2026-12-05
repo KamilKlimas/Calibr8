@@ -5,13 +5,13 @@ Every project rule is in [`AGENTS.md`](AGENTS.md), written once for people and c
 ## Before you start
 
 - Open an issue before a large change, so the approach can be agreed first. A typo or a small fix can go straight to a pull request.
-- Read [`MODEL_CARD.md`](MODEL_CARD.md) for what the model claims and refer to [`docs/DECISIONS.md`](docs/DECISIONS.md) for why it is built this way. A proposal that a past measurement already rejected needs a new measurement, not a new argument.
+- Read [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) for what the model claims and refer to [`docs/DECISIONS.md`](docs/DECISIONS.md) for why it is built this way. A proposal that a past measurement already rejected needs a new measurement, not a new argument.
 
 ## What you can do without the game data
 
-The demos, match JSONs, corpora and model artifacts are not in this repository and cannot be redistributed ([`DATA.md`](DATA.md)). Without them you can run unit tests, lint, the type checker and the frontend. That covers the core, the report layer, the API with fakes, and the web app.
+The demos and match JSONs are not in this repository and cannot be redistributed ([`docs/DATA.md`](docs/DATA.md)). The trained models and corpora come as a release bundle, so `docker compose up --build` runs the full app without them. Without raw data you can also run unit tests, lint, the type checker and the frontend. That covers the core, the report layer, the API with fakes, and the web app.
 
-You cannot build a corpus, train, export a report or run the integration and golden tests. If your change touches an adapter, `seq/` or anything that needs real data, say in the pull request that you could not run those tests. A green run in which the data tests were skipped proves nothing about the adapters. To work on that part, fetch your own data as `DATA.md` describes.
+You cannot build a corpus, train, export a report or run the integration and golden tests. If your change touches an adapter, `seq/` or anything that needs real data, say in the pull request that you could not run those tests. A green run in which the data tests were skipped proves nothing about the adapters. To work on that part, fetch your own data as `docs/DATA.md` describes.
 
 ## Setting up
 

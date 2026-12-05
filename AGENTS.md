@@ -13,9 +13,9 @@ Calibr8 is a win-probability and impact-attribution (WPA, Win Probability Added)
 
 ## State
 
-Everything in the repository map below exists: the Python pipeline and CLI, the HTTP API, the web app and the container setup. Remaining work and the backlog are in `docs/plan.md`.
+Everything in the repository map below exists: the Python pipeline and CLI, the HTTP API, the web app and the container setup.
 
-Verified on 2026-12-04 on a Windows host only: a clean `docker compose up --build` (no build cache, no old volume), a CS2 upload and a cached Valorant match ending in a report, and the browser history after `docker compose restart`. Not verified: a Linux host and the Riot ID lookup inside the container.
+Verified on 2026-12-05 on a Windows host only: from a copy of the tracked files alone, `docker compose up --build` installs the bundle from a local mirror (`WINPROB_BUNDLE_URL`), both showcase reports open, a CS2 upload ends in an out-of-fold report, and a second start skips the download. Not verified: the download from the GitHub release itself (the repository is private), a Linux host and the Riot ID lookup inside the container.
 
 ## Repository map
 
@@ -42,14 +42,15 @@ tests/
   probes/             golden reference generators and measurement scripts; run manually, not tests
 web/                  React frontend
 Dockerfile            multi-stage image: uv builder, web build, slim non-root runtime; contains no data
-compose.yaml          one service `api`, one worker; mounts corpora, models and demos from the host
+compose.yaml          `bundle` installs the published models and corpora into volumes, then `api` (one worker) serves them
 .dockerignore         allowlist: only sources and lock files reach the build context
 data/manifest.csv     CS2 manifest (";" separator, UTF-8 with BOM)
 data/raw/manifest.csv Valorant manifest (match_uuid, id_match, id_game)
-docs/                 architecture.md, spec.md, plan.md, DECISIONS.md
+docs/DECISIONS.md     model results, the statistics behind them, findings that changed the approach
+docs/MODEL_CARD.md    intended use, data, out-of-fold metrics, limitations
+docs/DATA.md          what data the repository holds, how to get the rest, licensing
 .github/              CI workflow, Dependabot
-MODEL_CARD.md         intended use, data, out-of-fold metrics, limitations
-DATA.md               what data the repository holds, how to get the rest, licensing
+README.md             what the project is, how it works, how to run it
 CONTRIBUTING.md       how a change reaches a merged pull request
 ```
 
@@ -74,9 +75,11 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | train | `uv run winprob train` | 5 LSTM folds + calibration + baseline |
 | OOF evaluation | `uv run winprob evaluate-oof` | metrics from saved artifacts |
 | JSON report | `uv run winprob export-report --game cs2 --game-id 12` | corpus game, out-of-fold routing |
-| container | `docker compose up --build` | needs local corpora, models and demos; reads `HENRIK_API_KEY` from `.env` if present; serves the app and the API on `127.0.0.1:8000` only, because there is no authentication; a missing host directory (`data`, `models`, `models_valorant`, `demo`, `data/raw/matches`) fails the start instead of being created empty; on a Linux host `data/raw/matches` must be writable by uid 1000; a start or restart takes about 30 s while `lifespan` loads both games' folds, and the port refuses connections until `docker compose ps` shows `healthy`. Never run `docker compose config` here: it prints `.env` values |
+| container | `docker compose up --build` | needs no local data: the `bundle` service downloads the release bundle once (`WINPROB_BUNDLE_URL` overrides the URL, e.g. for a local mirror), checks its pinned SHA-256 and installs it into named volumes, and `api` starts only after it succeeds; reads `HENRIK_API_KEY` from `.env` if present; serves the app and the API on `127.0.0.1:8000` only, because there is no authentication; a start or restart takes about 30 s while `lifespan` loads both games' folds, and the port refuses connections until `docker compose ps` shows `healthy`. Never run `docker compose config` here: it prints `.env` values |
 | image only | `docker build -t calibr8 .` | builds the image with no data inside |
 | API server | `uv run uvicorn winprob.api.app:create_app --factory` | needs both games' corpora and models; does not start without them. Valorant jobs also need `HENRIK_API_KEY` in the environment (`uv run --env-file .env uvicorn ...`) and answer 503 without it. Serves `web/dist` at `/` when it exists (`WINPROB_WEB_DIST_DIR`) |
+| release bundle | `uv run winprob build-bundle` | maintainer only, needs local corpora, models, demo 12 and Valorant match 1; writes `dist/calibr8-bundle.zip` and prints its SHA-256; publishing is in the `prepare-release` skill |
+| install bundle | `uv run winprob fetch-bundle` | what the `bundle` service runs; refuses to overwrite files it did not install, so it never replaces a local corpus |
 | OpenAPI contract | `uv run python -m winprob.api.openapi` | writes `web/openapi.json`; a unit test fails while it is stale |
 
 ## Definition of done
@@ -94,7 +97,7 @@ A web change is done when `npm run lint` and `npm run build` pass in `web/`. Thi
 
 ## Data boundary
 
-Large data is never committed and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests. The Docker image contains none of this data: `compose.yaml` mounts it from the host, read-only except the Valorant match cache.
+Large data is never committed and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests. The Docker image contains none of this data. Models and corpora reach the container only through the release bundle (`docs/DATA.md`), whose player ids are pseudonyms; never put raw demos, match JSONs, rosters or real player ids into it.
 
 - A green `uv run pytest tests` without local data proves nothing about the adapters: the integration and golden tests were skipped. Say so explicitly; never claim adapter correctness from skipped tests.
 - Never read, print or commit `.env`: it holds the HenrikDev API key.
@@ -123,7 +126,7 @@ Large data is never committed and is gitignored: CS2 demos (`demo/`), Valorant m
 14. **Game specifics stay in adapters** (T/CT, ticks, Valorant revives, side switches), because `core/` must stay game-agnostic.
 15. **The report layer assembles; it does not compute.** Serving reuses the training and evaluation functions to avoid training-serving skew, so new numeric logic goes into `core/` or `seq/`, never into `report/` or `api/`.
 16. **The backend computes every number the UI shows**, including calibration gaps in percentage points. The frontend only displays.
-17. **Record knowledge the code cannot show in documents, not in code comments**: model results, statistics and findings that change the approach in `docs/DECISIONS.md`; the shape of the code and the reasons behind engineering choices in `docs/architecture.md`.
+17. **Record knowledge the code cannot show in documents, not in code comments**: model results, statistics and findings that change the approach in `docs/DECISIONS.md`; the reasons behind engineering choices in the pull request description, and for a non-obvious invariant in the relevant `AGENTS.md` or skill reference.
 
 ### Quick don'ts
 
@@ -170,7 +173,7 @@ When writing entries:
 
 ## Further reading
 
-- `docs/architecture.md`, `docs/spec.md`, `docs/plan.md`, `docs/DECISIONS.md`, `MODEL_CARD.md`, `DATA.md`, `CONTRIBUTING.md`.
+- `README.md`, `docs/DECISIONS.md`, `docs/MODEL_CARD.md`, `docs/DATA.md`, `CONTRIBUTING.md`.
 - `src/winprob/AGENTS.md` and `web/AGENTS.md`: if your tool does not load nested instruction files automatically, read the relevant one before editing that subtree.
 - Task guides. Claude Code loads these as skills; other tools should read them as plain documents:
   - `.claude/skills/writing-tests/SKILL.md`: before writing or changing tests.

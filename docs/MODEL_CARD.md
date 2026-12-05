@@ -100,7 +100,7 @@ Without positions or utility, equipment value and clock are all it has to judge 
 - A corpus match is scored only by a fold that held it out.
 - Any other match (an uploaded demo, a Valorant match id) is scored by fold 0. This fold is fixed by rule, not picked by metrics.
 - Folds are never averaged. An average of calibrated forecasts is not itself calibrated.
-- Model artifacts are not distributed with this repository.
+- Model artifacts are not in the repository. They are published with the corpora as a release bundle, which `docker compose up` installs; see [DATA.md](DATA.md).
 
 ## Interpreting win probability added
 

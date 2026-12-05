@@ -15,10 +15,9 @@ build/
 dist/
 
 docs/*
-!docs/architecture.md
-!docs/spec.md
-!docs/plan.md
 !docs/DECISIONS.md
+!docs/MODEL_CARD.md
+!docs/DATA.md
 
 notebooks/
 reports/

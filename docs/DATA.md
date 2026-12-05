@@ -2,14 +2,25 @@
 
 The code is licensed under Apache-2.0 (see `LICENSE`). That license covers the code only. It grants no rights to the game data the code reads, which belongs to its owners.
 
-## Not in this repository
+## Not distributed
 
 - CS2 demos (`.dem`)
 - Valorant match JSONs
-- corpus parquets built from them
-- trained model artifacts
 
-They stay on the owner's machine. The Docker image does not contain them either: `compose.yaml` mounts them from the host.
+They stay on the owner's machine. Neither the repository, the Docker image nor the published bundle contains them.
+
+## Published bundle
+
+The trained models and the corpora built from the data are published as one archive, `calibr8-bundle.zip`, attached to the GitHub release named in `BUNDLE_TAG` in `src/winprob/bundle.py`. `docker compose up` downloads it once, checks it against the SHA-256 pinned in that file and installs it into Docker volumes, so the app runs without any raw data.
+
+| Archive path | Content |
+|---|---|
+| `models/`, `models_valorant/` | the five fold artifacts of each game: weights, scaler, temperature, held-out matches |
+| `data/dataset*.parquet` | snapshots and events of both corpora: alive counts, equipment values, clocks, event types and times. Player ids in events are replaced by pseudonyms such as `player_017`; who played is not recoverable, which events share a player is kept |
+| `data/showcase_*.json` | the report of one corpus game per game, which the app opens with. CS2 keeps the names of the professional players; Valorant ranked players are renamed `Player 1` to `Player 10` |
+| `data/manifest.csv`, `data/raw/manifest.csv`, `data/demo_hashes.csv` | the same files as in this repository, so the bundle routes on its own |
+
+Per-round rosters are not published. Replacing player ids changes no number the app shows; the measurement is in `docs/DECISIONS.md`.
 
 ## In this repository
 

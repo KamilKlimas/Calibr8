@@ -42,7 +42,7 @@ Windows: stop every node process, including `npm run dev`, before `npm ci`. Othe
 
 ## Data contract
 
-- The report JSON comes from the backend. `src/winprob/report/schema.py` is the source of truth, and the fields are described in `docs/spec.md`.
+- The report JSON comes from the backend. `src/winprob/report/schema.py` is the source of truth, and `web/openapi.json` is its generated description.
 - One game per report. `p` and `delta_p` are P(attackers win); `p_by_team` and `delta_p_by_team` give the same numbers for each team, computed by the backend. Show the team frame and never compute `1 - p` in TypeScript. `attacking_team_id` on each round says which role a team plays.
 - Types:
   - Generated from OpenAPI by `@hey-api/openapi-ts` (pinned exactly) into `src/api/generated/`. Never edit them by hand. The chain is `report/schema.py` -> `uv run python -m winprob.api.openapi` -> `openapi.json` -> `npm run gen:api` -> `src/api/generated/`. A Python unit test fails while `openapi.json` is stale, and CI fails while the generated files are.
