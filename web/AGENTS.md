@@ -2,11 +2,9 @@
 
 Rules for `web/`. The root `AGENTS.md` applies in full. Before writing React code, read `web/.claude/skills/frontend-patterns/SKILL.md`; before changing CSS, read `web/.claude/skills/styling-patterns/SKILL.md`.
 
-## State today
+## Stack
 
-A Vite `react-ts` app built stage by stage. The frontend stages (C–H) and their done-criteria are in `docs/plan.md`. A part that is not checked there is not done, even if some of its files already exist.
-
-Versions and compiler flags are in `package.json` and the tsconfigs. One non-obvious choice: linting uses ESLint rather than Oxlint, because `eslint-plugin-react-hooks` 7 brings the React Compiler rules (`purity`, `refs`, `set-state-in-render`, `static-components`) that catch render-purity bugs.
+A Vite `react-ts` app with Recharts, TanStack Query and IndexedDB history. Versions and compiler flags are in `package.json` and the tsconfigs. One non-obvious choice: linting uses ESLint rather than Oxlint, because `eslint-plugin-react-hooks` 7 brings the React Compiler rules (`purity`, `refs`, `set-state-in-render`, `static-components`) that catch render-purity bugs.
 
 ## Commands (run in `web/`)
 

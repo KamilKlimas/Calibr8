@@ -9,11 +9,11 @@ Calibr8 is a win-probability and impact-attribution (WPA, Win Probability Added)
 - Two games, one core: CS2 (`.dem` demos, 64 Hz tick data, parsed with `demoparser2`) and Valorant (match JSON from the unofficial HenrikDev API). Each game's adapter translates raw data into a canonical schema; the core never knows which game the data came from.
 - Model: a unidirectional many-to-many LSTM on 8 features with per-fold temperature scaling. Baseline: an empirical "man advantage -> P(win)" table.
 - Evaluation: `GroupKFold` by match, out-of-fold predictions, log loss, Brier score with Murphy decomposition, reliability diagrams. AUC is auxiliary only.
-- Python package: `winprob` in `src/winprob/`. Results and their history live in `docs/DECISIONS.md`, the owner's decision log, which stays out of the repository until the deployment (see "Recording decisions"). Never copy numbers from it into instruction files: they change when the corpus is rebuilt.
+- Python package: `winprob` in `src/winprob/`. Model results, the statistics behind them and the findings that changed the approach live in `docs/DECISIONS.md` (see "Recording decisions"). Never copy numbers from it into instruction files: they change when the corpus is rebuilt.
 
-## Exists vs planned
+## State
 
-Exists: the full Python pipeline (adapters, canonical schema, corpus build, baseline and evaluation harness, LSTM with calibration, WPA attribution, JSON report export, the `winprob` CLI, the game registry), the start of the HTTP layer `src/winprob/api/` (FastAPI app factory, `/api/ping`, a `lifespan` that loads every game's folds and serving stats once, the corpus report endpoint, the in-memory job store and runner, the job endpoints for a CS2 upload, a Valorant match id, job status and job report, expiry and clean-up of jobs and uploads, the OpenAPI export to `web/openapi.json`, the built frontend served as static files at `/`), a `web/` app (Vite + React + TypeScript, Recharts, the dev proxy to the API, TypeScript types generated from OpenAPI, the report read through TanStack Query, the upload and Valorant match forms with job polling, the browser history, strict lint, CI) and the container setup (`Dockerfile`, `compose.yaml`, `.dockerignore`). Progress is in `docs/plan.md`.
+Everything in the repository map below exists: the Python pipeline and CLI, the HTTP API, the web app and the container setup. Remaining work and the backlog are in `docs/plan.md`.
 
 Verified on 2026-12-04 on a Windows host only: a clean `docker compose up --build` (no build cache, no old volume), a CS2 upload and a cached Valorant match ending in a report, and the browser history after `docker compose restart`. Not verified: a Linux host and the Riot ID lookup inside the container.
 
@@ -46,11 +46,12 @@ compose.yaml          one service `api`, one worker; mounts corpora, models and 
 .dockerignore         allowlist: only sources and lock files reach the build context
 data/manifest.csv     CS2 manifest (";" separator, UTF-8 with BOM)
 data/raw/manifest.csv Valorant manifest (match_uuid, id_match, id_game)
-docs/                 architecture.md, spec.md, plan.md; DECISIONS.md (private until the deployment)
+docs/                 architecture.md, spec.md, plan.md, DECISIONS.md
 .github/              CI workflow, Dependabot
+MODEL_CARD.md         intended use, data, out-of-fold metrics, limitations
+DATA.md               what data the repository holds, how to get the rest, licensing
+CONTRIBUTING.md       how a change reaches a merged pull request
 ```
-
-`README.md` is intentionally empty until Phase 7. Everything needed to run the project is in this file.
 
 ## Setup and commands
 
@@ -65,7 +66,7 @@ Python 3.13, uv (the lock file `uv.lock` is committed), Node 24 for `web/` (its 
 | unit tests | `uv run pytest tests/unit` | `make test`; the only tests in CI |
 | all tests | `uv run pytest tests` | `make test-all`; integration tests skip without local data |
 | build package | `uv build` | `make build` |
-| golden references | `uv run python -m tests.probes.probe_parse_demo_golden` | `make golden`; only with an explicit owner decision |
+| golden references | `uv run python -m tests.probes.probe_parse_demo_golden` | `make golden`; only with an explicit maintainer decision |
 | CS2 corpus | `uv run winprob build-dataset --game cs2` | needs demos; ~14 min |
 | Valorant corpus | `uv run winprob build-dataset --game valorant` | needs match JSONs |
 | CS2 manifest | `uv run winprob build-manifest [--event NAME]` | appends new demos, never changes existing ids |
@@ -93,7 +94,7 @@ A web change is done when `npm run lint` and `npm run build` pass in `web/`. Thi
 
 ## Data boundary
 
-Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests. The Docker image contains none of this data: `compose.yaml` mounts it from the host, read-only except the Valorant match cache.
+Large data is never committed and is gitignored: CS2 demos (`demo/`), Valorant match JSONs (`data/raw/matches/`), corpus parquets (`data/dataset*.parquet`), model artifacts (`models/`, `models_valorant/`), `reports/`, `logs/`. Without them you can run unit tests, lint and the frontend. You cannot build the corpus, train, export a report, or run the integration and golden tests. The Docker image contains none of this data: `compose.yaml` mounts it from the host, read-only except the Valorant match cache.
 
 - A green `uv run pytest tests` without local data proves nothing about the adapters: the integration and golden tests were skipped. Say so explicitly; never claim adapter correctness from skipped tests.
 - Never read, print or commit `.env`: it holds the HenrikDev API key.
@@ -111,18 +112,18 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
 6. **Serve out-of-fold only.** Score a corpus game only with the fold that held it out and any other game with fold 0 (`FIXED_FOLD`, fixed by rule, not chosen by metrics). Never average folds, because a linear pool of calibrated forecasts is not calibrated.
 7. **No identity features.** Never add a player, team or name to `RoundSnapshot` or to the model features, because the split-by-match anti-leakage argument depends on their absence.
 8. **`FEATURE_COLUMNS` is a contract.** Changing the list or its order invalidates every saved scaler and checkpoint, so it requires retraining and a `docs/DECISIONS.md` entry. No index or id column may enter the feature matrix.
-9. **Never mix artifacts from different corpora** (`models_prefreeze/`, `models_probe/` are archives), because an artifact stores feature names, not definitions, and a stale model loads without error and outputs nonsense.
+9. **Never mix artifacts from different corpora**, because an artifact stores feature names, not definitions, and a stale model loads without error and outputs nonsense.
 10. **Interpret honestly.** WPA measures association, not causation ("the game moved into a state where attackers historically won X pp more often"). Attribution sees only the 8 features (no HP, positions, utility, weapons), decisions that leave no event (rotations) land in drift, and player rankings at the current data scale are not supported by the data. Never write or display a stronger claim.
 
 ### Engineering
 
 11. **Fail loud.** An impossible state raises a named exception. Collect anomalies and raise once per round with the full list, because a printed warning gets lost. The exception hierarchy is in `src/winprob/AGENTS.md`.
 12. **Measure before filtering.** Measure the phenomenon on the full corpus, filter the cause and not the symptom, and record the measurement in `docs/DECISIONS.md`, because a guard never run on full data is an untested hypothesis.
-13. **Golden tests stay byte-identical.** A CS2 adapter change must leave `parse_demo` output identical to `tests/golden/`. Only the owner can decide that an output change is intended; the regeneration procedure is in the `writing-tests` skill.
+13. **Golden tests stay byte-identical.** A CS2 adapter change must leave `parse_demo` output identical to `tests/golden/`. Only the maintainer can decide that an output change is intended; the regeneration procedure is in the `writing-tests` skill.
 14. **Game specifics stay in adapters** (T/CT, ticks, Valorant revives, side switches), because `core/` must stay game-agnostic.
 15. **The report layer assembles; it does not compute.** Serving reuses the training and evaluation functions to avoid training-serving skew, so new numeric logic goes into `core/` or `seq/`, never into `report/` or `api/`.
 16. **The backend computes every number the UI shows**, including calibration gaps in percentage points. The frontend only displays.
-17. **Record knowledge the code cannot show in `docs/DECISIONS.md`**, not in code comments.
+17. **Record knowledge the code cannot show in documents, not in code comments**: model results, statistics and findings that change the approach in `docs/DECISIONS.md`; the shape of the code and the reasons behind engineering choices in `docs/architecture.md`.
 
 ### Quick don'ts
 
@@ -137,7 +138,7 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
 
 ## Commits, CI, dependencies
 
-- Use Conventional Commits with a scope: `feat`, `fix`, `chore`, `refactor`, `ci`. Scopes in use: `cs2`, `valorant`, `core`, `report`, `cli`, `corpus`, `attribution`, `api`, `web`, `ci`, `agents`. Write descriptions in English, lowercase and factual.
+- Use Conventional Commits with a scope: `feat`, `fix`, `chore`, `refactor`, `ci`. Scopes in use: `cs2`, `valorant`, `core`, `report`, `cli`, `corpus`, `attribution`, `api`, `web`, `docker`, `model`, `ci`, `agents` (instruction files and project documents). Write descriptions in English, lowercase and factual.
   - `feat(cli): export report which writes one corpus game's oof report as JSON`
   - `fix(cs2): round number is now calculated from decided rounds so aborted round cannot shift the numeration of the rest`
   - Fixing a silent bug is `fix`, a new capability is `feat`, cleanup without behavior change is `chore` or `refactor`.
@@ -150,7 +151,7 @@ Large data lives only on the owner's machine and is gitignored: CS2 demos (`demo
 
 ## Recording decisions (`docs/DECISIONS.md`)
 
-The log is kept out of the repository until the deployment, when it is published after a cleanup. If you do not have it, write the entry in the shape below in your pull request description, and the owner moves it into the log.
+The log holds only model results, the statistics behind them and findings that changed the approach. Engineering choices do not go here (rule 17). Add the entry in the same pull request as the change.
 
 Each entry has:
 
@@ -169,7 +170,7 @@ When writing entries:
 
 ## Further reading
 
-- `docs/architecture.md`, `docs/spec.md`, `docs/plan.md`, and `docs/DECISIONS.md` where it is available.
+- `docs/architecture.md`, `docs/spec.md`, `docs/plan.md`, `docs/DECISIONS.md`, `MODEL_CARD.md`, `DATA.md`, `CONTRIBUTING.md`.
 - `src/winprob/AGENTS.md` and `web/AGENTS.md`: if your tool does not load nested instruction files automatically, read the relevant one before editing that subtree.
 - Task guides. Claude Code loads these as skills; other tools should read them as plain documents:
   - `.claude/skills/writing-tests/SKILL.md`: before writing or changing tests.

@@ -1,6 +1,6 @@
 # src/winprob/AGENTS.md
 
-Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/` or the CLI, or `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the HTTP API; they are not repeated here.
+Rules for `src/winprob/`. The root `AGENTS.md` applies in full. Before changing adapters, the schema, `seq/`, `report/`, the CLI or `api/`, read `src/winprob/.claude/skills/backend-patterns/SKILL.md` and its `reference.md`. The reference holds the known domain pitfalls and the invariants of `seq/`, attribution, `report/` and the HTTP API; they are not repeated here.
 
 ## Dependency direction
 
