@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import argparse
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from winprob.games import GAMES, game_adapter, manifest_entries
 from winprob.paths import (
@@ -8,8 +11,17 @@ from winprob.paths import (
     DEMO_DIR,
     LOGS_DIR,
     MODELS_DIR,
+    PROJECT_ROOT,
     REPORTS_DIR,
+    VALORANT_MODELS_DIR,
 )
+from winprob.report.schema import GameName
+
+if TYPE_CHECKING:
+    from winprob.core.ports import MatchAdapter
+    from winprob.corpus import ManifestEntry
+    from winprob.report.routing import Route
+    from winprob.report.schema import Report
 
 logger = logging.getLogger(__name__)
 
@@ -89,17 +101,45 @@ def run_build_demo_hashes(args: argparse.Namespace) -> None:
     print(f"Wrote {count} demo hashes to {args.output}")
 
 
-def run_export_report(args: argparse.Namespace) -> None:
+def corpus_game_report(
+    game: GameName,
+    entry: ManifestEntry,
+    adapter: MatchAdapter,
+    models_dir: Path,
+    snapshots: Path,
+    events: Path,
+) -> tuple[Report, Route]:
+    """One corpus game scored out of fold, as the API scores it."""
     from datetime import UTC, datetime
 
     import pandas as pd
 
     from winprob.report.build import build_report
     from winprob.report.routing import load_fold_router
-    from winprob.report.sanity import END_AGREEMENT_FLOOR, end_agreement
     from winprob.report.schema import CorpusSource
     from winprob.report.serving import compute_serving_stats
     from winprob.seq.artifacts import compute_artifact_id
+
+    corpus = pd.read_parquet(snapshots)
+    router = load_fold_router(models_dir, corpus)
+    artifact_id = compute_artifact_id(models_dir, snapshots, events)
+    stats = compute_serving_stats(corpus, pd.read_parquet(events), router)
+    route = router.route(entry.match_id)
+
+    report = build_report(
+        game,
+        adapter.parse(entry.source, entry.match_id, entry.game_id),
+        route.predictor,
+        stats.provenance(route, artifact_id),
+        stats.threshold,
+        CorpusSource(game_id=entry.game_id),
+        datetime.now(UTC),
+    )
+    return report, route
+
+
+def run_export_report(args: argparse.Namespace) -> None:
+    from winprob.report.sanity import END_AGREEMENT_FLOOR, end_agreement
 
     defaults = GAMES[args.game]
     adapter, entries = adapter_and_entries(args)
@@ -107,21 +147,13 @@ def run_export_report(args: argparse.Namespace) -> None:
     if entry is None:
         raise SystemExit(f"Game {args.game_id} is not in the {args.game} manifest.")
 
-    corpus = pd.read_parquet(defaults.snapshots)
-    models_dir = args.models_dir or defaults.models
-    router = load_fold_router(models_dir, corpus)
-    artifact_id = compute_artifact_id(models_dir, defaults.snapshots, defaults.events)
-    stats = compute_serving_stats(corpus, pd.read_parquet(defaults.events), router)
-    route = router.route(entry.match_id)
-
-    report = build_report(
+    report, route = corpus_game_report(
         args.game,
-        adapter.parse(entry.source, entry.match_id, entry.game_id),
-        route.predictor,
-        stats.provenance(route, artifact_id),
-        stats.threshold,
-        CorpusSource(game_id=entry.game_id),
-        datetime.now(UTC),
+        entry,
+        adapter,
+        args.models_dir or defaults.models,
+        defaults.snapshots,
+        defaults.events,
     )
 
     agreement = end_agreement(report)
@@ -141,6 +173,96 @@ def run_export_report(args: argparse.Namespace) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report.model_dump_json(), encoding="utf-8")
     print(f"Wrote {output}")
+
+
+BUNDLE_ROOTS = {
+    "data": DATA_DIR,
+    "models": MODELS_DIR,
+    "models_valorant": VALORANT_MODELS_DIR,
+}
+"""Archive top-level folder -> install directory; the archive mirrors this layout."""
+
+PUBLIC_PLAYER_NAMES: dict[GameName, bool] = {"cs2": True, "valorant": False}
+"""CS2 showcases professionals; Valorant showcases private ranked players."""
+
+
+def bundle_name(path: Path) -> str:
+    for root_name, root in BUNDLE_ROOTS.items():
+        if path.is_relative_to(root):
+            return f"{root_name}/{path.relative_to(root).as_posix()}"
+    raise SystemExit(f"{path} is outside every bundle root.")
+
+
+def run_build_bundle(args: argparse.Namespace) -> None:
+    import tempfile
+
+    import pandas as pd
+
+    from winprob.bundle import (
+        SHOWCASE_GAME_IDS,
+        anonymize_report,
+        pseudonymize_players,
+        write_bundle,
+    )
+    from winprob.report.sanity import check_end_agreement
+    from winprob.seq.artifacts import sorted_fold_artifacts
+
+    members: dict[str, Path] = {}
+    with tempfile.TemporaryDirectory() as staging_dir:
+        staging = Path(staging_dir)
+        for game, defaults in GAMES.items():
+            folds = sorted_fold_artifacts(defaults.models)
+            for fold in folds:
+                members[bundle_name(fold)] = fold
+            members[bundle_name(defaults.snapshots)] = defaults.snapshots
+            members[bundle_name(defaults.manifest)] = defaults.manifest
+            if defaults.demo_hashes is not None:
+                members[bundle_name(defaults.demo_hashes)] = defaults.demo_hashes
+
+            events = staging / defaults.events.name
+            hidden = pseudonymize_players(pd.read_parquet(defaults.events))
+            hidden.to_parquet(events, index=False)
+            members[bundle_name(defaults.events)] = events
+
+            game_id = SHOWCASE_GAME_IDS[game]
+            entries = manifest_entries(game)
+            entry = next(e for e in entries if e.game_id == game_id)
+            report, route = corpus_game_report(
+                game,
+                entry,
+                game_adapter(game),
+                defaults.models,
+                defaults.snapshots,
+                events,
+            )
+            check_end_agreement(report)
+            report = anonymize_report(report, keep_names=PUBLIC_PLAYER_NAMES[game])
+            if defaults.showcase is None:
+                raise SystemExit(f"{game} has no showcase path in GAMES.")
+            showcase = staging / defaults.showcase.name
+            showcase.write_text(report.model_dump_json(), encoding="utf-8")
+            members[bundle_name(defaults.showcase)] = showcase
+            print(
+                f"{game}: {len(folds)} folds, showcase game {game_id} "
+                f"(fold {route.fold}), artifact {report.model.artifact_id}"
+            )
+
+        sha256 = write_bundle(members, args.output)
+    print(f"Wrote {args.output} ({len(members)} files)")
+    print(f"SHA-256 {sha256}")
+
+
+def run_fetch_bundle(args: argparse.Namespace) -> None:
+    from winprob.bundle import BUNDLE_SHA256, MARKER_NAME, bundle_url, install_bundle
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    url = bundle_url()
+    installed = install_bundle(url, BUNDLE_SHA256, BUNDLE_ROOTS, DATA_DIR / MARKER_NAME)
+    print(
+        f"Installed the bundle from {url}"
+        if installed
+        else "The bundle is already installed."
+    )
 
 
 def run_train(args: argparse.Namespace) -> None:
@@ -286,6 +408,21 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--sources", type=Path)
     export.add_argument("--models-dir", type=Path)
     export.set_defaults(handler=run_export_report)
+
+    build_bundle = commands.add_parser(
+        "build-bundle",
+        help="Pack models, corpora and showcase reports for publication.",
+    )
+    build_bundle.add_argument(
+        "--output", type=Path, default=PROJECT_ROOT / "dist" / "calibr8-bundle.zip"
+    )
+    build_bundle.set_defaults(handler=run_build_bundle)
+
+    fetch_bundle = commands.add_parser(
+        "fetch-bundle",
+        help="Download and install the published bundle, once.",
+    )
+    fetch_bundle.set_defaults(handler=run_fetch_bundle)
 
     return parser
 

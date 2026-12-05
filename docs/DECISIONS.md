@@ -25,7 +25,7 @@ Superseded claims are struck through or marked, not deleted.
 
 XGBoost wins only on ranking. The lookup is calibrated by construction, and man advantage is the dominant signal, so snapshot features add ranking power without adding calibrated probability. **This redirected the project**: the gain had to come from how a round develops over time, not from more features of one moment.
 
-The unidirectional LSTM confirmed it on the same split and metrics code, beating the baseline on all three metrics, including the two calibration-sensitive ones. Current figures (2026-12-04, current datasets) are in `MODEL_CARD.md`: CS2 log loss 0.4677 vs 0.5223, Valorant 0.4758 vs 0.4954.
+The unidirectional LSTM confirmed it on the same split and metrics code, beating the baseline on all three metrics, including the two calibration-sensitive ones. Current figures (2026-12-04, current datasets) are in `docs/MODEL_CARD.md`: CS2 log loss 0.4677 vs 0.5223, Valorant 0.4758 vs 0.4954.
 
 ---
 
@@ -268,6 +268,20 @@ The threshold is the 95th percentile of |Δp| at steps with no event, pooled ove
 ### Sanity floor from data (2026-10-27, current datasets)
 
 The last point of the curve sits on the winner's side in 98.6% of CS2 and 99.2% of Valorant rounds, and no game falls below 87%. A report below 80% is refused: far above the ~2% a flipped attacker frame would produce. The rounds that end on the wrong side are mostly defused bombs: there is no "defused" feature, so after a defuse the model still sees a live bomb.
+
+### Published corpora carry pseudonymous player ids (2026-12-05, current datasets)
+
+**Decision.** The corpora published in the release bundle replace `actor_id` and `victim_id` with stable pseudonyms (`player_017`), numbered in sorted order of the real ids, one mapping for both columns. Rosters are not published.
+
+**Reasoning.** Attribution and the serving statistics use a player id only to tell whether two events share a player. Any one-to-one renaming preserves that, so every number should stay bit-identical. That is an argument, so it was measured before relying on it.
+
+**Measured** (2026-12-05, current datasets, `tests/probes/probe_bundle_pseudonyms.py`): with real and with pseudonymous ids, the highlight threshold, the per-fold calibration and all 10 numeric columns of the event WPA table are identical, in CS2 (16 283 events, 246 players) and in Valorant (32 463 events, 984 players). No real id is left after renaming.
+
+**Rejected:**
+- hashing the real ids: Steam ids and Riot ids are public and few enough to hash them all, so a hash can be reversed with a lookup table;
+- dropping the id columns: attribution would lose which events share a player and the numbers would change.
+
+**Limitations.** Pseudonyms are stable within one bundle, so the events of one anonymous player can still be grouped. Professional CS2 players stay recognisable by name in the CS2 showcase report, by decision: their names are public. The artifact id changes with the published events file, so a report scored by the maintainer's local, non-pseudonymous corpus carries another artifact id than one scored from the bundle (an untested assumption that nothing else depends on it beyond the "model changed" notice in the history view).
 
 ### Team frames
 
